@@ -44,72 +44,24 @@ public class User {
         this.updatedOn = updatedOn;
     }
 
-    public BigInteger getId() {
-        return id;
+    public Email getEmail() {
+        return email;
     }
 
-    public String getUsername() {
-        return username;
+    public void setEmail(Email email) {
+        this.email = Objects.requireNonNull(email, "El correo electrónico no puede ser nulo.");
     }
 
-    public void setUsername(String username) {
-        this.username = username;
+    public void changeEmail(String rawEmail) {
+        this.email = new Email(rawEmail);
     }
 
-    public String getFirstName() {
-        return firstName;
+    public Password getPassword() {
+        return password;
     }
 
-    public void setFirstName(String firstName) {
-        this.firstName = firstName;
-    }
-
-    public String getLastName() {
-        return lastName;
-    }
-
-    public void setLastName(String lastName) {
-        this.lastName = lastName;
-    }
-
-    public String getSecondLastName() {
-        return secondLastName;
-    }
-
-    public void setSecondLastName(String secondLastName) {
-        this.secondLastName = secondLastName;
-    }
-
-    public Role getRole() {
-        return role;
-    }
-
-    public void setRole(Role role) {
-        this.role = role;
-    }
-
-    public String getRememberToken() {
-        return rememberToken;
-    }
-
-    public void setRememberToken(String rememberToken) {
-        this.rememberToken = rememberToken;
-    }
-
-    public Instant getCreatedOn() {
-        return createdOn;
-    }
-
-    public void setCreatedOn(Instant createdOn) {
-        this.createdOn = createdOn;
-    }
-
-    public Instant getUpdatedOn() {
-        return updatedOn;
-    }
-
-    public void setUpdatedOn(Instant updatedOn) {
-        this.updatedOn = updatedOn;
+    public void changePassword(Password password) {
+        this.password = Objects.requireNonNull(password, "La contraseña no puede estar vacía. ");
     }
 
     @Override

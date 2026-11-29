@@ -1,0 +1,16 @@
+La guía NIST SP 800-63B (actualizada con SP 800-63B-4 en julio/agosto de 2025, que sustituyó a la versión anterior) establece los requisitos técnicos para la autenticación digital y la gestión del ciclo de vida de los autenticadores. Aunque se redacta para sistemas federales de EE. UU., se utiliza de forma voluntaria en organizaciones de todo el mundo (incluida Europa) como referencia de seguridad. Puedes consultar el texto oficial en NIST Special Publication 800-63B.
+
+Claves sobre contraseñas y secretos memorizados
+
+• Longitud frente a complejidad: Se prioriza la longitud y el uso de frases largas en lugar de obligar a combinar símbolos o mayúsculas/minúsculas de forma rígida.
+• Caracteres permitidos: Acepta todos los caracteres imprimibles ASCII, espacios y emojis.
+• Listas de bloqueo: Se debe comprobar que la contraseña no figure en listas de contraseñas comunes, filtradas o comprometidas.
+• Sin caducidad periódica: No se debe exigir cambiar la contraseña cada cierto tiempo sin motivo; solo debe forzarse el cambio ante indicios de compromiso o exposición.
+• Sin pistas ni preguntas basadas en conocimiento: Se prohíben las pistas de contraseña y se desaconsejan las preguntas de seguridad tradicionales.
+
+Niveles de garantía de autenticación (AAL)
+
+La guía clasifica la solidez de la autenticación remota en tres niveles:
+• AAL1: Autenticación de un solo factor con confianza básica.
+• AAL2: Dos factores distintos de autenticación con criptografía aprobada, límites de sesión más estrictos y opciones resistentes al phishing.
+• AAL3: Autenticación criptográfica basada en hardware con clave privada no exportable y resistencia frente al phishing y a la suplantación/repetición
