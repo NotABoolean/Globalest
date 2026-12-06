@@ -1,12 +1,6 @@
 package com.sebas.globalest.user.domain.model;
 import java.util.regex.Pattern;
 
-
-
-
-
-
-
 public record Password(String value) {
 
     public static final String EMAIL_REGEX = "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{12}";

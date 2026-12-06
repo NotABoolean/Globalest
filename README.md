@@ -11,7 +11,7 @@
 Este proyecto aplica los estándares de la Arquitectura Hexagonal y tecnologías modernas de desarrollo:
 
 * **Backend:** Java 25 + Spring Boot 4.1.2
-* 
+
 * **Base de Datos:** PostgreSQL con extensión **PostGIS** para consultas geoespaciales avanzadas
 
 
