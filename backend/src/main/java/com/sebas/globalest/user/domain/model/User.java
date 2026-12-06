@@ -1,11 +1,13 @@
 package com.sebas.globalest.user.domain.model;
 
-import java.math.BigInteger;
+import com.sebas.globalest.shared.domain.UuidV7;
+
 import java.time.Instant;
 import java.util.Objects;
+import java.util.UUID;
 
 public class User {
-    final private BigInteger id;
+    private final UUID id;
     private String username;
     private String firstName;
     private String lastName;
@@ -17,19 +19,18 @@ public class User {
     private Instant createdOn;
     private Instant updatedOn;
 
-    public User(BigInteger id, String username, String firstName,
+    public User(UUID id, String username, String firstName,
                 String lastName, String secondLastName, Email email,
                 Password password, Role role, String rememberToken,
                 Instant createdOn, Instant updatedOn) {
 
-        if (id.equals(BigInteger.ZERO) || username.isEmpty()  ||
-                firstName.isEmpty() ||
-                lastName.isEmpty() ||
-                role == null)
-        {
-            throw new IllegalArgumentException();
+        if (id == null ||
+                username == null || username.isBlank() ||
+                firstName == null || firstName.isBlank() ||
+                lastName == null || lastName.isBlank() ||
+                role == null) {
+            throw new IllegalArgumentException("Los campos obligatorios del usuario no pueden ser nulos ni estar vacíos.");
         }
-
 
         this.id = id;
         this.username = username;
@@ -42,6 +43,18 @@ public class User {
         this.rememberToken = rememberToken;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
+    }
+
+    public User(String username, String firstName,
+                String lastName, String secondLastName, Email email,
+                Password password, Role role, String rememberToken,
+                Instant createdOn, Instant updatedOn) {
+        this(UuidV7.generate(), username, firstName, lastName, secondLastName,
+                email, password, role, rememberToken, createdOn, updatedOn);
+    }
+
+    public UUID getId() {
+        return id;
     }
 
     public Email getEmail() {
@@ -65,9 +78,12 @@ public class User {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(Object o)
+    {
         if (!(o instanceof User user)) return false;
-        return Objects.equals(id, user.id) && Objects.equals(username, user.username) && Objects.equals(firstName, user.firstName) && Objects.equals(lastName, user.lastName) && Objects.equals(secondLastName, user.secondLastName) && Objects.equals(email, user.email) && Objects.equals(password, user.password) && role == user.role && Objects.equals(rememberToken, user.rememberToken) && Objects.equals(createdOn, user.createdOn) && Objects.equals(updatedOn, user.updatedOn);
+        return Objects.equals(id, user.id) &&
+                Objects.equals(username, user.username) &&
+                Objects.equals(email, user.email);
     }
 
     @Override
