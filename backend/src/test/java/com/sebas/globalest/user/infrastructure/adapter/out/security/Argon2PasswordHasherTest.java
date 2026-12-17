@@ -36,4 +36,14 @@ class Argon2PasswordHasherTest {
         assertThat(passwordHasher.matches(rawPassword, firstHash)).isTrue();
         assertThat(passwordHasher.matches(rawPassword, secondHash)).isTrue();
     }
+
+    @Test
+    @DisplayName("matchesRaw debe verificar contraseñas en texto plano sin construir Password VO")
+    void shouldVerifyRawPasswordsWithMatchesRaw() {
+        var rawPassword = new Password("Globalest2026!");
+        PasswordHash hash = passwordHasher.hash(rawPassword);
+
+        assertThat(passwordHasher.matchesRaw("Globalest2026!", hash)).isTrue();
+        assertThat(passwordHasher.matchesRaw("short", hash)).isFalse();
+    }
 }

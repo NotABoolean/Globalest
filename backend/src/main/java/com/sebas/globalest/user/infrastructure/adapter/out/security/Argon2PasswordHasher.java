@@ -23,7 +23,13 @@ public class Argon2PasswordHasher implements PasswordHasher {
     @Override
     public boolean matches(Password rawPassword, PasswordHash hash) {
         Objects.requireNonNull(rawPassword, "La contraseña en claro no puede ser nula.");
+        return matchesRaw(rawPassword.value(), hash);
+    }
+
+    @Override
+    public boolean matchesRaw(String rawPassword, PasswordHash hash) {
+        Objects.requireNonNull(rawPassword, "La contraseña en claro no puede ser nula.");
         Objects.requireNonNull(hash, "El hash de la contraseña no puede ser nulo.");
-        return encoder.matches(rawPassword.value(), hash.value());
+        return encoder.matches(rawPassword, hash.value());
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `feat/user-auth-jwt`
+
+### Modelos de dominio y puertos de autenticación (JWT + Refresh Token)
+- **Archivos:** `IssuedToken.java`, `AuthTokens.java`, `InvalidCredentialsException.java`, `InvalidRefreshTokenException.java`, `LoginCommand.java`, `LoginUseCase.java`, `RefreshTokenUseCase.java`, `LogoutUseCase.java`, `GetUserProfileUseCase.java`, `AccessTokenIssuer.java`, `RefreshTokenStore.java`, `PasswordHasher.java`, `Argon2PasswordHasher.java`, `UserRepository.java`, `SpringDataUserRepository.java`, `UserPostgresAdapter.java`, `AuthTokensTest.java`, `Argon2PasswordHasherTest.java`
+- **Por qué:** Definir el contrato puro de dominio para login por email, emisión de Access Token JWT, almacenamiento/rotación/revocación de Refresh Tokens y consulta de perfil autenticado, ocultando secretos en `toString()` y manteniendo cero acoplamiento a frameworks en `domain`.
+
 ## 2026-12-17 — Rama `feat/user-registration`
 
 ### Dominio y puertos de usuario

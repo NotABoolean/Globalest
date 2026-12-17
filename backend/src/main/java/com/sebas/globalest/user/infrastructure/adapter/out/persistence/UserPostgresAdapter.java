@@ -12,6 +12,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class UserPostgresAdapter implements UserRepository {
@@ -33,6 +35,18 @@ public class UserPostgresAdapter implements UserRepository {
     @Override
     public boolean existsByUsername(String username) {
         return springDataUserRepository.existsByUsername(username);
+    }
+
+    @Override
+    public Optional<User> findByEmail(Email email) {
+        return springDataUserRepository.findByEmail(email.value())
+                .map(UserPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Optional<User> findById(UUID id) {
+        return springDataUserRepository.findById(id)
+                .map(UserPersistenceMapper::toDomain);
     }
 
     @Override
