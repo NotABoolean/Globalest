@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `feat/tour-module`
+
+### Dominio puro de Tours, reglas de promoción y puertos geoespaciales/historial
+- **Archivos:** `Tour.java`, `AuthorRole.java`, `GeoRadiusQuery.java`, `GeoBoundingBox.java`, `TourWithDistance.java`, `ViewerId.java`, `TourNotFoundException.java`, `TourPromotionNotAllowedException.java`, `CreateTourCommand.java`, `CreateTourUseCase.java`, `FindToursByRegionUseCase.java`, `GetTourDetailUseCase.java`, `GetTourHistoryUseCase.java`, `TourRepository.java`, `TourCachePort.java`, `TourHistoryPort.java`, `HexagonalArchitectureTest.java`, `TourTest.java`, `GeoQueryModelsTest.java`
+- **Por qué:** Unificar los identificadores de `Tour` a `UUID` (`UuidV7`), modelar la regla estilo Wikiloc/empresas (tanto `TRAVELER` como `COMPANY` pueden publicar tours con precio y capacidad, pero solo `COMPANY` puede marcar `promoted = true`), definir modelos puros para búsquedas por radio/Bounding Box e identidad sellada de visitante (`ViewerId` autenticado o invitado), convertir los puertos a interfaces reales y prohibir JTS en `domain` vía ArchUnit.
+
 ## 2026-12-17 — Rama `feat/user-auth-jwt`
 
 ### Modelos de dominio y puertos de autenticación (JWT + Refresh Token)

@@ -21,7 +21,8 @@ public class HexagonalArchitectureTest {
                         .should().dependOnClassesThat()
                         .resideInAnyPackage(
                                 "org.springframework..",
-                                "jakarta.persistence.."
+                                "jakarta.persistence..",
+                                "org.locationtech.jts.."
                         )
                         .because("El dominio debe permanecer puro y libre de frameworks (regla de AGENTS.md)");
 }
