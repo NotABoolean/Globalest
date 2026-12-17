@@ -6,6 +6,10 @@
 - **Archivos:** `IssuedToken.java`, `AuthTokens.java`, `InvalidCredentialsException.java`, `InvalidRefreshTokenException.java`, `LoginCommand.java`, `LoginUseCase.java`, `RefreshTokenUseCase.java`, `LogoutUseCase.java`, `GetUserProfileUseCase.java`, `AccessTokenIssuer.java`, `RefreshTokenStore.java`, `PasswordHasher.java`, `Argon2PasswordHasher.java`, `UserRepository.java`, `SpringDataUserRepository.java`, `UserPostgresAdapter.java`, `AuthTokensTest.java`, `Argon2PasswordHasherTest.java`
 - **Por qué:** Definir el contrato puro de dominio para login por email, emisión de Access Token JWT, almacenamiento/rotación/revocación de Refresh Tokens y consulta de perfil autenticado, ocultando secretos en `toString()` y manteniendo cero acoplamiento a frameworks en `domain`.
 
+### Adaptadores Nimbus JWT (HS256) y almacén Redis de Refresh Tokens
+- **Archivos:** `pom.xml`, `.env.example`, `application.properties`, `JwtProperties.java`, `JwtCodecConfig.java`, `NimbusAccessTokenIssuer.java`, `RedisRefreshTokenStore.java`, `NimbusAccessTokenIssuerTest.java`, `RedisRefreshTokenStoreTest.java`
+- **Por qué:** Incorporar el soporte oficial de Spring Security OAuth2 Resource Server (Nimbus JOSE+JWT) para firmar y validar Access Tokens HS256 con clave de >= 256 bits, e implementar el almacén de Refresh Tokens en Redis guardando únicamente el digest SHA-256 con TTL y consumo atómico (`GETDEL`) para rotación segura de un solo uso.
+
 ## 2026-12-17 — Rama `feat/user-registration`
 
 ### Dominio y puertos de usuario

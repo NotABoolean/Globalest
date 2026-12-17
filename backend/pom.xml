@@ -109,8 +109,18 @@
 		</dependency>
 		<!-- Persistencia y Base de Datos  -->
 
+		<!-- Caché y Sesiones (Redis) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
+
 
 		<!-- Seguridad -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+		</dependency>
 		<!-- Requerido por Argon2PasswordEncoder de Spring Security (hashing Argon2id) -->
 		<dependency>
 			<groupId>org.bouncycastle</groupId>
