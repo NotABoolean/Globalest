@@ -11,6 +11,7 @@ import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.ViewerId;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
@@ -42,6 +43,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -402,6 +404,42 @@ class TourControllerTest {
                 .andExpect(jsonPath("$[0].id").value(occurrence.id().toString()))
                 .andExpect(jsonPath("$[0].tourId").value(tourId.toString()))
                 .andExpect(jsonPath("$[0].capacity").value(12));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/search con operadores estilo Google debe devolver 200 OK con authorUsername")
+    void shouldSearchToursGloballyWithGoogleStyleOperatorsAndAuthorUsername() throws Exception {
+        UUID authorId = UuidV7.generate();
+        Tour tour = Tour.create(
+                authorId,
+                AuthorRole.COMPANY,
+                "Ruta Tapas Centro",
+                "Recorrido gastronómico económico",
+                new BigDecimal("18.00"),
+                Duration.ofMinutes(120),
+                new GeoLocation(new BigDecimal("40.416775"), new BigDecimal("-3.703790")),
+                12,
+                true,
+                List.of("Gastronomía"),
+                List.of(),
+                Instant.parse("2026-12-17T12:00:00Z")
+        );
+        TourSearchFilter expectedFilter = TourSearchFilter.parse("@sebas \"ruta tapas\" -caro", "Gastronomía", null);
+
+        when(findToursByRegionUseCase.searchGlobal(expectedFilter, 20)).thenReturn(List.of(tour));
+        when(findToursByRegionUseCase.resolveAuthorUsernames(List.of(authorId)))
+                .thenReturn(Map.of(authorId, "sebas_travel"));
+
+        mockMvc.perform(get("/api/v1/tours/search")
+                        .param("q", "@sebas \"ruta tapas\" -caro")
+                        .param("category", "Gastronomía"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("globalest_guest_id=")))
+                .andExpect(jsonPath("$[0].id").value(tour.getId().toString()))
+                .andExpect(jsonPath("$[0].authorUsername").value("sebas_travel"))
+                .andExpect(jsonPath("$[0].categories[0]").value("gastronomia"));
+
+        verify(findToursByRegionUseCase).searchGlobal(expectedFilter, 20);
     }
 
     private Tour sampleTour(UUID authorId, AuthorRole role, boolean promoted) {

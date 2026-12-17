@@ -2,6 +2,10 @@
 
 ## 2026-12-17 — Rama `feat/login-search-media-map`
 
+### Búsqueda avanzada estilo Google, normalización segura y `authorUsername` en respuestas
+- **Archivos:** `SearchTextNormalizer.java`, `TourSearchFilter.java`, `Tour.java`, `TourRepository.java`, `TourPostgresAdapter.java`, `FindToursByRegionUseCase.java`, `FindToursByRegionService.java`, `TourResponseDto.java`, `NearbyTourResponseDto.java`, `TourController.java`, `TourSearchFilterTest.java`, `TourControllerTest.java`
+- **Por qué:** Normalizar categorías y textos sin tildes/mayúsculas rechazando caracteres de control inseguros, añadir parser sin regex vulnerable a ReDoS (`AND`, `"frase exacta"`, `-exclusión`, `@username`, `user:`, `cat:`, wildcard `*`), exponer `GET /api/v1/tours/search` y parámetros `?q=`/`?category=` en `/nearby` y `/bbox`, e incluir `authorUsername` cargado en batch (1 sola query) en los DTOs de tours.
+
 ### Login por username o email manteniendo timing guard y retrocompatibilidad
 - **Archivos:** `LoginCommand.java`, `UserRepository.java`, `SpringDataUserRepository.java`, `UserPostgresAdapter.java`, `LoginService.java`, `LoginRequestDto.java`, `AuthTokensTest.java`, `LoginServiceTest.java`, `AuthControllerTest.java`, `AuthIntegrationTest.java`
 - **Por qué:** Permitir iniciar sesión con `identifier` (nombre de usuario case-insensitive o correo electrónico) conservando compatibilidad con payloads previos mediante `@JsonAlias("email")`, validación de formato `@` y defensa anti-enumeración por tiempos con `dummyHash`.

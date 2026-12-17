@@ -11,6 +11,7 @@ import java.util.UUID;
 public record TourResponseDto(
         UUID id,
         UUID authorId,
+        String authorUsername,
         AuthorRole authorRole,
         String name,
         String description,
@@ -27,9 +28,14 @@ public record TourResponseDto(
 ) {
     // from, se nutre de Tour para enviar (TourResponseDto) a -> TourController y NearbyTourResponseDto
     public static TourResponseDto from(Tour tour) {
+        return from(tour, null);
+    }
+
+    public static TourResponseDto from(Tour tour, String authorUsername) {
         return new TourResponseDto(
                 tour.getId(),
                 tour.getAuthorId(),
+                authorUsername,
                 tour.getAuthorRole(),
                 tour.getName(),
                 tour.getDescription(),

@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -79,6 +78,9 @@ public class Tour {
             throw new IllegalArgumentException("Los campos obligatorios del tour no pueden ser nulos.");
         }
 
+        if (SearchTextNormalizer.containsUnsafeControlChars(name)) {
+            throw new IllegalArgumentException("El texto contiene caracteres de control no permitidos.");
+        }
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("El nombre del tour no puede ser nulo ni estar vacío.");
         }
@@ -87,6 +89,9 @@ public class Tour {
             throw new IllegalArgumentException("El nombre del tour no puede superar los 150 caracteres.");
         }
 
+        if (SearchTextNormalizer.containsUnsafeControlChars(description)) {
+            throw new IllegalArgumentException("El texto contiene caracteres de control no permitidos.");
+        }
         if (description == null || description.isBlank()) {
             throw new IllegalArgumentException("La descripción del tour no puede ser nula ni estar vacía.");
         }
@@ -181,10 +186,16 @@ public class Tour {
         }
         Set<String> normalized = new LinkedHashSet<>();
         for (String raw : rawCategories) {
+            if (SearchTextNormalizer.containsUnsafeControlChars(raw)) {
+                throw new IllegalArgumentException("El texto contiene caracteres de control no permitidos.");
+            }
             if (raw == null || raw.isBlank()) {
                 throw new IllegalArgumentException("Las categorías del tour no pueden estar vacías.");
             }
-            String slug = raw.strip().toLowerCase(Locale.ROOT);
+            String slug = SearchTextNormalizer.normalize(raw);
+            if (slug.isEmpty()) {
+                throw new IllegalArgumentException("Las categorías del tour no pueden estar vacías.");
+            }
             if (slug.length() > MAX_CATEGORY_LENGTH) {
                 throw new IllegalArgumentException("Cada categoría debe tener entre 1 y 60 caracteres.");
             }

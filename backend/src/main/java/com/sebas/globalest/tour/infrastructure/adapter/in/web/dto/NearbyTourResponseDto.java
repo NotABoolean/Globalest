@@ -5,6 +5,10 @@ import com.sebas.globalest.tour.domain.model.TourWithDistance;
 public record NearbyTourResponseDto(TourResponseDto tour, double distanceMeters) {
     // from, se nutre de TourWithDistance y TourResponseDto para enviar (NearbyTourResponseDto) a -> TourController
     public static NearbyTourResponseDto from(TourWithDistance item) {
-        return new NearbyTourResponseDto(TourResponseDto.from(item.tour()), item.distanceMeters());
+        return from(item, null);
+    }
+
+    public static NearbyTourResponseDto from(TourWithDistance item, String authorUsername) {
+        return new NearbyTourResponseDto(TourResponseDto.from(item.tour(), authorUsername), item.distanceMeters());
     }
 }

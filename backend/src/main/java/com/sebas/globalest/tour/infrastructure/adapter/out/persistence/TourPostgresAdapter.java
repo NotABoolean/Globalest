@@ -18,6 +18,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +141,50 @@ public class TourPostgresAdapter implements TourRepository {
                 limit
         );
         return hydrateTours(entities);
+    }
+
+    @Override
+    public List<Tour> findRecentForSearch(int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("El límite de resultados debe ser mayor que cero.");
+        }
+        @SuppressWarnings("unchecked")
+        List<TourJpaEntity> entities = entityManager.createNativeQuery("""
+                        SELECT t.*
+                        FROM tours t
+                        ORDER BY t.promoted DESC, t.created_at DESC, t.id DESC
+                        LIMIT :limit
+                        """, TourJpaEntity.class)
+                .setParameter("limit", limit)
+                .getResultList();
+        return hydrateTours(entities);
+    }
+
+    @Override
+    public Map<UUID, String> findAuthorUsernamesByIds(Collection<UUID> authorIds) {
+        if (authorIds == null || authorIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> distinctIds = authorIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            return Map.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery("""
+                        SELECT id, username
+                        FROM users
+                        WHERE id IN (:ids)
+                        """)
+                .setParameter("ids", distinctIds)
+                .getResultList();
+        Map<UUID, String> result = new HashMap<>(rows.size());
+        for (Object[] row : rows) {
+            result.put((UUID) row[0], (String) row[1]);
+        }
+        return Map.copyOf(result);
     }
 
     @Override
