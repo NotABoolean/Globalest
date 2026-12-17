@@ -13,3 +13,7 @@
 ### Caso de uso de registro y hashing Argon2id
 - **Archivos:** `pom.xml`, `ClockConfig.java`, `RegisterUserService.java`, `Argon2PasswordHasher.java`, `RegisterUserServiceTest.java`, `Argon2PasswordHasherTest.java`
 - **Por qué:** Implementar la lógica de registro transaccional (`RegisterUserService`) con validación temprana de duplicados y reloj UTC inyectable (`Clock`) para tests deterministas, y conectar el puerto `PasswordHasher` con `Argon2PasswordEncoder` (Argon2id vía BouncyCastle) siguiendo las recomendaciones modernas de OWASP/NIST.
+
+### Adaptador web REST, errores RFC 9457 y seguridad inicial
+- **Archivos:** `pom.xml`, `application.properties`, `RegisterUserRequestDto.java`, `UserResponseDto.java`, `UserController.java`, `ProblemDetailExceptionHandler.java`, `SecurityConfig.java`, `UserControllerTest.java`
+- **Por qué:** Exponer el endpoint `POST /api/v1/users/register` con validación en frontera (DTOs sin exponer `passwordHash`), estandarizar todos los errores HTTP con RFC 9457 (`ProblemDetail`, incluyendo `409 Conflict` para duplicados con pattern matching sobre la jerarquía sellada) y configurar Spring Security en modo stateless con respuestas Problem Details en filtros (`401`/`403`).

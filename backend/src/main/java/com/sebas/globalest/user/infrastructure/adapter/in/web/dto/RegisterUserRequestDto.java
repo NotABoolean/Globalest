@@ -1,0 +1,49 @@
+package com.sebas.globalest.user.infrastructure.adapter.in.web.dto;
+
+import com.sebas.globalest.user.domain.model.Password;
+import com.sebas.globalest.user.domain.model.Role;
+import com.sebas.globalest.user.domain.port.in.RegisterUserCommand;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+public record RegisterUserRequestDto(
+        @NotBlank(message = "El nombre de usuario es obligatorio.")
+        @Size(min = 3, max = 50, message = "El nombre de usuario debe tener entre 3 y 50 caracteres.")
+        String username,
+
+        @NotBlank(message = "El nombre es obligatorio.")
+        @Size(max = 100)
+        String firstName,
+
+        @NotBlank(message = "El primer apellido es obligatorio.")
+        @Size(max = 100)
+        String lastName,
+
+        @Size(max = 100)
+        String secondLastName,
+
+        @NotBlank(message = "El correo electrónico es obligatorio.")
+        @jakarta.validation.constraints.Email(message = "El formato del correo electrónico no es válido.")
+        @Size(max = 255)
+        String email,
+
+        @NotBlank(message = "La contraseña es obligatoria.")
+        @Size(min = 8, max = 128, message = "La contraseña debe tener entre 8 y 128 caracteres.")
+        String password,
+
+        @NotNull(message = "El rol es obligatorio.")
+        Role role
+) {
+    public RegisterUserCommand toCommand() {
+        return new RegisterUserCommand(
+                username,
+                firstName,
+                lastName,
+                secondLastName,
+                new com.sebas.globalest.user.domain.model.Email(email),
+                new Password(password),
+                role
+        );
+    }
+}
