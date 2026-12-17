@@ -3,9 +3,12 @@ package com.sebas.globalest.shared.infrastructure.web;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUserDataException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
+import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
+import com.sebas.globalest.user.domain.exception.InvalidRefreshTokenException;
 import com.sebas.globalest.user.domain.exception.UserNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -43,6 +46,27 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     @ExceptionHandler(UserNotFoundException.class)
     public ProblemDetail handleUserNotFound(UserNotFoundException ex) {
         return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "USER_NOT_FOUND");
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
+        return createProblemDetail(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), "INVALID_CREDENTIALS");
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ProblemDetail handleInvalidRefreshToken(InvalidRefreshTokenException ex) {
+        return createProblemDetail(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), "INVALID_REFRESH_TOKEN");
+    }
+
+    @ExceptionHandler(RedisConnectionFailureException.class)
+    public ProblemDetail handleRedisUnavailable(RedisConnectionFailureException ex) {
+        log.error("Redis unavailable", ex);
+        return createProblemDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                "El servicio de sesiones no está disponible temporalmente.",
+                "SERVICE_UNAVAILABLE"
+        );
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

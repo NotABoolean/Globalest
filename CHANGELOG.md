@@ -14,6 +14,10 @@
 - **Archivos:** `LoginService.java`, `RefreshTokenService.java`, `LogoutService.java`, `GetUserProfileService.java`, `LoginServiceTest.java`, `RefreshTokenServiceTest.java`, `LogoutServiceTest.java`, `GetUserProfileServiceTest.java`
 - **Por qué:** Implementar login por email con mitigación de ataques de timing (hash Argon2id señuelo cuando el correo no existe) y límite DoS de longitud, rotación de un solo uso de Refresh Tokens, revocación idempotente en logout (sin ocupar conexión SQL) y consulta de perfil autenticado con `@Transactional(readOnly = true)`.
 
+### Endpoints REST de autenticación, filtro OAuth2 Resource Server JWT y errores RFC 9457
+- **Archivos:** `LoginRequestDto.java`, `RefreshTokenRequestDto.java`, `AuthTokensResponseDto.java`, `AuthController.java`, `UserController.java`, `SecurityConfig.java`, `ProblemDetailExceptionHandler.java`, `AuthControllerTest.java`, `UserControllerTest.java`
+- **Por qué:** Exponer `/api/v1/auth/login`, `/refresh`, `/logout` y `GET /api/v1/users/me`, activar validación stateless de Bearer JWT en Spring Security mapeando el claim `role` a `ROLE_*`, y unificar respuestas RFC 9457 para `401` (`INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED`) y `503` fail-closed si Redis cae sin filtrar IPs internas.
+
 ## 2026-12-17 — Rama `feat/user-registration`
 
 ### Dominio y puertos de usuario

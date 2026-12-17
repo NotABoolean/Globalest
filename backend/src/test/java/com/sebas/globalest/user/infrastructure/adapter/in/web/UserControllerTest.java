@@ -1,6 +1,8 @@
 package com.sebas.globalest.user.infrastructure.adapter.in.web;
 
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.shared.infrastructure.security.JwtCodecConfig;
+import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
 import com.sebas.globalest.shared.infrastructure.security.SecurityConfig;
 import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
@@ -9,17 +11,25 @@ import com.sebas.globalest.user.domain.model.Email;
 import com.sebas.globalest.user.domain.model.PasswordHash;
 import com.sebas.globalest.user.domain.model.Role;
 import com.sebas.globalest.user.domain.model.User;
+import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -37,14 +47,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
-@Import({SecurityConfig.class, ProblemDetailExceptionHandler.class})
+@Import({SecurityConfig.class, JwtCodecConfig.class, ProblemDetailExceptionHandler.class})
 class UserControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
     @MockitoBean
     private RegisterUserUseCase registerUserUseCase;
+
+    @MockitoBean
+    private GetUserProfileUseCase getUserProfileUseCase;
 
     @Test
     @DisplayName("POST /api/v1/users/register con datos válidos debe devolver 201 Created sin exponer passwordHash")
@@ -294,5 +313,98 @@ class UserControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/users/me con Bearer JWT válido debe devolver 200 OK con el perfil del usuario")
+    void shouldReturnAuthenticatedUserProfileWithValidBearerJwt() throws Exception {
+        UUID id = UuidV7.generate();
+        Instant createdOn = Instant.parse("2026-12-17T10:00:00Z");
+        User user = new User(
+                id,
+                "sebas_travel",
+                "Sebastián",
+                "Tovar",
+                "García",
+                new Email("sebas@globalest.com"),
+                new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
+                Role.TRAVELER,
+                null,
+                createdOn,
+                createdOn
+        );
+
+        when(getUserProfileUseCase.getById(id)).thenReturn(user);
+
+        Instant now = Instant.now();
+        String token = encodeJwt(id, user, now, now.plus(Duration.ofMinutes(15)));
+
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.username").value("sebas_travel"))
+                .andExpect(jsonPath("$.email").value("sebas@globalest.com"))
+                .andExpect(jsonPath("$.role").value("TRAVELER"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/users/me con Bearer JWT alterado o malformado debe devolver 401 UNAUTHORIZED")
+    void shouldReturn401WhenBearerJwtIsMalformedOrTampered() throws Exception {
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid.jwt.token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        verifyNoInteractions(getUserProfileUseCase);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/users/me con Bearer JWT expirado debe devolver 401 UNAUTHORIZED")
+    void shouldReturn401WhenBearerJwtIsExpired() throws Exception {
+        UUID id = UuidV7.generate();
+        Instant createdOn = Instant.parse("2026-12-17T10:00:00Z");
+        User user = new User(
+                id,
+                "sebas_travel",
+                "Sebastián",
+                "Tovar",
+                null,
+                new Email("sebas@globalest.com"),
+                new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
+                Role.TRAVELER,
+                null,
+                createdOn,
+                createdOn
+        );
+
+        Instant now = Instant.now();
+        String expiredToken = encodeJwt(id, user, now.minus(Duration.ofMinutes(30)), now.minus(Duration.ofMinutes(15)));
+
+        mockMvc.perform(get("/api/v1/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        verifyNoInteractions(getUserProfileUseCase);
+    }
+
+    private String encodeJwt(UUID userId, User user, Instant issuedAt, Instant expiresAt) {
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(jwtProperties.issuer())
+                .subject(userId.toString())
+                .issuedAt(issuedAt)
+                .expiresAt(expiresAt)
+                .id(UuidV7.generate().toString())
+                .claim("email", user.getEmail().value())
+                .claim("username", user.getUsername())
+                .claim("role", user.getRole().name())
+                .build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 }

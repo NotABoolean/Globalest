@@ -7,55 +7,88 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
+import java.util.Locale;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper) throws Exception {
+        AuthenticationEntryPoint entryPoint = authenticationEntryPoint(jsonMapper);
+        AccessDeniedHandler deniedHandler = accessDeniedHandler(jsonMapper);
+
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/register").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((request, response, authException) ->
-                                writeProblemDetail(
-                                        response,
-                                        jsonMapper,
-                                        HttpStatus.UNAUTHORIZED,
-                                        "Unauthorized",
-                                        "Autenticación requerida.",
-                                        request.getRequestURI(),
-                                        "UNAUTHORIZED"
-                                )
-                        )
-                        .accessDeniedHandler((request, response, accessDeniedException) ->
-                                writeProblemDetail(
-                                        response,
-                                        jsonMapper,
-                                        HttpStatus.FORBIDDEN,
-                                        "Forbidden",
-                                        "No tienes permisos para acceder a este recurso.",
-                                        request.getRequestURI(),
-                                        "ACCESS_DENIED"
-                                )
-                        )
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(deniedHandler)
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(deniedHandler)
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                 )
                 .build();
+    }
+
+    private AuthenticationEntryPoint authenticationEntryPoint(JsonMapper jsonMapper) {
+        return (request, response, authException) -> writeProblemDetail(
+                response,
+                jsonMapper,
+                HttpStatus.UNAUTHORIZED,
+                "Unauthorized",
+                "Autenticación requerida.",
+                request.getRequestURI(),
+                "UNAUTHORIZED"
+        );
+    }
+
+    private AccessDeniedHandler accessDeniedHandler(JsonMapper jsonMapper) {
+        return (request, response, accessDeniedException) -> writeProblemDetail(
+                response,
+                jsonMapper,
+                HttpStatus.FORBIDDEN,
+                "Forbidden",
+                "No tienes permisos para acceder a este recurso.",
+                request.getRequestURI(),
+                "ACCESS_DENIED"
+        );
+    }
+
+    private JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            String role = jwt.getClaimAsString("role");
+            if (role == null || role.isBlank()) {
+                return List.of();
+            }
+            return List.of(new SimpleGrantedAuthority("ROLE_" + role));
+        });
+        return converter;
     }
 
     private void writeProblemDetail(
@@ -68,7 +101,7 @@ public class SecurityConfig {
             String errorCode
     ) throws IOException {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create("https://api.globalest.com/errors/" + errorCode.toLowerCase(java.util.Locale.ROOT)));
+        problem.setType(URI.create("https://api.globalest.com/errors/" + errorCode.toLowerCase(Locale.ROOT)));
         problem.setTitle(title);
         problem.setInstance(URI.create(requestUri));
         problem.setProperty("errorCode", errorCode);
