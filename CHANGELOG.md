@@ -14,6 +14,10 @@
 - **Archivos:** `CreateBookingService.java`, `CancelBookingService.java`, `GetMyBookingsService.java`, `CreateBookingRequestDto.java`, `BookingResponseDto.java`, `BookingController.java`, `ProblemDetailExceptionHandler.java`, `BookingServicesTest.java`, `BookingControllerTest.java`
 - **Por qué:** Exponer `POST /api/v1/bookings` (con soporte de cabecera `Idempotency-Key` que devuelve la reserva existente en doble clic y `409 IDEMPOTENCY_CONFLICT` si se reutiliza con otros datos), `GET /api/v1/bookings/me` y `POST /api/v1/bookings/{id}/cancel`, junto con el mapeo RFC 9457 de errores de capacidad, auto-reserva y cancelación.
 
+### Tests E2E de concurrencia anti-overbooking y doble clic idempotente
+- **Archivos:** `BookingConcurrencyIntegrationTest.java`
+- **Por qué:** Verificar de extremo a extremo contra PostgreSQL/PostGIS real que un doble clic simultáneo con la misma `Idempotency-Key` devuelve una única reserva sin duplicar plazas, que 5 peticiones concurrentes sobre un tour de 5 plazas jamás producen overbooking (`2 x 201`, `3 x 409`), que la cancelación libera cupo y que la auto-reserva devuelve `422`.
+
 ## 2026-12-17 — Rama `feat/tour-module`
 
 ### Comentarios de flujo de datos en el backend y frontend
