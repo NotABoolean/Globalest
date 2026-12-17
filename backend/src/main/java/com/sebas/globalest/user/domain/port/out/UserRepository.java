@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public interface UserRepository {
     Optional<User> findByEmail(Email email);
+    Optional<User> findByUsernameIgnoreCase(String username);
     Optional<User> findById(UUID id);
     User save(User user);
 }

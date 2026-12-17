@@ -96,6 +96,54 @@ class LoginServiceTest {
     }
 
     @Test
+    @DisplayName("Credenciales válidas por username deben emitir access token y refresh token")
+    void shouldReturnAuthTokensOnValidUsernameCredentials() {
+        User user = UserTestDataBuilder.aUser().build();
+        var command = new LoginCommand("sebas_tovar", "Globalest2026!");
+        var accessToken = new IssuedToken("jwt-token", FIXED_NOW.plusSeconds(900));
+        var refreshToken = new IssuedToken("refresh-token", FIXED_NOW.plusSeconds(604800));
+
+        when(userRepository.findByUsernameIgnoreCase("sebas_tovar")).thenReturn(Optional.of(user));
+        when(passwordHasher.matches("Globalest2026!", user.getPasswordHash())).thenReturn(true);
+        when(accessTokenIssuer.issueAccessToken(user, FIXED_NOW)).thenReturn(accessToken);
+        when(refreshTokenStore.createAndStore(user.getId(), FIXED_NOW)).thenReturn(refreshToken);
+
+        AuthTokens result = loginService.login(command);
+
+        assertThat(result.accessToken()).isEqualTo(accessToken);
+        assertThat(result.refreshToken()).isEqualTo(refreshToken);
+    }
+
+    @Test
+    @DisplayName("Username inexistente debe verificar contra el hash señuelo y lanzar InvalidCredentialsException sin emitir tokens")
+    void shouldRunTimingGuardAgainstDummyHashWhenUsernameNotFound() {
+        var command = new LoginCommand("usuario_fantasma", "SomePassword123!");
+
+        when(userRepository.findByUsernameIgnoreCase("usuario_fantasma")).thenReturn(Optional.empty());
+        when(passwordHasher.matches("SomePassword123!", DUMMY_HASH)).thenReturn(false);
+
+        assertThatThrownBy(() -> loginService.login(command))
+                .isInstanceOf(InvalidCredentialsException.class);
+
+        verify(passwordHasher).matches(eq("SomePassword123!"), eq(DUMMY_HASH));
+        verifyNoInteractions(accessTokenIssuer, refreshTokenStore);
+    }
+
+    @Test
+    @DisplayName("Identificador con @ mal formado debe ejecutar timing guard y lanzar InvalidCredentialsException")
+    void shouldRunTimingGuardWhenIdentifierContainsAtSignWithInvalidEmailFormat() {
+        var command = new LoginCommand("not-an-email@", "SomePassword123!");
+
+        when(passwordHasher.matches("SomePassword123!", DUMMY_HASH)).thenReturn(false);
+
+        assertThatThrownBy(() -> loginService.login(command))
+                .isInstanceOf(InvalidCredentialsException.class);
+
+        verify(passwordHasher).matches(eq("SomePassword123!"), eq(DUMMY_HASH));
+        verifyNoInteractions(userRepository, accessTokenIssuer, refreshTokenStore);
+    }
+
+    @Test
     @DisplayName("Contraseña incorrecta debe lanzar InvalidCredentialsException sin emitir tokens")
     void shouldThrowInvalidCredentialsWhenPasswordDoesNotMatch() {
         User user = UserTestDataBuilder.aUser().build();

@@ -2,6 +2,7 @@ package com.sebas.globalest.user.application.service;
 
 import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
 import com.sebas.globalest.user.domain.model.AuthTokens;
+import com.sebas.globalest.user.domain.model.Email;
 import com.sebas.globalest.user.domain.model.IssuedToken;
 import com.sebas.globalest.user.domain.model.Password;
 import com.sebas.globalest.user.domain.model.PasswordHash;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true)
@@ -57,7 +59,15 @@ public class LoginService implements LoginUseCase {
             throw new InvalidCredentialsException();
         }
 
-        var userOpt = userRepository.findByEmail(command.email());
+        Optional<User> userOpt;
+        if (command.identifier().contains("@")) {
+            userOpt = Email.isValid(command.identifier())
+                    ? userRepository.findByEmail(new Email(command.identifier()))
+                    : Optional.empty();
+        } else {
+            userOpt = userRepository.findByUsernameIgnoreCase(command.identifier());
+        }
+
         if (userOpt.isEmpty()) {
             passwordHasher.matches(command.rawPassword(), dummyHash);
             throw new InvalidCredentialsException();

@@ -59,20 +59,33 @@ class AuthTokensTest {
     }
 
     @Test
-    @DisplayName("LoginCommand debe validar email y contraseña y ocultar rawPassword en toString()")
+    @DisplayName("LoginCommand debe aceptar email o username, hacer strip del identificador y ocultar rawPassword en toString()")
     void shouldValidateLoginCommandAndRedactPassword() {
         var email = new Email("sebas@globalest.com");
-        var command = new LoginCommand(email, "SuperSecretPassword!");
+        var emailCommand = new LoginCommand(email, "SuperSecretPassword!");
 
-        assertThat(command.email()).isEqualTo(email);
-        assertThat(command.rawPassword()).isEqualTo("SuperSecretPassword!");
-        assertThat(command.toString())
+        assertThat(emailCommand.identifier()).isEqualTo("sebas@globalest.com");
+        assertThat(emailCommand.rawPassword()).isEqualTo("SuperSecretPassword!");
+        assertThat(emailCommand.toString())
                 .contains("sebas@globalest.com")
                 .contains("rawPassword=REDACTED")
                 .doesNotContain("SuperSecretPassword!");
 
-        assertThatThrownBy(() -> new LoginCommand(null, "SuperSecretPassword!"))
+        var usernameCommand = new LoginCommand("  sebas_travel  ", "SuperSecretPassword!");
+        assertThat(usernameCommand.identifier()).isEqualTo("sebas_travel");
+        assertThat(usernameCommand.toString())
+                .contains("sebas_travel")
+                .contains("rawPassword=REDACTED")
+                .doesNotContain("SuperSecretPassword!");
+
+        assertThatThrownBy(() -> new LoginCommand((Email) null, "SuperSecretPassword!"))
                 .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new LoginCommand((String) null, "SuperSecretPassword!"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginCommand("   ", "SuperSecretPassword!"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginCommand("a".repeat(256), "SuperSecretPassword!"))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new LoginCommand(email, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new LoginCommand(email, "   "))

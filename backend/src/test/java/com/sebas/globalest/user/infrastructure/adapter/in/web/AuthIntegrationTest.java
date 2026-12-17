@@ -191,6 +191,26 @@ class AuthIntegrationTest {
     }
 
     @Test
+    @DisplayName("POST /api/v1/auth/login debe permitir iniciar sesión con username sin importar mayúsculas")
+    void shouldLoginWithUsernameIgnoreCaseAgainstPostgres() throws Exception {
+        registerUser("Auth_Username_Login", "auth.username@globalest.com", "Globalest2026!");
+
+        HttpResponse<String> loginResponse = postJson("/api/v1/auth/login", """
+                {
+                  "identifier": "auth_username_login",
+                  "password": "Globalest2026!"
+                }
+                """);
+        assertThat(loginResponse.statusCode()).isEqualTo(200);
+        String accessToken = jsonMapper.readTree(loginResponse.body()).get("accessToken").asString();
+
+        HttpResponse<String> meResponse = getWithBearer("/api/v1/users/me", accessToken);
+        assertThat(meResponse.statusCode()).isEqualTo(200);
+        assertThat(jsonMapper.readTree(meResponse.body()).get("username").asString())
+                .isEqualTo("Auth_Username_Login");
+    }
+
+    @Test
     @DisplayName("GET /api/v1/users/me sin token o con token falsificado debe devolver 401 UNAUTHORIZED")
     void shouldRejectMissingOrForgedBearerTokenOnProtectedProfileEndpoint() throws Exception {
         HttpRequest noHeaderRequest = HttpRequest.newBuilder(uri("/api/v1/users/me"))

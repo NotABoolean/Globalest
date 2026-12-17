@@ -7,6 +7,7 @@ import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
 import com.sebas.globalest.user.domain.exception.InvalidRefreshTokenException;
 import com.sebas.globalest.user.domain.model.AuthTokens;
 import com.sebas.globalest.user.domain.model.IssuedToken;
+import com.sebas.globalest.user.domain.port.in.LoginCommand;
 import com.sebas.globalest.user.domain.port.in.LoginUseCase;
 import com.sebas.globalest.user.domain.port.in.LogoutUseCase;
 import com.sebas.globalest.user.domain.port.in.RefreshTokenUseCase;
@@ -77,6 +78,37 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.refreshToken").value("opaque-refresh-token"))
                 .andExpect(jsonPath("$.accessTokenExpiresAt").value("2026-12-17T12:15:00Z"))
                 .andExpect(jsonPath("$.refreshTokenExpiresAt").value("2026-12-24T12:00:00Z"));
+
+        verify(loginUseCase).login(new LoginCommand("Sebas@Globalest.com", "Globalest2026!"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/login con identifier de username debe devolver 200 OK")
+    void shouldLoginWithUsernameIdentifierAndReturn200WithTokens() throws Exception {
+        var accessExpires = Instant.parse("2026-12-17T12:15:00Z");
+        var refreshExpires = Instant.parse("2026-12-24T12:00:00Z");
+        var tokens = new AuthTokens(
+                new IssuedToken("jwt-access-token", accessExpires),
+                new IssuedToken("opaque-refresh-token", refreshExpires)
+        );
+        when(loginUseCase.login(any())).thenReturn(tokens);
+
+        String body = """
+                {
+                  "identifier": "sebas_travel",
+                  "password": "Globalest2026!"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.accessToken").value("jwt-access-token"));
+
+        verify(loginUseCase).login(new LoginCommand("sebas_travel", "Globalest2026!"));
     }
 
     @Test
@@ -104,7 +136,7 @@ class AuthControllerTest {
     void shouldReturn400WhenLoginBodyIsInvalid() throws Exception {
         String invalidBody = """
                 {
-                  "email": "correo-invalido",
+                  "identifier": "   ",
                   "password": "   "
                 }
                 """;

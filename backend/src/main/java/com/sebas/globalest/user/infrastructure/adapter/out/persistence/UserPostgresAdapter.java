@@ -34,6 +34,13 @@ public class UserPostgresAdapter implements UserRepository {
                 .map(UserPersistenceMapper::toDomain);
     }
 
+    // findByUsernameIgnoreCase, se nutre de String, SpringDataUserRepository y UserPersistenceMapper para enviar (Optional<User>) a -> LoginService (vía UserRepository)
+    @Override
+    public Optional<User> findByUsernameIgnoreCase(String username) {
+        return springDataUserRepository.findByUsernameIgnoreCase(username)
+                .map(UserPersistenceMapper::toDomain);
+    }
+
     // findById, se nutre de UUID, SpringDataUserRepository y UserPersistenceMapper para enviar (Optional<User>) a -> GetUserProfileService y RefreshTokenService (vía UserRepository)
     @Override
     public Optional<User> findById(UUID id) {

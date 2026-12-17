@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `feat/login-search-media-map`
+
+### Login por username o email manteniendo timing guard y retrocompatibilidad
+- **Archivos:** `LoginCommand.java`, `UserRepository.java`, `SpringDataUserRepository.java`, `UserPostgresAdapter.java`, `LoginService.java`, `LoginRequestDto.java`, `AuthTokensTest.java`, `LoginServiceTest.java`, `AuthControllerTest.java`, `AuthIntegrationTest.java`
+- **Por qué:** Permitir iniciar sesión con `identifier` (nombre de usuario case-insensitive o correo electrónico) conservando compatibilidad con payloads previos mediante `@JsonAlias("email")`, validación de formato `@` y defensa anti-enumeración por tiempos con `dummyHash`.
+
 ## 2026-12-17 — Rama `feat/frontend-mvp-ui`
 
 ### Interfaz MVP funcional en React Native / Expo Web

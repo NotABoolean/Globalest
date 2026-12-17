@@ -8,4 +8,5 @@ import java.util.UUID;
 
 public interface SpringDataUserRepository extends JpaRepository<UserJpaEntity, UUID> {
     Optional<UserJpaEntity> findByEmail(String email);
+    Optional<UserJpaEntity> findByUsernameIgnoreCase(String username);
 }

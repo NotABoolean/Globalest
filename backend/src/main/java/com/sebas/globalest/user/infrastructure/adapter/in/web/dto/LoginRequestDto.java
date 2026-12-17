@@ -1,29 +1,27 @@
 package com.sebas.globalest.user.infrastructure.adapter.in.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.sebas.globalest.user.domain.port.in.LoginCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record LoginRequestDto(
-        @NotBlank(message = "El correo electrónico es obligatorio.")
-        @jakarta.validation.constraints.Email(message = "El formato del correo electrónico no es válido.")
-        @Size(max = 255)
-        String email,
+        @JsonAlias("email")
+        @NotBlank(message = "El usuario o correo electrónico es obligatorio.")
+        @Size(max = 255, message = "El identificador no puede superar los 255 caracteres.")
+        String identifier,
 
         @NotBlank(message = "La contraseña es obligatoria.")
         @Size(max = 1024)
         String password
 ) {
-    // toCommand, se nutre de LoginRequestDto y Email para enviar (LoginCommand) a -> AuthController
+    // toCommand, se nutre de LoginRequestDto para enviar (LoginCommand) a -> AuthController
     public LoginCommand toCommand() {
-        return new LoginCommand(
-                new com.sebas.globalest.user.domain.model.Email(email),
-                password
-        );
+        return new LoginCommand(identifier, password);
     }
 
     @Override
     public String toString() {
-        return "LoginRequestDto[email=" + email + ", password=REDACTED]";
+        return "LoginRequestDto[identifier=" + identifier + ", password=REDACTED]";
     }
 }
