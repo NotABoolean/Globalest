@@ -1,0 +1,84 @@
+package com.sebas.globalest.tour.infrastructure.adapter.out.cache;
+
+import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.out.TourHistoryPort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+@Component
+public class RedisTourHistoryAdapter implements TourHistoryPort {
+
+    private static final Logger log = LoggerFactory.getLogger(RedisTourHistoryAdapter.class);
+    private static final String USER_KEY_PREFIX = "globalest:tour:history:user:";
+    private static final String GUEST_KEY_PREFIX = "globalest:tour:history:guest:";
+    private static final Duration USER_TTL = Duration.ofDays(90);
+    private static final Duration GUEST_TTL = Duration.ofDays(30);
+    private static final int MAX_HISTORY_ENTRIES = 50;
+
+    private final StringRedisTemplate redisTemplate;
+
+    public RedisTourHistoryAdapter(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
+
+    @Override
+    public void recordView(ViewerId viewer, UUID tourId, Instant viewedAt) {
+        Objects.requireNonNull(viewer, "El identificador del visitante no puede ser nulo.");
+        Objects.requireNonNull(tourId, "El identificador del tour no puede ser nulo.");
+        Objects.requireNonNull(viewedAt, "La fecha de visualización no puede ser nula.");
+
+        try {
+            String key = keyFor(viewer);
+            redisTemplate.opsForZSet().add(key, tourId.toString(), (double) viewedAt.toEpochMilli());
+            redisTemplate.opsForZSet().removeRange(key, 0, -(MAX_HISTORY_ENTRIES + 1));
+            redisTemplate.expire(key, ttlFor(viewer));
+        } catch (RedisConnectionFailureException | QueryTimeoutException ex) {
+            log.warn("Redis unavailable while recording tour view for viewer {} and tour {}", viewer.id(), tourId, ex);
+        }
+    }
+
+    @Override
+    public List<UUID> getRecentTourIds(ViewerId viewer, int limit) {
+        Objects.requireNonNull(viewer, "El identificador del visitante no puede ser nulo.");
+        if (limit <= 0) {
+            throw new IllegalArgumentException("El límite del historial debe ser mayor que cero.");
+        }
+
+        int cappedLimit = Math.min(limit, MAX_HISTORY_ENTRIES);
+        try {
+            Set<String> ids = redisTemplate.opsForZSet().reverseRange(keyFor(viewer), 0, cappedLimit - 1);
+            if (ids == null || ids.isEmpty()) {
+                return List.of();
+            }
+            return ids.stream().map(UUID::fromString).toList();
+        } catch (RedisConnectionFailureException | QueryTimeoutException ex) {
+            log.warn("Redis unavailable while reading tour history for viewer {}", viewer.id(), ex);
+            return List.of();
+        }
+    }
+
+    private String keyFor(ViewerId viewer) {
+        return switch (viewer) {
+            case ViewerId.AuthenticatedViewer(var id) -> USER_KEY_PREFIX + id;
+            case ViewerId.GuestViewer(var id) -> GUEST_KEY_PREFIX + id;
+        };
+    }
+
+    private Duration ttlFor(ViewerId viewer) {
+        return switch (viewer) {
+            case ViewerId.AuthenticatedViewer _ -> USER_TTL;
+            case ViewerId.GuestViewer _ -> GUEST_TTL;
+        };
+    }
+}

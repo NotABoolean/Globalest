@@ -10,6 +10,10 @@
 - **Archivos:** `V3__create_tours_table.sql`, `TourJpaEntity.java`, `TourPersistenceMapper.java`, `SpringDataTourRepository.java`, `TourPostgresAdapter.java`, `TourPersistenceMapperTest.java`, `TourPostgresAdapterIntegrationTest.java`
 - **Por qué:** Crear la tabla `tours` con integridad referencial a `users(id)`, restricciones `CHECK` en BD (incluyendo que solo `COMPANY` pueda tener `promoted = true`) y doble índice GiST (`geometry` para Bounding Box con `ST_MakeEnvelope`/`ST_Intersects` y `geography` para búsqueda esferoidal exacta en metros con `ST_DWithin`/`ST_Distance`, priorizando tours promocionados).
 
+### Adaptadores Redis de caché de Tours e historial ZSET (usuarios e invitados)
+- **Archivos:** `application.properties`, `CachedTourSnapshot.java`, `TourRedisAdapter.java`, `RedisTourHistoryAdapter.java`, `TourRedisAdapterTest.java`, `RedisTourHistoryAdapterTest.java`, `TourRedisIntegrationTest.java`
+- **Por qué:** Implementar caché *cache-aside* JSON (Jackson 3) con TTL + jitter anti-stampede y fallback resiliente en lectura (`TourRedisAdapter`), además del historial de tours visitados mediante Sorted Sets (`ZSET`) en Redis diferenciando usuarios autenticados (90 días) y perfiles invitados por cookie (30 días), deduplicado por recencia y acotado a los últimos 50 tours.
+
 ## 2026-12-17 — Rama `feat/user-auth-jwt`
 
 ### Modelos de dominio y puertos de autenticación (JWT + Refresh Token)
