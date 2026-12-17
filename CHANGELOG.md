@@ -9,3 +9,7 @@
 ### Migración Flyway y persistencia JPA de usuario
 - **Archivos:** `V2__create_users_table.sql`, `application.properties`, `UserJpaEntity.java`, `SpringDataUserRepository.java`, `UserPersistenceMapper.java`, `UserPostgresAdapter.java`, `UserPersistenceMapperTest.java`
 - **Por qué:** Crear la tabla `users` con restricciones únicas nombradas (`uk_users_email`, `uk_users_username`) y columna `version` para bloqueo optimista y detección de entidades nuevas con `UuidV7`. El adaptador `UserPostgresAdapter` usa `saveAndFlush` para traducir colisiones de unicidad concurrentes directamente a excepciones de dominio (`DuplicateEmailException` / `DuplicateUsernameException`).
+
+### Caso de uso de registro y hashing Argon2id
+- **Archivos:** `pom.xml`, `ClockConfig.java`, `RegisterUserService.java`, `Argon2PasswordHasher.java`, `RegisterUserServiceTest.java`, `Argon2PasswordHasherTest.java`
+- **Por qué:** Implementar la lógica de registro transaccional (`RegisterUserService`) con validación temprana de duplicados y reloj UTC inyectable (`Clock`) para tests deterministas, y conectar el puerto `PasswordHasher` con `Argon2PasswordEncoder` (Argon2id vía BouncyCastle) siguiendo las recomendaciones modernas de OWASP/NIST.

@@ -39,6 +39,7 @@
 		<java.version>25</java.version> <!-- Indica al compilador que use las características de Java 25. -->
 		<springdoc.version>3.2.0</springdoc.version>
 		<archunit-junit5.version>1.4.1</archunit-junit5.version>
+		<bouncycastle.version>1.80</bouncycastle.version>
 	</properties>
 	<dependencies>
 
@@ -110,6 +111,12 @@
 
 
 		<!-- Seguridad -->
+		<!-- Requerido por Argon2PasswordEncoder de Spring Security (hashing Argon2id) -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcprov-jdk18on</artifactId>
+			<version>${bouncycastle.version}</version>
+		</dependency>
 		<!-- Multiples funciones, intercepta peticiones entrantes, protege rutas privadas,
 		 verifica tokens JWT según roles-->
 		<dependency>
