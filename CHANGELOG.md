@@ -2,6 +2,10 @@
 
 ## 2026-12-17 — Rama `feat/login-search-media-map`
 
+### UI de mapa interactivo (Leaflet/OSM), búsqueda global, login por usuario y drag-and-drop CDR
+- **Archivos:** `frontend/src/api.js`, `frontend/src/InteractiveMap.js`, `frontend/src/ImageDropBox.js`, `frontend/App.js`
+- **Por qué:** Permitir login con usuario o email, añadir mapa interactivo con pin arrastrable y círculo de radio dinámico + chips de distancia, conmutador entre búsqueda geográfica (`/nearby`) y mundial (`/search`) con operadores estilo Google y filtro por `@authorUsername`, además de subida local de imágenes mediante drag-and-drop al endpoint CDR (`/api/v1/media/tours`) y selector de coordenadas en el mapa al publicar tours.
+
 ### Subida segura de imágenes con CDR (Content Disarm & Reconstruction)
 - **Archivos:** `application.properties`, `InvalidImageException.java`, `ProblemDetailExceptionHandler.java`, `SecurityConfig.java`, `ImageSanitizer.java`, `UploadedImageResponseDto.java`, `TourMediaController.java`, `ImageSanitizerTest.java`, `TourMediaControllerTest.java`
 - **Por qué:** Validar imágenes reales por magic bytes (PNG, JPEG y WebP con TwelveMonkeys), frenar bombas de píxeles antes de decodificar (`<= 4096px`, `<= 12 MP`, `<= 5 MB`), reconstruir cada imagen píxel a píxel eliminando troyanos/políglotas y metadatos EXIF/XMP/GPS, almacenar con nombre UUIDv7 aleatorio y servir con cabeceras `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'`.

@@ -29,9 +29,20 @@ import {
   newIdempotencyKey,
   refreshTokens,
   registerUser,
+  searchToursGlobal,
 } from './src/api';
+import ImageDropBox from './src/ImageDropBox';
+import InteractiveMap from './src/InteractiveMap';
 
 const TABS = ['Explorar', 'Publicar', 'Reservas', 'Cuenta'];
+const RADIUS_PRESETS = [
+  { label: '1 km', meters: '1000' },
+  { label: '3 km', meters: '3000' },
+  { label: '5 km', meters: '5000' },
+  { label: '10 km', meters: '10000' },
+  { label: '25 km', meters: '25000' },
+  { label: '50 km', meters: '50000' },
+];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('Explorar');
@@ -41,11 +52,13 @@ export default function App() {
   const [session, setSession] = useState(null); // { accessToken, refreshToken, user }
 
   // Explorar
+  const [searchMode, setSearchMode] = useState('nearby'); // 'nearby' | 'global'
   const [lat, setLat] = useState('40.416775');
   const [lon, setLon] = useState('-3.703790');
   const [radiusMeters, setRadiusMeters] = useState('10000');
+  const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [nearbyTours, setNearbyTours] = useState([]);
+  const [exploreResults, setExploreResults] = useState([]);
   const [historyTours, setHistoryTours] = useState([]);
 
   // Detalle de tour seleccionado
@@ -74,7 +87,8 @@ export default function App() {
   const [tourLon, setTourLon] = useState('-3.703790');
   const [tourCapacity, setTourCapacity] = useState('15');
   const [tourCategories, setTourCategories] = useState('cultura, gastronomia');
-  const [tourImageUrl, setTourImageUrl] = useState('');
+  const [tourImageUrls, setTourImageUrls] = useState([]);
+  const [manualImageUrl, setManualImageUrl] = useState('');
   const [tourPromoted, setTourPromoted] = useState(false);
   const [myTours, setMyTours] = useState([]);
 
@@ -83,7 +97,7 @@ export default function App() {
 
   // Cuenta (Login / Registro)
   const [authMode, setAuthMode] = useState('login');
-  const [loginEmail, setLoginEmail] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [regUsername, setRegUsername] = useState('');
   const [regFirstName, setRegFirstName] = useState('');
@@ -109,19 +123,41 @@ export default function App() {
     });
   }
 
-  async function loadExplore() {
+  function clampRadius(raw) {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 1) return 10000;
+    return Math.min(100000, Math.round(parsed));
+  }
+
+  async function runExplore({
+    mode = searchMode,
+    nextLat = lat,
+    nextLon = lon,
+    nextRadius = radiusMeters,
+    nextQ = searchQuery,
+    nextCategory = categoryFilter,
+    activeToken = token,
+  } = {}) {
     try {
-      const [nearby, history] = await Promise.all([
-        getNearbyTours({
-          lat: Number(lat),
-          lon: Number(lon),
-          radiusMeters: Number(radiusMeters) || 10000,
-          category: categoryFilter,
-          token,
-        }),
-        getTourHistory(token),
+      const clampedRadius = clampRadius(nextRadius);
+      const [results, history] = await Promise.all([
+        mode === 'global'
+          ? searchToursGlobal({
+              q: nextQ,
+              category: nextCategory,
+              token: activeToken,
+            })
+          : getNearbyTours({
+              lat: Number(nextLat),
+              lon: Number(nextLon),
+              radiusMeters: clampedRadius,
+              category: nextCategory,
+              q: nextQ,
+              token: activeToken,
+            }),
+        getTourHistory(activeToken),
       ]);
-      setNearbyTours(nearby || []);
+      setExploreResults(results || []);
       setHistoryTours(history || []);
     } catch (err) {
       showError(err);
@@ -135,6 +171,20 @@ export default function App() {
     } catch (err) {
       showError(err);
     }
+  }
+
+  async function searchByAuthorUsername(username) {
+    if (!username) return;
+    const nextQ = `@${username}`;
+    setActiveTab('Explorar');
+    setSearchMode('global');
+    setSearchQuery(nextQ);
+    setCategoryFilter('');
+    await runExplore({
+      mode: 'global',
+      nextQ,
+      nextCategory: '',
+    });
   }
 
   async function openTourDetail(tourId) {
@@ -223,13 +273,22 @@ export default function App() {
     }
   }
 
+  function handleAddManualImageUrl() {
+    const trimmed = manualImageUrl.trim();
+    if (!trimmed) return;
+    setTourImageUrls((prev) => [...prev, trimmed]);
+    setManualImageUrl('');
+  }
+
   async function handleCreateTour() {
     try {
       const categories = tourCategories
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const imageUrls = tourImageUrl.trim() ? [tourImageUrl.trim()] : [];
+      const extraUrl = manualImageUrl.trim();
+      const imageUrls = extraUrl ? [...tourImageUrls, extraUrl] : [...tourImageUrls];
+
       const created = await createTour(
         {
           name: tourName,
@@ -247,6 +306,8 @@ export default function App() {
       );
       setTourName('');
       setTourDesc('');
+      setTourImageUrls([]);
+      setManualImageUrl('');
       showSuccess(`Tour creado: ${created.name}`);
       await loadMyTours();
     } catch (err) {
@@ -286,7 +347,7 @@ export default function App() {
 
   async function handleLogin() {
     try {
-      const tokens = await loginUser(loginEmail, loginPassword);
+      const tokens = await loginUser(loginIdentifier, loginPassword);
       const me = await getMe(tokens.accessToken);
       setSession({
         accessToken: tokens.accessToken,
@@ -313,7 +374,7 @@ export default function App() {
         password: regPassword,
         role: regRole,
       });
-      setLoginEmail(created.email);
+      setLoginIdentifier(created.username || created.email);
       setRegPassword('');
       setAuthMode('login');
       showSuccess(`Cuenta @${created.username} creada. Ya puedes iniciar sesión.`);
@@ -354,7 +415,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    loadExplore();
+    runExplore();
   }, []);
 
   useEffect(() => {
@@ -373,7 +434,7 @@ export default function App() {
         <View style={styles.header}>
           <View>
             <Text style={styles.brand}>Globalest</Text>
-            <Text style={styles.subtitle}>MVP · Tours, Reservas y Reseñas</Text>
+            <Text style={styles.subtitle}>MVP · Tours, Mapa, Reservas y Reseñas</Text>
           </View>
           <View style={styles.sessionBox}>
             <View style={[styles.pill, session ? styles.pillAuth : styles.pillGuest]}>
@@ -431,76 +492,171 @@ export default function App() {
         {/* EXPLORAR */}
         {activeTab === 'Explorar' && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Buscar tours cercanos</Text>
-            <View style={styles.gridRow}>
-              <TextInput
-                style={[styles.input, styles.flex1]}
-                value={lat}
-                onChangeText={setLat}
-                placeholder="Latitud"
-              />
-              <TextInput
-                style={[styles.input, styles.flex1]}
-                value={lon}
-                onChangeText={setLon}
-                placeholder="Longitud"
-              />
-              <TextInput
-                style={[styles.input, styles.flex1]}
-                value={radiusMeters}
-                onChangeText={setRadiusMeters}
-                placeholder="Radio (m)"
-              />
+            <Text style={styles.sectionTitle}>Explorar experiencias</Text>
+
+            {/* Modo de búsqueda */}
+            <View style={styles.tabs}>
+              <Pressable
+                style={[styles.tab, searchMode === 'nearby' && styles.tabActive]}
+                onPress={() => {
+                  setSearchMode('nearby');
+                  runExplore({ mode: 'nearby' });
+                }}
+              >
+                <Text style={[styles.tabText, searchMode === 'nearby' && styles.tabTextActive]}>
+                  Por Pin y Radio en Mapa
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.tab, searchMode === 'global' && styles.tabActive]}
+                onPress={() => {
+                  setSearchMode('global');
+                  runExplore({ mode: 'global' });
+                }}
+              >
+                <Text style={[styles.tabText, searchMode === 'global' && styles.tabTextActive]}>
+                  Búsqueda Global (todo el mundo)
+                </Text>
+              </Pressable>
             </View>
+
+            {/* Búsqueda estilo Google + categoría */}
+            <TextInput
+              style={styles.input}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder='Ej: tapas "casco antiguo" @empresa -caro o gastro*'
+              autoCapitalize="none"
+            />
+
             <View style={styles.gridRow}>
               <TextInput
                 style={[styles.input, styles.flex1]}
                 value={categoryFilter}
                 onChangeText={setCategoryFilter}
-                placeholder="Categoría opcional (ej. gastronomia)"
+                placeholder="Categoría (ej. Gastronomía)"
               />
-              <Pressable style={styles.primaryBtn} onPress={loadExplore}>
+              <Pressable style={styles.primaryBtn} onPress={() => runExplore()}>
                 <Text style={styles.primaryBtnText}>Buscar</Text>
               </Pressable>
             </View>
 
-            {nearbyTours.length === 0 ? (
-              <Text style={styles.muted}>No se encontraron tours en esta zona.</Text>
-            ) : (
-              nearbyTours.map(({ tour, distanceMeters }) => (
-                <View key={tour.id} style={styles.card}>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.flex1}>
-                      {tour.promoted && (
-                        <Text style={styles.badgePromoted}>PROMOCIONADO</Text>
-                      )}
-                      <Text style={styles.cardTitle}>{tour.name}</Text>
-                      <Text style={styles.meta}>
-                        {tour.price}€ · {tour.durationMinutes} min · Cap. {tour.capacity} ·{' '}
-                        {Math.round(distanceMeters)} m
-                      </Text>
-                    </View>
-                    {tour.imageUrls?.length > 0 && (
-                      <Image source={{ uri: tour.imageUrls[0] }} style={styles.thumb} />
-                    )}
-                  </View>
-                  {tour.categories?.length > 0 && (
-                    <View style={styles.tagRow}>
-                      {tour.categories.map((cat) => (
-                        <Text key={cat} style={styles.tag}>
-                          #{cat}
-                        </Text>
-                      ))}
-                    </View>
-                  )}
-                  <Pressable
-                    style={styles.secondaryBtn}
-                    onPress={() => openTourDetail(tour.id)}
-                  >
-                    <Text style={styles.secondaryBtnText}>Ver detalle</Text>
-                  </Pressable>
+            {searchMode === 'nearby' && (
+              <View style={styles.section}>
+                <InteractiveMap
+                  lat={lat}
+                  lon={lon}
+                  radiusMeters={radiusMeters}
+                  tours={exploreResults}
+                  onChangePin={(newLat, newLon) => {
+                    setLat(newLat);
+                    setLon(newLon);
+                  }}
+                  onSelectTour={(tour) => openTourDetail(tour.id)}
+                  height={320}
+                />
+                <Text style={styles.muted}>
+                  Haz clic en el mapa o arrastra el pin rojo para mover el centro de búsqueda.
+                </Text>
+
+                <View style={styles.gridRow}>
+                  <TextInput
+                    style={[styles.input, styles.flex1]}
+                    value={lat}
+                    onChangeText={setLat}
+                    placeholder="Latitud"
+                  />
+                  <TextInput
+                    style={[styles.input, styles.flex1]}
+                    value={lon}
+                    onChangeText={setLon}
+                    placeholder="Longitud"
+                  />
+                  <TextInput
+                    style={[styles.input, styles.flex1]}
+                    value={radiusMeters}
+                    onChangeText={setRadiusMeters}
+                    placeholder="Radio (1..100000 m)"
+                  />
                 </View>
-              ))
+
+                <View style={styles.tagRow}>
+                  {RADIUS_PRESETS.map((preset) => (
+                    <Pressable
+                      key={preset.meters}
+                      style={[
+                        styles.chip,
+                        String(radiusMeters) === preset.meters && styles.chipActive,
+                      ]}
+                      onPress={() => {
+                        setRadiusMeters(preset.meters);
+                        runExplore({ mode: 'nearby', nextRadius: preset.meters });
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          String(radiusMeters) === preset.meters && styles.chipTextActive,
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {exploreResults.length === 0 ? (
+              <Text style={styles.muted}>No se encontraron tours con los criterios actuales.</Text>
+            ) : (
+              exploreResults.map((item) => {
+                const tour = item.tour || item;
+                const distanceMeters = item.distanceMeters;
+                return (
+                  <View key={tour.id} style={styles.card}>
+                    <View style={styles.cardHeader}>
+                      <View style={styles.flex1}>
+                        {tour.promoted && (
+                          <Text style={styles.badgePromoted}>PROMOCIONADO</Text>
+                        )}
+                        <Text style={styles.cardTitle}>{tour.name}</Text>
+                        <View style={styles.metaRow}>
+                          <Text style={styles.meta}>
+                            {tour.price}€ · {tour.durationMinutes} min · Cap. {tour.capacity}
+                            {typeof distanceMeters === 'number'
+                              ? ` · ${Math.round(distanceMeters)} m`
+                              : ''}
+                          </Text>
+                          {tour.authorUsername && (
+                            <Pressable onPress={() => searchByAuthorUsername(tour.authorUsername)}>
+                              <Text style={styles.authorBadge}>@{tour.authorUsername}</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      </View>
+                      {tour.imageUrls?.length > 0 && (
+                        <Image source={{ uri: tour.imageUrls[0] }} style={styles.thumb} />
+                      )}
+                    </View>
+                    {tour.categories?.length > 0 && (
+                      <View style={styles.tagRow}>
+                        {tour.categories.map((cat) => (
+                          <Text key={cat} style={styles.tag}>
+                            #{cat}
+                          </Text>
+                        ))}
+                      </View>
+                    )}
+                    <Pressable
+                      style={styles.secondaryBtn}
+                      onPress={() => openTourDetail(tour.id)}
+                    >
+                      <Text style={styles.secondaryBtnText}>Ver detalle</Text>
+                    </Pressable>
+                  </View>
+                );
+              })
             )}
 
             {/* Detalle inline */}
@@ -513,10 +669,21 @@ export default function App() {
                   </Pressable>
                 </View>
                 <Text style={styles.bodyText}>{selectedTour.description}</Text>
-                <Text style={styles.meta}>
-                  Autor: {selectedTour.authorRole} · Precio: {selectedTour.price}€ · Capacidad:{' '}
-                  {selectedTour.capacity}
-                </Text>
+                <View style={styles.metaRow}>
+                  <Text style={styles.meta}>
+                    Autor: {selectedTour.authorRole}
+                  </Text>
+                  {selectedTour.authorUsername && (
+                    <Pressable
+                      onPress={() => searchByAuthorUsername(selectedTour.authorUsername)}
+                    >
+                      <Text style={styles.authorBadge}>@{selectedTour.authorUsername}</Text>
+                    </Pressable>
+                  )}
+                  <Text style={styles.meta}>
+                    · Precio: {selectedTour.price}€ · Capacidad: {selectedTour.capacity}
+                  </Text>
+                </View>
 
                 {selectedTour.imageUrls?.length > 0 && (
                   <ScrollView horizontal style={styles.photoStrip}>
@@ -658,6 +825,7 @@ export default function App() {
                   <View key={t.id} style={styles.historyItem}>
                     <Text style={styles.bodyText}>
                       • {t.name} ({t.price}€)
+                      {t.authorUsername ? ` · @${t.authorUsername}` : ''}
                     </Text>
                     <Pressable onPress={() => openTourDetail(t.id)}>
                       <Text style={styles.linkText}>Abrir</Text>
@@ -709,6 +877,35 @@ export default function App() {
                 placeholder="Capacidad"
               />
             </View>
+
+            <View style={styles.cardHeader}>
+              <Text style={styles.label}>Ubicación en mapa</Text>
+              <Pressable
+                style={styles.secondaryBtn}
+                onPress={() => {
+                  setTourLat(lat);
+                  setTourLon(lon);
+                  showSuccess('Coordenadas copiadas del Pin actual del mapa.');
+                }}
+              >
+                <Text style={styles.secondaryBtnText}>
+                  Usar coordenadas actuales del Pin del mapa
+                </Text>
+              </Pressable>
+            </View>
+
+            <InteractiveMap
+              lat={tourLat}
+              lon={tourLon}
+              radiusMeters={0}
+              tours={[]}
+              onChangePin={(newLat, newLon) => {
+                setTourLat(newLat);
+                setTourLon(newLon);
+              }}
+              height={200}
+            />
+
             <View style={styles.gridRow}>
               <TextInput
                 style={[styles.input, styles.flex1]}
@@ -727,14 +924,29 @@ export default function App() {
               style={styles.input}
               value={tourCategories}
               onChangeText={setTourCategories}
-              placeholder="Categorías separadas por coma (ej. cultura, gastronomia)"
+              placeholder="Categorías separadas por coma (ej. cultura, Gastronomía)"
             />
-            <TextInput
-              style={styles.input}
-              value={tourImageUrl}
-              onChangeText={setTourImageUrl}
-              placeholder="URL de imagen opcional (https://...)"
+
+            <Text style={styles.label}>Imágenes del tour</Text>
+            <ImageDropBox
+              token={token}
+              imageUrls={tourImageUrls}
+              onChangeUrls={setTourImageUrls}
+              onError={showError}
+              onInfo={showSuccess}
             />
+            <View style={styles.gridRow}>
+              <TextInput
+                style={[styles.input, styles.flex1]}
+                value={manualImageUrl}
+                onChangeText={setManualImageUrl}
+                placeholder="O añadir URL externa opcional (https://...)"
+              />
+              <Pressable style={styles.secondaryBtn} onPress={handleAddManualImageUrl}>
+                <Text style={styles.secondaryBtnText}>Añadir URL</Text>
+              </Pressable>
+            </View>
+
             <View style={styles.switchRow}>
               <Text style={styles.bodyText}>Promocionar (solo COMPANY)</Text>
               <Switch value={tourPromoted} onValueChange={setTourPromoted} />
@@ -834,11 +1046,12 @@ export default function App() {
 
             {authMode === 'login' ? (
               <View style={styles.section}>
+                <Text style={styles.label}>Usuario o correo electrónico</Text>
                 <TextInput
                   style={styles.input}
-                  value={loginEmail}
-                  onChangeText={setLoginEmail}
-                  placeholder="Correo electrónico"
+                  value={loginIdentifier}
+                  onChangeText={setLoginIdentifier}
+                  placeholder="Usuario o correo electrónico"
                   autoCapitalize="none"
                 />
                 <TextInput
@@ -1037,6 +1250,12 @@ const styles = StyleSheet.create({
     gap: 8,
     alignItems: 'center',
   },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
   flex1: {
     flex: 1,
   },
@@ -1111,6 +1330,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
+  chip: {
+    backgroundColor: '#e2e8f0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  chipActive: {
+    backgroundColor: '#2563eb',
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  chipTextActive: {
+    color: '#ffffff',
+  },
+  authorBadge: {
+    backgroundColor: '#f1f5f9',
+    color: '#2563eb',
+    fontSize: 12,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
   card: {
     backgroundColor: '#ffffff',
     borderRadius: 10,
@@ -1132,6 +1377,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
   cardTitle: {
     fontSize: 15,
