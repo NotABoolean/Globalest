@@ -19,12 +19,14 @@ import java.nio.charset.StandardCharsets;
 @EnableConfigurationProperties(JwtProperties.class)
 public class JwtCodecConfig {
 
+    // jwtEncoder, se nutre de JwtProperties y SecretKeySpec para enviar (JwtEncoder) a -> NimbusAccessTokenIssuer
     @Bean
     public JwtEncoder jwtEncoder(JwtProperties props) {
         SecretKey secretKey = new SecretKeySpec(props.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
     }
 
+    // jwtDecoder, se nutre de JwtProperties, SecretKeySpec y JwtValidators para enviar (JwtDecoder) a -> SecurityConfig (OAuth2 Resource Server)
     @Bean
     public JwtDecoder jwtDecoder(JwtProperties props) {
         SecretKey secretKey = new SecretKeySpec(props.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");

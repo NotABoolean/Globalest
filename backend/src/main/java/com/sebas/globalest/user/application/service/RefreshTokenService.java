@@ -36,6 +36,7 @@ public class RefreshTokenService implements RefreshTokenUseCase {
         this.clock = clock;
     }
 
+    // refresh, se nutre de RefreshTokenStore, UserRepository, AccessTokenIssuer y Clock para enviar (AuthTokens) a -> AuthController (vía RefreshTokenUseCase)
     @Override
     public AuthTokens refresh(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {

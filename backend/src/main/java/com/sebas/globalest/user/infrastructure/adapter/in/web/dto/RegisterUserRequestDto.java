@@ -35,6 +35,7 @@ public record RegisterUserRequestDto(
         @NotNull(message = "El rol es obligatorio.")
         Role role
 ) {
+    // toCommand, se nutre de RegisterUserRequestDto, Email y Password para enviar (RegisterUserCommand) a -> UserController
     public RegisterUserCommand toCommand() {
         return new RegisterUserCommand(
                 username,

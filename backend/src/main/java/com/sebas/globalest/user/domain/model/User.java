@@ -49,6 +49,7 @@ public class User {
         this.updatedOn = updatedOn;
     }
 
+    // register, se nutre de UuidV7, Email, PasswordHash, Role e Instant para enviar (User) a -> RegisterUserService
     public static User register(String username, String firstName,
                                 String lastName, String secondLastName,
                                 Email email, PasswordHash passwordHash,
@@ -112,10 +113,12 @@ public class User {
         return updatedOn;
     }
 
+    // changeEmail, se nutre de String (rawEmail) y Email para enviar (void / muta this.email) a -> consumidores del dominio User (verificado en UserTest)
     public void changeEmail(String rawEmail) {
         this.email = new Email(rawEmail);
     }
 
+    // changePassword, se nutre de PasswordHash para enviar (void / muta this.passwordHash) a -> consumidores del dominio User (método de actualización de contraseña)
     public void changePassword(PasswordHash passwordHash) {
         if (passwordHash == null) {
             throw new IllegalArgumentException("El hash de la contraseña no puede ser nulo.");

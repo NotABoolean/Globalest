@@ -26,6 +26,7 @@ public class NimbusAccessTokenIssuer implements AccessTokenIssuer {
         this.jwtProperties = jwtProperties;
     }
 
+    // issueAccessToken, se nutre de User, Instant, JwtProperties, JwtEncoder y UuidV7 para enviar (IssuedToken) a -> LoginService y RefreshTokenService (vía AccessTokenIssuer)
     @Override
     public IssuedToken issueAccessToken(User user, Instant now) {
         Objects.requireNonNull(user, "El usuario no puede ser nulo.");

@@ -22,6 +22,7 @@ public record TourResponseDto(
         Instant createdAt,
         Instant updatedAt
 ) {
+    // from, se nutre de Tour para enviar (TourResponseDto) a -> TourController y NearbyTourResponseDto
     public static TourResponseDto from(Tour tour) {
         return new TourResponseDto(
                 tour.getId(),

@@ -30,6 +30,7 @@ public class CreateTourService implements CreateTourUseCase {
         this.clock = clock;
     }
 
+    // create, se nutre de CreateTourCommand, Tour, TourRepository, ApplicationEventPublisher y Clock para enviar (Tour) a -> TourController (vía CreateTourUseCase)
     @Override
     @Transactional
     public Tour create(CreateTourCommand command) {

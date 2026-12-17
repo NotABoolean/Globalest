@@ -32,6 +32,7 @@ public class TourRedisAdapter implements TourCachePort {
         this.jsonMapper = jsonMapper;
     }
 
+    // getById, se nutre de StringRedisTemplate, JsonMapper y CachedTourSnapshot para enviar (Optional<Tour>) a -> GetTourDetailService (vía TourCachePort)
     @Override
     public Optional<Tour> getById(UUID id) {
         Objects.requireNonNull(id, "El id del tour no puede ser nulo.");
@@ -51,6 +52,7 @@ public class TourRedisAdapter implements TourCachePort {
         return Optional.of(snapshot.toDomain());
     }
 
+    // put, se nutre de Tour, CachedTourSnapshot, JsonMapper y StringRedisTemplate para enviar (void) a -> TourCacheCommitListener y GetTourDetailService (vía TourCachePort)
     @Override
     public void put(Tour tour) {
         Objects.requireNonNull(tour, "El tour no puede ser nulo.");
@@ -63,6 +65,7 @@ public class TourRedisAdapter implements TourCachePort {
         }
     }
 
+    // evict, se nutre de UUID y StringRedisTemplate para enviar (void) a -> TourCachePort (invocado en TourRedisAdapterTest y TourRedisIntegrationTest)
     @Override
     public void evict(UUID id) {
         Objects.requireNonNull(id, "El id del tour no puede ser nulo.");

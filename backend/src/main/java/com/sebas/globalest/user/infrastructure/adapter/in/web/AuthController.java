@@ -32,18 +32,21 @@ public class AuthController {
         this.logoutUseCase = logoutUseCase;
     }
 
+    // login, se nutre de LoginRequestDto, LoginUseCase y AuthTokensResponseDto para enviar (ResponseEntity<AuthTokensResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/auth/login)
     @PostMapping("/login")
     public ResponseEntity<AuthTokensResponseDto> login(@Valid @RequestBody LoginRequestDto request) {
         AuthTokens tokens = loginUseCase.login(request.toCommand());
         return ResponseEntity.ok(AuthTokensResponseDto.from(tokens));
     }
 
+    // refresh, se nutre de RefreshTokenRequestDto, RefreshTokenUseCase y AuthTokensResponseDto para enviar (ResponseEntity<AuthTokensResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/auth/refresh)
     @PostMapping("/refresh")
     public ResponseEntity<AuthTokensResponseDto> refresh(@Valid @RequestBody RefreshTokenRequestDto request) {
         AuthTokens tokens = refreshTokenUseCase.refresh(request.refreshToken());
         return ResponseEntity.ok(AuthTokensResponseDto.from(tokens));
     }
 
+    // logout, se nutre de RefreshTokenRequestDto y LogoutUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (POST /api/v1/auth/logout)
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequestDto request) {
         logoutUseCase.logout(request.refreshToken());

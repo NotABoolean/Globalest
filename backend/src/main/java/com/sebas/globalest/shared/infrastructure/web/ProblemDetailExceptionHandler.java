@@ -32,9 +32,10 @@ import java.util.Objects;
 @RestControllerAdvice
 public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(ProblemDetailExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(Proble    mDetailExceptionHandler.class);
     private static final String ERROR_TYPE_BASE = "https://api.globalest.com/errors/";
 
+    // handleDuplicateUserData, se nutre de DuplicateUserDataException (DuplicateEmailException/DuplicateUsernameException) y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de RegisterUserService y UserPostgresAdapter vía UserController)
     @ExceptionHandler(DuplicateUserDataException.class)
     public ProblemDetail handleDuplicateUserData(DuplicateUserDataException ex) {
         String errorCode = switch (ex) {
@@ -45,16 +46,19 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), errorCode);
     }
 
+    // handleUserNotFound, se nutre de UserNotFoundException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de GetUserProfileService vía UserController)
     @ExceptionHandler(UserNotFoundException.class)
     public ProblemDetail handleUserNotFound(UserNotFoundException ex) {
         return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "USER_NOT_FOUND");
     }
 
+    // handleTourNotFound, se nutre de TourNotFoundException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de GetTourDetailService vía TourController)
     @ExceptionHandler(TourNotFoundException.class)
     public ProblemDetail handleTourNotFound(TourNotFoundException ex) {
         return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "TOUR_NOT_FOUND");
     }
 
+    // handleTourPromotionNotAllowed, se nutre de TourPromotionNotAllowedException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de Tour vía TourController)
     @ExceptionHandler(TourPromotionNotAllowedException.class)
     public ProblemDetail handleTourPromotionNotAllowed(TourPromotionNotAllowedException ex) {
         return createProblemDetail(
@@ -65,16 +69,19 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    // handleInvalidCredentials, se nutre de InvalidCredentialsException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de LoginService, UserController, TourController y GuestViewerSupport)
     @ExceptionHandler(InvalidCredentialsException.class)
     public ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
         return createProblemDetail(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), "INVALID_CREDENTIALS");
     }
 
+    // handleInvalidRefreshToken, se nutre de InvalidRefreshTokenException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de RefreshTokenService vía AuthController)
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ProblemDetail handleInvalidRefreshToken(InvalidRefreshTokenException ex) {
         return createProblemDetail(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), "INVALID_REFRESH_TOKEN");
     }
 
+    // handleRedisUnavailable, se nutre de RedisConnectionFailureException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (fallos de Redis en AuthController y TourController)
     @ExceptionHandler(RedisConnectionFailureException.class)
     public ProblemDetail handleRedisUnavailable(RedisConnectionFailureException ex) {
         log.error("Redis unavailable", ex);
@@ -86,11 +93,13 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    // handleIllegalArgument, se nutre de IllegalArgumentException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de validación de dominio/servicios en UserController, AuthController y TourController)
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         return createProblemDetail(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), "INVALID_ARGUMENT");
     }
 
+    // handleMethodArgumentNotValid, se nutre de MethodArgumentNotValidException (BindingResult/FieldError) y createProblemDetail para enviar (ResponseEntity<Object>) a -> Spring MVC / Clientes HTTP (errores @Valid en UserController, AuthController y TourController)
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex,
@@ -116,6 +125,7 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
     }
 
+    // handleAccessDenied, se nutre de AccessDeniedException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (denegaciones de acceso en controladores)
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         return createProblemDetail(
@@ -126,6 +136,7 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    // handleUnhandledException, se nutre de Exception y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (respaldo global de errores no controlados)
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnhandledException(Exception ex) {
         log.error("Unhandled exception", ex);
@@ -137,6 +148,7 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    // createProblemDetail, se nutre de HttpStatus, ProblemDetail y ERROR_TYPE_BASE para enviar (ProblemDetail) a -> ProblemDetailExceptionHandler (todos los @ExceptionHandler y handleMethodArgumentNotValid)
     private ProblemDetail createProblemDetail(HttpStatus status, String title, String detail, String errorCode) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(ERROR_TYPE_BASE + errorCode.toLowerCase(Locale.ROOT)));

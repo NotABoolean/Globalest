@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public interface SpringDataTourRepository extends JpaRepository<TourJpaEntity, UUID> {
 
+    // findWithinBoundingBox, se nutre de consulta nativa PostGIS sobre tours para enviar (List<TourJpaEntity>) a -> TourPostgresAdapter
     @Query(value = """
             SELECT t.*
             FROM tours t

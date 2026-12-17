@@ -32,6 +32,7 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
         this.redisTemplate = redisTemplate;
     }
 
+    // recordView, se nutre de ViewerId, Instant y StringRedisTemplate para enviar (void) a -> GetTourDetailService (vía TourHistoryPort)
     @Override
     public void recordView(ViewerId viewer, UUID tourId, Instant viewedAt) {
         Objects.requireNonNull(viewer, "El identificador del visitante no puede ser nulo.");
@@ -48,6 +49,7 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
         }
     }
 
+    // getRecentTourIds, se nutre de ViewerId y StringRedisTemplate para enviar (List<UUID>) a -> GetTourHistoryService (vía TourHistoryPort)
     @Override
     public List<UUID> getRecentTourIds(ViewerId viewer, int limit) {
         Objects.requireNonNull(viewer, "El identificador del visitante no puede ser nulo.");
@@ -68,6 +70,7 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
         }
     }
 
+    // keyFor, se nutre de ViewerId para enviar (String) a -> RedisTourHistoryAdapter
     private String keyFor(ViewerId viewer) {
         return switch (viewer) {
             case ViewerId.AuthenticatedViewer(var id) -> USER_KEY_PREFIX + id;
@@ -75,6 +78,7 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
         };
     }
 
+    // ttlFor, se nutre de ViewerId para enviar (Duration) a -> RedisTourHistoryAdapter
     private Duration ttlFor(ViewerId viewer) {
         return switch (viewer) {
             case ViewerId.AuthenticatedViewer _ -> USER_TTL;

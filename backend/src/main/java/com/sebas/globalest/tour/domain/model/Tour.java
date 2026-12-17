@@ -89,6 +89,7 @@ public class Tour {
         this.updatedAt = updatedAt;
     }
 
+    // create, se nutre de UuidV7, AuthorRole y GeoLocation para enviar (Tour) a -> CreateTourService
     public static Tour create(
             UUID authorId,
             AuthorRole authorRole,

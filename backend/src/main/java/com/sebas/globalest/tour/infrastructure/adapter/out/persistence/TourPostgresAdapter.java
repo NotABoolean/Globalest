@@ -45,6 +45,7 @@ public class TourPostgresAdapter implements TourRepository {
         this.entityManager = entityManager;
     }
 
+    // save, se nutre de Tour, TourPersistenceMapper y SpringDataTourRepository para enviar (Tour) a -> CreateTourService (vía TourRepository)
     @Override
     public Tour save(Tour tour) {
         Objects.requireNonNull(tour, "El tour no puede ser nulo.");
@@ -52,12 +53,14 @@ public class TourPostgresAdapter implements TourRepository {
         return TourPersistenceMapper.toDomain(saved);
     }
 
+    // findById, se nutre de SpringDataTourRepository y TourPersistenceMapper para enviar (Optional<Tour>) a -> GetTourDetailService (vía TourRepository)
     @Override
     public Optional<Tour> findById(UUID id) {
         Objects.requireNonNull(id, "El id del tour no puede ser nulo.");
         return springDataTourRepository.findById(id).map(TourPersistenceMapper::toDomain);
     }
 
+    // findAllByIds, se nutre de SpringDataTourRepository y TourPersistenceMapper para enviar (List<Tour>) a -> GetTourHistoryService (vía TourRepository)
     @Override
     public List<Tour> findAllByIds(List<UUID> ids) {
         if (ids == null || ids.isEmpty()) {
@@ -68,6 +71,7 @@ public class TourPostgresAdapter implements TourRepository {
                 .toList();
     }
 
+    // findWithinRadius, se nutre de GeoRadiusQuery, EntityManager (PostGIS) y TourPersistenceMapper para enviar (List<TourWithDistance>) a -> FindToursByRegionService (vía TourRepository)
     @Override
     public List<TourWithDistance> findWithinRadius(GeoRadiusQuery query, int limit) {
         Objects.requireNonNull(query, "La consulta por radio no puede ser nula.");
@@ -91,6 +95,7 @@ public class TourPostgresAdapter implements TourRepository {
                 .toList();
     }
 
+    // findWithinBoundingBox, se nutre de GeoBoundingBox, SpringDataTourRepository y TourPersistenceMapper para enviar (List<Tour>) a -> FindToursByRegionService (vía TourRepository)
     @Override
     public List<Tour> findWithinBoundingBox(GeoBoundingBox box, int limit) {
         Objects.requireNonNull(box, "El bounding box no puede ser nulo.");

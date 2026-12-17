@@ -20,6 +20,7 @@ public record Email(String value) {
         }
     }
 
+    // isValid, se nutre de Email.PATTERN y Email.sanitizeEmail para enviar (boolean) a -> consumidores del dominio Email (utilidad pública de validación)
     public static boolean isValid(String email) {
         if (email == null || email.isBlank()) {
             return false;
@@ -27,6 +28,7 @@ public record Email(String value) {
         return PATTERN.matcher(sanitizeEmail(email)).matches();
     }
 
+    // sanitizeEmail, se nutre de String y Locale.ROOT para enviar (String) a -> Email (constructor compacto y Email.isValid)
     public static String sanitizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }

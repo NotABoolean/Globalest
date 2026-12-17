@@ -11,6 +11,7 @@ public final class UuidV7 {
 
     private UuidV7() {}
 
+    // generate, se nutre de Instant y SecureRandom para enviar (UUID) a -> User, Tour, GuestViewerSupport y NimbusAccessTokenIssuer
     public static UUID generate() {
         long timestamp = Instant.now().toEpochMilli();
         long randA = RANDOM.nextLong();

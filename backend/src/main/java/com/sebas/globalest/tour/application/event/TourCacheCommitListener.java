@@ -14,6 +14,7 @@ public class TourCacheCommitListener {
         this.tourCachePort = tourCachePort;
     }
 
+    // onTourCreated, se nutre de TourCreatedEvent y TourCachePort para enviar (void) a -> TourCachePort (disparado tras commit por CreateTourService)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onTourCreated(TourCreatedEvent event) {
         tourCachePort.put(event.tour());

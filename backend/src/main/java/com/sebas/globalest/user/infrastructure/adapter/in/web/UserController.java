@@ -34,12 +34,14 @@ public class UserController {
         this.getUserProfileUseCase = getUserProfileUseCase;
     }
 
+    // register, se nutre de RegisterUserRequestDto, RegisterUserUseCase y UserResponseDto para enviar (ResponseEntity<UserResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/users/register)
     @PostMapping("/register")
     public ResponseEntity<UserResponseDto> register(@Valid @RequestBody RegisterUserRequestDto request) {
         User registered = registerUserUseCase.register(request.toCommand());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponseDto.from(registered));
     }
 
+    // me, se nutre de Jwt (@AuthenticationPrincipal), GetUserProfileUseCase y UserResponseDto para enviar (ResponseEntity<UserResponseDto>) a -> Clientes HTTP / Frontend (GET /api/v1/users/me)
     @GetMapping("/me")
     public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal Jwt jwt) {
         if (jwt == null || jwt.getSubject() == null) {

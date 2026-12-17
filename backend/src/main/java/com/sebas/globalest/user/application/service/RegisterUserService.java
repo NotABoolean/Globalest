@@ -28,6 +28,7 @@ public class RegisterUserService implements RegisterUserUseCase {
         this.clock = clock;
     }
 
+    // register, se nutre de RegisterUserCommand, UserRepository, PasswordHasher, Clock y User.register para enviar (User) a -> UserController (vía RegisterUserUseCase)
     @Override
     @Transactional
     public User register(RegisterUserCommand command) {

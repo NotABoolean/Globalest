@@ -20,6 +20,7 @@ public final class TourPersistenceMapper {
     private TourPersistenceMapper() {
     }
 
+    // toEntity, se nutre de Tour y TourJpaEntity para enviar (TourJpaEntity) a -> TourPostgresAdapter
     public static TourJpaEntity toEntity(Tour tour) {
         if (tour == null) {
             return null;
@@ -40,6 +41,7 @@ public final class TourPersistenceMapper {
         );
     }
 
+    // toDomain, se nutre de TourJpaEntity, Duration y GeoLocation para enviar (Tour) a -> TourPostgresAdapter
     public static Tour toDomain(TourJpaEntity entity) {
         if (entity == null) {
             return null;
@@ -60,6 +62,7 @@ public final class TourPersistenceMapper {
         );
     }
 
+    // toPoint, se nutre de GeoLocation y GeometryFactory (JTS) para enviar (Point) a -> TourPersistenceMapper
     public static Point toPoint(GeoLocation location) {
         if (location == null) {
             return null;
@@ -71,6 +74,7 @@ public final class TourPersistenceMapper {
         ));
     }
 
+    // toDomain, se nutre de Point (JTS) y BigDecimal para enviar (GeoLocation) a -> TourPersistenceMapper
     public static GeoLocation toDomain(Point point) {
         if (point == null) {
             return null;

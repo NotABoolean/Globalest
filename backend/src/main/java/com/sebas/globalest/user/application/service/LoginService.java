@@ -48,6 +48,7 @@ public class LoginService implements LoginUseCase {
         );
     }
 
+    // login, se nutre de LoginCommand, UserRepository, PasswordHasher, AccessTokenIssuer, RefreshTokenStore y Clock para enviar (AuthTokens) a -> AuthController (vía LoginUseCase)
     @Override
     public AuthTokens login(LoginCommand command) {
         Objects.requireNonNull(command, "El comando de login no puede ser nulo.");

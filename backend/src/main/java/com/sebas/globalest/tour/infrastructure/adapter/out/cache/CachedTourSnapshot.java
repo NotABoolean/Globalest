@@ -24,6 +24,7 @@ record CachedTourSnapshot(
         Instant createdAt,
         Instant updatedAt
 ) {
+    // fromDomain, se nutre de Tour para enviar (CachedTourSnapshot) a -> TourRedisAdapter
     static CachedTourSnapshot fromDomain(Tour tour) {
         return new CachedTourSnapshot(
                 tour.getId(),
@@ -42,6 +43,7 @@ record CachedTourSnapshot(
         );
     }
 
+    // toDomain, se nutre de CachedTourSnapshot, Duration y GeoLocation para enviar (Tour) a -> TourRedisAdapter
     Tour toDomain() {
         return new Tour(
                 id,

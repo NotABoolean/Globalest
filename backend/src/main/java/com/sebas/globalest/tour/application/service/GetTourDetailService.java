@@ -36,6 +36,7 @@ public class GetTourDetailService implements GetTourDetailUseCase {
         this.clock = clock;
     }
 
+    // getById, se nutre de TourCachePort, TourRepository, TourHistoryPort, Clock y ViewerId para enviar (Tour) a -> TourController (vía GetTourDetailUseCase)
     @Override
     public Tour getById(UUID tourId, ViewerId viewer) {
         Objects.requireNonNull(tourId, "El identificador del tour es obligatorio.");

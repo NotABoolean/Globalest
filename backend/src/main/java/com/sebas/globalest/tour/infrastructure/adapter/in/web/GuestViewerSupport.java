@@ -21,6 +21,7 @@ final class GuestViewerSupport {
     private GuestViewerSupport() {
     }
 
+    // resolveOrCreateViewer, se nutre de Jwt, UuidV7, HttpServletRequest y HttpServletResponse para enviar (ViewerId) a -> TourController y GuestViewerSupport
     static ViewerId resolveOrCreateViewer(
             Jwt jwt,
             String rawGuestCookie,
@@ -38,6 +39,7 @@ final class GuestViewerSupport {
         return new ViewerId.GuestViewer(guestId);
     }
 
+    // resolveExistingOrInitGuestCookie, se nutre de Jwt, UuidV7, HttpServletRequest y HttpServletResponse para enviar (Optional<ViewerId>) a -> TourController
     static Optional<ViewerId> resolveExistingOrInitGuestCookie(
             Jwt jwt,
             String rawGuestCookie,
@@ -59,6 +61,7 @@ final class GuestViewerSupport {
         return Optional.empty();
     }
 
+    // parseUuid, se nutre de String y UUID para enviar (Optional<UUID>) a -> GuestViewerSupport
     private static Optional<UUID> parseUuid(String raw) {
         if (raw == null || raw.isBlank()) {
             return Optional.empty();
@@ -70,6 +73,7 @@ final class GuestViewerSupport {
         }
     }
 
+    // writeGuestCookie, se nutre de UUID, ResponseCookie, HttpServletRequest y HttpServletResponse para enviar (void) a -> GuestViewerSupport (cabecera Set-Cookie en HttpServletResponse)
     private static void writeGuestCookie(UUID guestId, HttpServletRequest request, HttpServletResponse response) {
         ResponseCookie cookie = ResponseCookie.from(GUEST_COOKIE_NAME, guestId.toString())
                 .httpOnly(true)

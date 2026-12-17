@@ -24,6 +24,7 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         this.tourRepository = tourRepository;
     }
 
+    // findNearby, se nutre de GeoRadiusQuery y TourRepository para enviar (List<TourWithDistance>) a -> TourController (vía FindToursByRegionUseCase)
     @Override
     public List<TourWithDistance> findNearby(GeoRadiusQuery query, int limit) {
         Objects.requireNonNull(query, "La consulta geoespacial por radio es obligatoria.");
@@ -31,6 +32,7 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         return tourRepository.findWithinRadius(query, limit);
     }
 
+    // findInBoundingBox, se nutre de GeoBoundingBox y TourRepository para enviar (List<Tour>) a -> TourController (vía FindToursByRegionUseCase)
     @Override
     public List<Tour> findInBoundingBox(GeoBoundingBox box, int limit) {
         Objects.requireNonNull(box, "El área del mapa (Bounding Box) es obligatoria.");

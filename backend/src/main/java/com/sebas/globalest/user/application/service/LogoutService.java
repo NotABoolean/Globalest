@@ -13,6 +13,7 @@ public class LogoutService implements LogoutUseCase {
         this.refreshTokenStore = refreshTokenStore;
     }
 
+    // logout, se nutre de String (rawRefreshToken) y RefreshTokenStore para enviar (void) a -> AuthController (vía LogoutUseCase)
     @Override
     public void logout(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {

@@ -32,6 +32,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         this.jwtProperties = jwtProperties;
     }
 
+    // createAndStore, se nutre de UUID, Instant, SecureRandom, JwtProperties, sha256Hex y StringRedisTemplate para enviar (IssuedToken) a -> LoginService y RefreshTokenService (vía RefreshTokenStore)
     @Override
     public IssuedToken createAndStore(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "El identificador de usuario no puede ser nulo.");
@@ -47,6 +48,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         return new IssuedToken(rawToken, now.plus(jwtProperties.refreshTokenTtl()));
     }
 
+    // consumeAndRevoke, se nutre de String (rawRefreshToken), sha256Hex y StringRedisTemplate para enviar (Optional<UUID>) a -> RefreshTokenService (vía RefreshTokenStore)
     @Override
     public Optional<UUID> consumeAndRevoke(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -60,6 +62,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         return Optional.of(UUID.fromString(userIdValue));
     }
 
+    // revoke, se nutre de String (rawRefreshToken), sha256Hex y StringRedisTemplate para enviar (void) a -> LogoutService (vía RefreshTokenStore)
     @Override
     public void revoke(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -69,6 +72,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         redisTemplate.delete(key);
     }
 
+    // sha256Hex, se nutre de String y MessageDigest (SHA-256) para enviar (String) a -> RedisRefreshTokenStore (createAndStore, consumeAndRevoke y revoke)
     private static String sha256Hex(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

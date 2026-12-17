@@ -29,6 +29,7 @@ import java.util.Locale;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    // securityFilterChain, se nutre de HttpSecurity y JsonMapper para enviar (SecurityFilterChain) a -> Spring Security (filtro HTTP global)
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper) throws Exception {
         AuthenticationEntryPoint entryPoint = authenticationEntryPoint(jsonMapper);
@@ -56,6 +57,7 @@ public class SecurityConfig {
                 .build();
     }
 
+    // authenticationEntryPoint, se nutre de JsonMapper y HttpServletRequest para enviar (AuthenticationEntryPoint) a -> SecurityConfig.securityFilterChain
     private AuthenticationEntryPoint authenticationEntryPoint(JsonMapper jsonMapper) {
         return (request, response, authException) -> writeProblemDetail(
                 response,
@@ -68,6 +70,7 @@ public class SecurityConfig {
         );
     }
 
+    // accessDeniedHandler, se nutre de JsonMapper y HttpServletRequest para enviar (AccessDeniedHandler) a -> SecurityConfig.securityFilterChain
     private AccessDeniedHandler accessDeniedHandler(JsonMapper jsonMapper) {
         return (request, response, accessDeniedException) -> writeProblemDetail(
                 response,
@@ -80,6 +83,7 @@ public class SecurityConfig {
         );
     }
 
+    // jwtAuthenticationConverter, se nutre de Jwt (claim role) y SimpleGrantedAuthority para enviar (JwtAuthenticationConverter) a -> SecurityConfig.securityFilterChain
     private JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
@@ -92,6 +96,7 @@ public class SecurityConfig {
         return converter;
     }
 
+    // writeProblemDetail, se nutre de ProblemDetail y JsonMapper para enviar (void / JSON RFC 9457 en HttpServletResponse) a -> SecurityConfig (authenticationEntryPoint y accessDeniedHandler)
     private void writeProblemDetail(
             HttpServletResponse response,
             JsonMapper jsonMapper,

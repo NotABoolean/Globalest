@@ -27,28 +27,33 @@ public class UserPostgresAdapter implements UserRepository {
         this.springDataUserRepository = springDataUserRepository;
     }
 
+    // existsByEmail, se nutre de Email y SpringDataUserRepository para enviar (boolean) a -> RegisterUserService (vía UserRepository)
     @Override
     public boolean existsByEmail(Email email) {
         return springDataUserRepository.existsByEmail(email.value());
     }
 
+    // existsByUsername, se nutre de String (username) y SpringDataUserRepository para enviar (boolean) a -> RegisterUserService (vía UserRepository)
     @Override
     public boolean existsByUsername(String username) {
         return springDataUserRepository.existsByUsername(username);
     }
 
+    // findByEmail, se nutre de Email, SpringDataUserRepository y UserPersistenceMapper para enviar (Optional<User>) a -> LoginService (vía UserRepository)
     @Override
     public Optional<User> findByEmail(Email email) {
         return springDataUserRepository.findByEmail(email.value())
                 .map(UserPersistenceMapper::toDomain);
     }
 
+    // findById, se nutre de UUID, SpringDataUserRepository y UserPersistenceMapper para enviar (Optional<User>) a -> GetUserProfileService y RefreshTokenService (vía UserRepository)
     @Override
     public Optional<User> findById(UUID id) {
         return springDataUserRepository.findById(id)
                 .map(UserPersistenceMapper::toDomain);
     }
 
+    // save, se nutre de User, UserPersistenceMapper y SpringDataUserRepository para enviar (User) a -> RegisterUserService (vía UserRepository)
     @Override
     public User save(User user) {
         try {
@@ -59,6 +64,7 @@ public class UserPostgresAdapter implements UserRepository {
         }
     }
 
+    // translateConstraintViolation, se nutre de DataIntegrityViolationException (ConstraintViolationException), User y matchConstraint para enviar (RuntimeException) a -> UserPostgresAdapter.save
     private RuntimeException translateConstraintViolation(DataIntegrityViolationException ex, User user) {
         Throwable current = ex;
         while (current != null) {
@@ -83,6 +89,7 @@ public class UserPostgresAdapter implements UserRepository {
         return ex;
     }
 
+    // matchConstraint, se nutre de String, User y UK_USERS_EMAIL/UK_USERS_USERNAME para enviar (RuntimeException) a -> UserPostgresAdapter.translateConstraintViolation
     private RuntimeException matchConstraint(String text, User user) {
         String normalized = text.toLowerCase(Locale.ROOT);
         if (normalized.contains(UK_USERS_EMAIL)) {

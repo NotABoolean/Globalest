@@ -14,6 +14,7 @@ public record LoginRequestDto(
         @Size(max = 1024)
         String password
 ) {
+    // toCommand, se nutre de LoginRequestDto y Email para enviar (LoginCommand) a -> AuthController
     public LoginCommand toCommand() {
         return new LoginCommand(
                 new com.sebas.globalest.user.domain.model.Email(email),

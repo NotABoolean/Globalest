@@ -11,6 +11,7 @@ public record AuthTokensResponseDto(
         String refreshToken,
         Instant refreshTokenExpiresAt
 ) {
+    // from, se nutre de AuthTokens para enviar (AuthTokensResponseDto) a -> AuthController
     public static AuthTokensResponseDto from(AuthTokens tokens) {
         return new AuthTokensResponseDto(
                 "Bearer",

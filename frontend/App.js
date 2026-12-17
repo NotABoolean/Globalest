@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 
+// App, se nutre de expo-status-bar y react-native (StyleSheet, Text, View) para enviar (JSX.Element) a -> index.js (registerRootComponent)
 export default function App() {
   return (
     <View style={styles.container}>

@@ -56,6 +56,7 @@ public class TourController {
         this.getTourHistoryUseCase = getTourHistoryUseCase;
     }
 
+    // create, se nutre de Jwt, TourRequestDto, CreateTourUseCase y TourResponseDto para enviar (ResponseEntity<TourResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/tours)
     @PostMapping
     public ResponseEntity<TourResponseDto> create(
             @AuthenticationPrincipal Jwt jwt,
@@ -83,6 +84,7 @@ public class TourController {
                 .body(TourResponseDto.from(created));
     }
 
+    // findNearby, se nutre de GuestViewerSupport, GeoRadiusQuery, FindToursByRegionUseCase y NearbyTourResponseDto para enviar (ResponseEntity<List<NearbyTourResponseDto>>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/nearby)
     @GetMapping("/nearby")
     public ResponseEntity<List<NearbyTourResponseDto>> findNearby(
             @RequestParam BigDecimal lat,
@@ -102,6 +104,7 @@ public class TourController {
         return ResponseEntity.ok(response);
     }
 
+    // findInBoundingBox, se nutre de GuestViewerSupport, GeoBoundingBox, FindToursByRegionUseCase y TourResponseDto para enviar (ResponseEntity<List<TourResponseDto>>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/bbox)
     @GetMapping("/bbox")
     public ResponseEntity<List<TourResponseDto>> findInBoundingBox(
             @RequestParam BigDecimal minLat,
@@ -122,6 +125,7 @@ public class TourController {
         return ResponseEntity.ok(response);
     }
 
+    // getHistory, se nutre de GuestViewerSupport, GetTourHistoryUseCase y TourResponseDto para enviar (ResponseEntity<List<TourResponseDto>>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/history)
     @GetMapping("/history")
     public ResponseEntity<List<TourResponseDto>> getHistory(
             @RequestParam(defaultValue = "20") int limit,
@@ -145,6 +149,7 @@ public class TourController {
         return ResponseEntity.ok(response);
     }
 
+    // getById, se nutre de GuestViewerSupport, GetTourDetailUseCase y TourResponseDto para enviar (ResponseEntity<TourResponseDto>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/{id})
     @GetMapping("/{id}")
     public ResponseEntity<TourResponseDto> getById(
             @PathVariable UUID id,

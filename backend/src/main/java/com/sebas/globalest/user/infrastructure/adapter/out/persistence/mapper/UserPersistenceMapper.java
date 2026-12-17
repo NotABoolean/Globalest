@@ -10,6 +10,7 @@ public final class UserPersistenceMapper {
     private UserPersistenceMapper() {
     }
 
+    // toEntity, se nutre de User y UserJpaEntity para enviar (UserJpaEntity) a -> UserPostgresAdapter.save
     public static UserJpaEntity toEntity(User user) {
         if (user == null) {
             return null;
@@ -29,6 +30,7 @@ public final class UserPersistenceMapper {
         );
     }
 
+    // toDomain, se nutre de UserJpaEntity, Email y PasswordHash para enviar (User) a -> UserPostgresAdapter (findByEmail, findById y save)
     public static User toDomain(UserJpaEntity entity) {
         if (entity == null) {
             return null;

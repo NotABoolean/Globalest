@@ -20,6 +20,7 @@ public class GetUserProfileService implements GetUserProfileUseCase {
         this.userRepository = userRepository;
     }
 
+    // getById, se nutre de UUID (userId) y UserRepository para enviar (User) a -> UserController (vía GetUserProfileUseCase)
     @Override
     public User getById(UUID userId) {
         Objects.requireNonNull(userId, "El identificador del usuario es obligatorio.");

@@ -29,6 +29,7 @@ public class GetTourHistoryService implements GetTourHistoryUseCase {
         this.tourRepository = tourRepository;
     }
 
+    // getRecentHistory, se nutre de ViewerId, TourHistoryPort y TourRepository para enviar (List<Tour>) a -> TourController (vía GetTourHistoryUseCase)
     @Override
     public List<Tour> getRecentHistory(ViewerId viewer, int limit) {
         Objects.requireNonNull(viewer, "El identificador del visitante es obligatorio.");

@@ -16,6 +16,7 @@ public record UserResponseDto(
         Role role,
         Instant createdOn
 ) {
+    // from, se nutre de User para enviar (UserResponseDto) a -> UserController
     public static UserResponseDto from(User user) {
         return new UserResponseDto(
                 user.getId(),

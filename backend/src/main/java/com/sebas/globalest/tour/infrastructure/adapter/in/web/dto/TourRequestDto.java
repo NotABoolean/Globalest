@@ -47,6 +47,7 @@ public record TourRequestDto(
 
         boolean promoted
 ) {
+    // toCommand, se nutre de TourRequestDto, Duration y GeoLocation para enviar (CreateTourCommand) a -> TourController
     public CreateTourCommand toCommand(UUID authorId, AuthorRole authorRole) {
         return new CreateTourCommand(
                 authorId,
