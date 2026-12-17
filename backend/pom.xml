@@ -74,6 +74,16 @@
 			<artifactId>imageio-webp</artifactId>
 			<version>${twelvemonkeys.version}</version>
 		</dependency>
+
+		<!-- Observabilidad privada: métricas de latencia HTTP, CPU, RAM JVM y pool HikariCP para Prometheus/Grafana -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
 		<!--  -Web y exposición de API's- -->
 
 

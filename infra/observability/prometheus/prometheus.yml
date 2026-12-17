@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "globalest-backend"
+    metrics_path: "/actuator/prometheus"
+    authorization:
+      type: Bearer
+      credentials: "globalest-local-prometheus-scrape-secret-change-in-prod"
+    static_configs:
+      - targets: ["host.docker.internal:8080"]

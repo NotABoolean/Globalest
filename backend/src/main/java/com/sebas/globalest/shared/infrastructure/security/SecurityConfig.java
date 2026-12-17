@@ -1,12 +1,19 @@
 package com.sebas.globalest.shared.infrastructure.security;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -14,17 +21,22 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Locale;
 
@@ -33,8 +45,63 @@ import java.util.Locale;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    // actuatorSecurityFilterChain, se nutre de HttpSecurity, JsonMapper y scrapeToken para proteger /actuator/** con secreto en tiempo constante
+    @Bean
+    @Order(1)
+    public SecurityFilterChain actuatorSecurityFilterChain(
+            HttpSecurity http,
+            JsonMapper jsonMapper,
+            @Value("${globalest.security.metrics.scrape-token:globalest-local-prometheus-scrape-secret-change-in-prod}") String scrapeToken
+    ) throws Exception {
+        AuthenticationEntryPoint entryPoint = authenticationEntryPoint(jsonMapper);
+        AccessDeniedHandler deniedHandler = accessDeniedHandler(jsonMapper);
+
+        return http
+                .securityMatcher("/actuator/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .anyRequest().authenticated()
+                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(deniedHandler)
+                )
+                .addFilterBefore(new OncePerRequestFilter() {
+                    @Override
+                    protected void doFilterInternal(
+                            HttpServletRequest request,
+                            HttpServletResponse response,
+                            FilterChain filterChain
+                    ) throws ServletException, IOException {
+                        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+                        if (header != null
+                                && header.startsWith("Bearer ")
+                                && scrapeToken != null
+                                && !scrapeToken.isBlank()) {
+                            String provided = header.substring("Bearer ".length());
+                            if (MessageDigest.isEqual(
+                                    provided.getBytes(StandardCharsets.UTF_8),
+                                    scrapeToken.getBytes(StandardCharsets.UTF_8)
+                            )) {
+                                var auth = new UsernamePasswordAuthenticationToken(
+                                        "prometheus-scraper",
+                                        null,
+                                        List.of(new SimpleGrantedAuthority("ROLE_METRICS_SCRAPER"))
+                                );
+                                SecurityContextHolder.getContext().setAuthentication(auth);
+                            }
+                        }
+                        filterChain.doFilter(request, response);
+                    }
+                }, UsernamePasswordAuthenticationFilter.class)
+                .build();
+    }
+
     // securityFilterChain, se nutre de HttpSecurity y JsonMapper para enviar (SecurityFilterChain) a -> Spring Security (filtro HTTP global)
     @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper) throws Exception {
         AuthenticationEntryPoint entryPoint = authenticationEntryPoint(jsonMapper);
         AccessDeniedHandler deniedHandler = accessDeniedHandler(jsonMapper);
