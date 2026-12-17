@@ -134,4 +134,21 @@ class BookingTest {
         assertThatThrownBy(() -> booking.cancel(userId, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("Debe normalizar idempotencyKey (strip / blank->null) y rechazar claves > 128 caracteres")
+    void shouldNormalizeIdempotencyKeyAndRejectOverlongKey() {
+        var target = new TourBookingTarget(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        UUID userId = UuidV7.generate();
+
+        Booking withSpaces = Booking.create(target, userId, 1, 0, "  req-123  ", FIXED_NOW);
+        assertThat(withSpaces.getIdempotencyKey()).isEqualTo("req-123");
+
+        Booking blankKey = Booking.create(target, userId, 1, 0, "   ", FIXED_NOW);
+        assertThat(blankKey.getIdempotencyKey()).isNull();
+
+        String tooLong = "k".repeat(Booking.MAX_IDEMPOTENCY_KEY_LENGTH + 1);
+        assertThatThrownBy(() -> Booking.create(target, userId, 1, 0, tooLong, FIXED_NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

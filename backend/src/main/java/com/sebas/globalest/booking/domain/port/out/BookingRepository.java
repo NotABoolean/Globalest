@@ -12,5 +12,6 @@ public interface BookingRepository {
     int countConfirmedSeatsByTourId(UUID tourId);
     Booking save(Booking booking);
     Optional<Booking> findById(UUID bookingId);
+    Optional<Booking> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
     List<Booking> findByUserIdOrderByCreatedAtDesc(UUID userId, int limit);
 }

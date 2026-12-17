@@ -6,6 +6,10 @@
 - **Archivos:** `Booking.java`, `BookingStatus.java`, `TourBookingTarget.java`, `BookingNotFoundException.java`, `InsufficientCapacityException.java`, `SelfBookingNotAllowedException.java`, `BookingCancellationNotAllowedException.java`, `CreateBookingCommand.java`, `CreateBookingUseCase.java`, `CancelBookingUseCase.java`, `GetMyBookingsUseCase.java`, `BookingRepository.java`, `BookingTest.java`
 - **Por qué:** Modelar el agregado `Booking` desacoplado del dominio `tour` mediante `TourBookingTarget`, aplicando en dominio el cálculo de precio total, el bloqueo de auto-reservas, el límite de plazas disponibles y la cancelación idempotente solo por el titular.
 
+### Migración Flyway V4, persistencia FOR UPDATE e idempotencia anti-doble clic
+- **Archivos:** `IdempotencyConflictException.java`, `Booking.java`, `CreateBookingCommand.java`, `BookingRepository.java`, `V4__create_bookings_table.sql`, `BookingJpaEntity.java`, `BookingPersistenceMapper.java`, `SpringDataBookingRepository.java`, `BookingPostgresAdapter.java`, `BookingTest.java`, `BookingPersistenceMapperTest.java`, `BookingPostgresAdapterIntegrationTest.java`
+- **Por qué:** Crear la tabla `bookings` con FK a `tours`/`users`, bloqueo pesimista `SELECT ... FOR UPDATE` sobre `tours` para evitar overbooking y el índice único parcial `uk_bookings_user_idempotency` sobre `(user_id, idempotency_key)` para garantizar que un doble clic rápido nunca duplique una reserva.
+
 ## 2026-12-17 — Rama `feat/tour-module`
 
 ### Comentarios de flujo de datos en el backend y frontend

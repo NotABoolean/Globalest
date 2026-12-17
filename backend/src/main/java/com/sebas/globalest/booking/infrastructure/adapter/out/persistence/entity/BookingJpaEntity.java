@@ -1,0 +1,135 @@
+package com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity;
+
+import com.sebas.globalest.booking.domain.model.BookingStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+@Entity
+@Table(name = "bookings")
+public class BookingJpaEntity {
+
+    @Id
+    @Column(nullable = false, updatable = false)
+    private UUID id;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    @Column(name = "tour_id", nullable = false, updatable = false)
+    private UUID tourId;
+
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private UUID userId;
+
+    @Column(nullable = false)
+    private int seats;
+
+    @Column(name = "total_price", nullable = false, precision = 12, scale = 2)
+    private BigDecimal totalPrice;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private BookingStatus status;
+
+    @Column(name = "idempotency_key", length = 128, updatable = false)
+    private String idempotencyKey;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected BookingJpaEntity() {
+    }
+
+    public BookingJpaEntity(
+            UUID id,
+            UUID tourId,
+            UUID userId,
+            int seats,
+            BigDecimal totalPrice,
+            BookingStatus status,
+            String idempotencyKey,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this.id = id;
+        this.tourId = tourId;
+        this.userId = userId;
+        this.seats = seats;
+        this.totalPrice = totalPrice;
+        this.status = status;
+        this.idempotencyKey = idempotencyKey;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
+    public void updateStatus(BookingStatus status, Instant updatedAt) {
+        this.status = status;
+        this.updatedAt = updatedAt;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public UUID getTourId() {
+        return tourId;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    public int getSeats() {
+        return seats;
+    }
+
+    public BigDecimal getTotalPrice() {
+        return totalPrice;
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof BookingJpaEntity other)) return false;
+        return id != null && Objects.equals(id, other.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+}

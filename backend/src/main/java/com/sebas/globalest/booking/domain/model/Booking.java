@@ -12,12 +12,15 @@ import java.util.UUID;
 
 public class Booking {
 
+    public static final int MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+
     private final UUID id;
     private final UUID tourId;
     private final UUID userId;
     private final int seats;
     private final BigDecimal totalPrice;
     private BookingStatus status;
+    private final String idempotencyKey;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -28,6 +31,7 @@ public class Booking {
             int seats,
             BigDecimal totalPrice,
             BookingStatus status,
+            String idempotencyKey,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -42,12 +46,15 @@ public class Booking {
             throw new IllegalArgumentException("El precio total no puede ser negativo.");
         }
 
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+
         this.id = id;
         this.tourId = tourId;
         this.userId = userId;
         this.seats = seats;
         this.totalPrice = totalPrice;
         this.status = status;
+        this.idempotencyKey = normalizedKey;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -57,6 +64,17 @@ public class Booking {
             UUID userId,
             int seats,
             int alreadyReservedSeats,
+            Instant now
+    ) {
+        return create(target, userId, seats, alreadyReservedSeats, null, now);
+    }
+
+    public static Booking create(
+            TourBookingTarget target,
+            UUID userId,
+            int seats,
+            int alreadyReservedSeats,
+            String idempotencyKey,
             Instant now
     ) {
         if (target == null || userId == null || now == null) {
@@ -72,6 +90,8 @@ public class Booking {
             throw new SelfBookingNotAllowedException();
         }
 
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+
         int available = target.capacity() - alreadyReservedSeats;
         if (seats > available) {
             throw new InsufficientCapacityException(target.tourId(), Math.max(0, available), seats);
@@ -85,9 +105,21 @@ public class Booking {
                 seats,
                 totalPrice,
                 BookingStatus.CONFIRMED,
+                normalizedKey,
                 now,
                 now
         );
+    }
+
+    private static String normalizeIdempotencyKey(String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            return null;
+        }
+        String stripped = idempotencyKey.strip();
+        if (stripped.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new IllegalArgumentException("La clave de idempotencia no puede superar los 128 caracteres.");
+        }
+        return stripped;
     }
 
     public void cancel(UUID requesterId, Instant now) {
@@ -126,6 +158,10 @@ public class Booking {
 
     public BookingStatus getStatus() {
         return status;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public Instant getCreatedAt() {
