@@ -1,0 +1,38 @@
+package com.sebas.globalest.review.domain.model;
+
+import com.sebas.globalest.shared.domain.UuidV7;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record Review(
+        UUID id,
+        UUID tourId,
+        UUID userId,
+        int rating,
+        String comment,
+        Instant createdAt
+) {
+    public static final int MAX_COMMENT_LENGTH = 1000;
+
+    public Review {
+        if (id == null || tourId == null || userId == null || createdAt == null) {
+            throw new IllegalArgumentException("Los campos obligatorios de la reseña no pueden ser nulos.");
+        }
+        if (rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("La puntuación debe estar entre 1 y 5.");
+        }
+        if (comment == null || comment.isBlank()) {
+            comment = null;
+        } else {
+            comment = comment.strip();
+            if (comment.length() > MAX_COMMENT_LENGTH) {
+                throw new IllegalArgumentException("El comentario no puede superar los 1000 caracteres.");
+            }
+        }
+    }
+
+    public static Review create(UUID tourId, UUID userId, int rating, String comment, Instant now) {
+        return new Review(UuidV7.generate(), tourId, userId, rating, comment, now);
+    }
+}

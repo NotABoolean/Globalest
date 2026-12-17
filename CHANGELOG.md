@@ -6,6 +6,10 @@
 - **Archivos:** `V5__add_tour_extras_and_reviews.sql`, `OpenApiConfig.java`, `SecurityConfig.java`, `TourOccurrence.java`, `Tour.java`, `CreateTourCommand.java`, `TourRepository.java`, `FindToursByRegionUseCase.java`, `ManageTourOccurrencesUseCase.java`, `TourOccurrenceJpaEntity.java`, `SpringDataTourOccurrenceRepository.java`, `SpringDataTourRepository.java`, `TourPostgresAdapter.java`, `CachedTourSnapshot.java`, `CreateTourService.java`, `FindToursByRegionService.java`, `ManageTourOccurrencesService.java`, `TourRequestDto.java`, `TourResponseDto.java`, `CreateOccurrenceRequestDto.java`, `OccurrenceResponseDto.java`, `TourController.java`, `TourTest.java`, `TourControllerTest.java`
 - **Por qué:** Añadir tablas SQL para categorías, imágenes, horarios (`tour_occurrences`) y reseñas (`reviews`), exponer `GET /api/v1/tours/mine`, filtrado opcional `?category=` en `/nearby` y `/bbox`, gestión de horarios por el autor, configuración CORS con credenciales para desarrollo Expo Web y esquema `bearerAuth` en Swagger UI / OpenAPI.
 
+### Módulo de reseñas y tests E2E de extras de Tours
+- **Archivos:** `DuplicateReviewException.java`, `Review.java`, `TourReviewsSummary.java`, `ReviewUseCase.java`, `ReviewRepository.java`, `ReviewService.java`, `ReviewJpaEntity.java`, `SpringDataReviewRepository.java`, `ReviewPostgresAdapter.java`, `CreateReviewRequestDto.java`, `ReviewResponseDto.java`, `TourReviewsResponseDto.java`, `ReviewController.java`, `ProblemDetailExceptionHandler.java`, `ReviewTest.java`, `TourExtrasAndReviewsIntegrationTest.java`
+- **Por qué:** Permitir valorar tours (`1..5`) con una reseña única por `(tour_id, user_id)` (`409 DUPLICATE_REVIEW` en duplicado) y consultar su resumen agregado (`averageRating`, `totalReviews`, listado reciente), cubriendo la lógica de dominio y el flujo E2E completo de extras, horarios y reseñas.
+
 ## 2026-12-17 — Rama `feat/booking-module`
 
 ### Dominio puro y puertos de reservas

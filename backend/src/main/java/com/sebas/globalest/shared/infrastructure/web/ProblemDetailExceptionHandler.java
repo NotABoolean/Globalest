@@ -5,6 +5,7 @@ import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
+import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
@@ -107,6 +108,11 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
                 ex.getMessage(),
                 "SELF_BOOKING_NOT_ALLOWED"
         );
+    }
+
+    @ExceptionHandler(DuplicateReviewException.class)
+    public ProblemDetail handleDuplicateReview(DuplicateReviewException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DUPLICATE_REVIEW");
     }
 
     // handleInvalidCredentials, se nutre de InvalidCredentialsException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de LoginService, UserController, TourController y GuestViewerSupport)
