@@ -13,8 +13,8 @@ public class UserTestDataBuilder {
     private String lastName = "Tovar";
     private String secondLastName = "García";
     private Email email = new Email("sebas@globalest.com");
-    private Password password = new Password("Globalest2026!"); // o PasswordHash
-    private Role role = Role.TRAVELER; // ajusta al valor de tu enum Role
+    private PasswordHash passwordHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash");
+    private Role role = Role.TRAVELER;
     private String rememberToken = null;
     private Instant createdOn = Instant.parse("2026-11-01T10:00:00Z");
     private Instant updatedOn = Instant.parse("2026-11-01T10:00:00Z");
@@ -50,6 +50,11 @@ public class UserTestDataBuilder {
         return this;
     }
 
+    public UserTestDataBuilder withPasswordHash(PasswordHash passwordHash) {
+        this.passwordHash = passwordHash;
+        return this;
+    }
+
     public UserTestDataBuilder withRole(Role role) {
         this.role = role;
         return this;
@@ -58,7 +63,7 @@ public class UserTestDataBuilder {
     public User build() {
         return new User(
                 id, username, firstName, lastName, secondLastName,
-                email, password, role, rememberToken, createdOn, updatedOn
+                email, passwordHash, role, rememberToken, createdOn, updatedOn
         );
     }
 }

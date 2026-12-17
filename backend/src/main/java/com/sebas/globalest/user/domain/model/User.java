@@ -13,81 +13,124 @@ public class User {
     private String lastName;
     private String secondLastName;
     private Email email;
-    private Password password;
+    private PasswordHash passwordHash;
     private Role role;
     private String rememberToken;
-    private Instant createdOn;
+    private final Instant createdOn;
     private Instant updatedOn;
 
     public User(UUID id, String username, String firstName,
                 String lastName, String secondLastName, Email email,
-                Password password, Role role, String rememberToken,
+                PasswordHash passwordHash, Role role, String rememberToken,
                 Instant createdOn, Instant updatedOn) {
 
         if (id == null ||
                 username == null || username.isBlank() ||
                 firstName == null || firstName.isBlank() ||
                 lastName == null || lastName.isBlank() ||
-                role == null) {
+                email == null ||
+                passwordHash == null ||
+                role == null ||
+                createdOn == null ||
+                updatedOn == null) {
             throw new IllegalArgumentException("Los campos obligatorios del usuario no pueden ser nulos ni estar vacíos.");
         }
 
         this.id = id;
-        this.username = username;
-        this.firstName = firstName;
-        this.lastName = lastName;
-        this.secondLastName = secondLastName;
+        this.username = username.strip();
+        this.firstName = firstName.strip();
+        this.lastName = lastName.strip();
+        this.secondLastName = (secondLastName == null || secondLastName.isBlank()) ? null : secondLastName.strip();
         this.email = email;
-        this.password = password;
+        this.passwordHash = passwordHash;
         this.role = role;
         this.rememberToken = rememberToken;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
     }
 
-    public User(String username, String firstName,
-                String lastName, String secondLastName, Email email,
-                Password password, Role role, String rememberToken,
-                Instant createdOn, Instant updatedOn) {
-        this(UuidV7.generate(), username, firstName, lastName, secondLastName,
-                email, password, role, rememberToken, createdOn, updatedOn);
+    public static User register(String username, String firstName,
+                                String lastName, String secondLastName,
+                                Email email, PasswordHash passwordHash,
+                                Role role, Instant now) {
+        return new User(
+                UuidV7.generate(),
+                username,
+                firstName,
+                lastName,
+                secondLastName,
+                email,
+                passwordHash,
+                role,
+                null,
+                now,
+                now
+        );
     }
 
     public UUID getId() {
         return id;
     }
 
+    public String getUsername() {
+        return username;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public String getSecondLastName() {
+        return secondLastName;
+    }
+
     public Email getEmail() {
         return email;
     }
 
-    public void setEmail(Email email) {
-        this.email = Objects.requireNonNull(email, "El correo electrónico no puede ser nulo.");
+    public PasswordHash getPasswordHash() {
+        return passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public String getRememberToken() {
+        return rememberToken;
+    }
+
+    public Instant getCreatedOn() {
+        return createdOn;
+    }
+
+    public Instant getUpdatedOn() {
+        return updatedOn;
     }
 
     public void changeEmail(String rawEmail) {
         this.email = new Email(rawEmail);
     }
 
-    public Password getPassword() {
-        return password;
-    }
-
-    public void changePassword(Password password) {
-        this.password = Objects.requireNonNull(password, "La contraseña no puede estar vacía. ");
+    public void changePassword(PasswordHash passwordHash) {
+        if (passwordHash == null) {
+            throw new IllegalArgumentException("El hash de la contraseña no puede ser nulo.");
+        }
+        this.passwordHash = passwordHash;
     }
 
     @Override
-    public boolean equals(Object o)
-    {
+    public boolean equals(Object o) {
         if (!(o instanceof User user)) return false;
-        return Objects.equals(id, user.id) &&
-                Objects.equals(username, user.username) &&
-                Objects.equals(email, user.email);
+        return Objects.equals(id, user.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, username, firstName, lastName, secondLastName, email, password, role, rememberToken, createdOn, updatedOn);
+        return Objects.hashCode(id);
     }
 }

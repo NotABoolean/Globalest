@@ -24,6 +24,24 @@ class UserTest {
     }
 
     @Test
+    @DisplayName("Debe mantener consistencia de equals y hashCode por id tras cambiar el email")
+    void shouldKeepEqualsAndHashCodeConsistentByIdAfterChangeEmail() {
+        var user = UserTestDataBuilder.aUser().build();
+        var sameIdUser = UserTestDataBuilder.aUser()
+                .withId(user.getId())
+                .withUsername("otro_username")
+                .withEmail(new Email("otro@globalest.com"))
+                .build();
+        int initialHashCode = user.hashCode();
+
+        user.changeEmail("nuevo@globalest.com");
+
+        assertThat(user).isEqualTo(sameIdUser);
+        assertThat(user.hashCode()).isEqualTo(initialHashCode);
+        assertThat(user.hashCode()).isEqualTo(sameIdUser.hashCode());
+    }
+
+    @Test
     @DisplayName("Debe rechazar un usuario con id nulo")
     void shouldRejectNullId() {
         var builder = UserTestDataBuilder.aUser().withId(null);
@@ -47,6 +65,8 @@ class UserTest {
                 Arguments.of("username nulo", UserTestDataBuilder.aUser().withUsername(null)),
                 Arguments.of("firstName vacío", UserTestDataBuilder.aUser().withFirstName("")),
                 Arguments.of("lastName vacío", UserTestDataBuilder.aUser().withLastName("")),
+                Arguments.of("email nulo", UserTestDataBuilder.aUser().withEmail(null)),
+                Arguments.of("passwordHash nulo", UserTestDataBuilder.aUser().withPasswordHash(null)),
                 Arguments.of("role nulo", UserTestDataBuilder.aUser().withRole(null))
         );
     }
