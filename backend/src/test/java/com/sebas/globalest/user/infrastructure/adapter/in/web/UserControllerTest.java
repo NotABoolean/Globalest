@@ -16,17 +16,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -172,5 +175,124 @@ class UserControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/users/register con JSON malformado debe devolver 400 ProblemDetail")
+    void shouldReturn400ProblemDetailOnMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verifyNoInteractions(registerUserUseCase);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/users/register con rol enum inválido debe devolver 400 ProblemDetail")
+    void shouldReturn400ProblemDetailOnInvalidEnumRole() throws Exception {
+        String requestBody = """
+                {
+                  "username": "sebas_travel",
+                  "firstName": "Sebastián",
+                  "lastName": "Tovar",
+                  "email": "sebas@globalest.com",
+                  "password": "Globalest2026!",
+                  "role": "SUPERADMIN"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verifyNoInteractions(registerUserUseCase);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/users/register autenticado debe devolver 405 ProblemDetail")
+    void shouldReturn405ProblemDetailOnUnsupportedHttpMethod() throws Exception {
+        mockMvc.perform(get("/api/v1/users/register").with(user("tester")))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    @DisplayName("IllegalArgumentException de dominio debe devolver 400 INVALID_ARGUMENT en ProblemDetail")
+    void shouldReturn400ProblemDetailOnDomainIllegalArgument() throws Exception {
+        when(registerUserUseCase.register(any()))
+                .thenThrow(new IllegalArgumentException("Regla de dominio incumplida"));
+
+        String requestBody = """
+                {
+                  "username": "sebas_travel",
+                  "firstName": "Sebastián",
+                  "lastName": "Tovar",
+                  "email": "sebas@globalest.com",
+                  "password": "Globalest2026!",
+                  "role": "TRAVELER"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"));
+    }
+
+    @Test
+    @DisplayName("Excepción no controlada debe devolver 500 genérico sin filtrar detalles internos")
+    void shouldReturn500GenericProblemDetailWithoutLeakingInternalMessage() throws Exception {
+        when(registerUserUseCase.register(any()))
+                .thenThrow(new RuntimeException("SENSITIVE_DB_PASSWORD_LEAK"));
+
+        String requestBody = """
+                {
+                  "username": "sebas_travel",
+                  "firstName": "Sebastián",
+                  "lastName": "Tovar",
+                  "email": "sebas@globalest.com",
+                  "password": "Globalest2026!",
+                  "role": "TRAVELER"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(content().string(not(containsString("SENSITIVE_DB_PASSWORD_LEAK"))));
+    }
+
+    @Test
+    @DisplayName("AccessDeniedException en capa de aplicación debe devolver 403 ACCESS_DENIED en ProblemDetail")
+    void shouldReturn403ProblemDetailOnAccessDenied() throws Exception {
+        when(registerUserUseCase.register(any()))
+                .thenThrow(new AccessDeniedException("Denied"));
+
+        String requestBody = """
+                {
+                  "username": "sebas_travel",
+                  "firstName": "Sebastián",
+                  "lastName": "Tovar",
+                  "email": "sebas@globalest.com",
+                  "password": "Globalest2026!",
+                  "role": "TRAVELER"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
     }
 }

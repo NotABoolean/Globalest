@@ -17,3 +17,7 @@
 ### Adaptador web REST, errores RFC 9457 y seguridad inicial
 - **Archivos:** `pom.xml`, `application.properties`, `RegisterUserRequestDto.java`, `UserResponseDto.java`, `UserController.java`, `ProblemDetailExceptionHandler.java`, `SecurityConfig.java`, `UserControllerTest.java`
 - **Por qué:** Exponer el endpoint `POST /api/v1/users/register` con validación en frontera (DTOs sin exponer `passwordHash`), estandarizar todos los errores HTTP con RFC 9457 (`ProblemDetail`, incluyendo `409 Conflict` para duplicados con pattern matching sobre la jerarquía sellada) y configurar Spring Security en modo stateless con respuestas Problem Details en filtros (`401`/`403`).
+
+### Suite de tests de errores, concurrencia e integración PostGIS
+- **Archivos:** `UserControllerTest.java`, `UserRegistrationConcurrencyTest.java`
+- **Por qué:** Reforzar la validación del contrato de errores RFC 9457 (JSON malformado, enum inválido, 405, 403, 500 sin fugas de información interna) y verificar de extremo a extremo contra PostgreSQL/PostGIS real (Testcontainers) la concurrencia por email y username duplicados (`201`/`409`), la persistencia del hash Argon2id y el versionado optimista.
