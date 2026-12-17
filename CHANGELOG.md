@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `feat/booking-module`
+
+### Dominio puro y puertos de reservas
+- **Archivos:** `Booking.java`, `BookingStatus.java`, `TourBookingTarget.java`, `BookingNotFoundException.java`, `InsufficientCapacityException.java`, `SelfBookingNotAllowedException.java`, `BookingCancellationNotAllowedException.java`, `CreateBookingCommand.java`, `CreateBookingUseCase.java`, `CancelBookingUseCase.java`, `GetMyBookingsUseCase.java`, `BookingRepository.java`, `BookingTest.java`
+- **Por qué:** Modelar el agregado `Booking` desacoplado del dominio `tour` mediante `TourBookingTarget`, aplicando en dominio el cálculo de precio total, el bloqueo de auto-reservas, el límite de plazas disponibles y la cancelación idempotente solo por el titular.
+
 ## 2026-12-17 — Rama `feat/tour-module`
 
 ### Comentarios de flujo de datos en el backend y frontend

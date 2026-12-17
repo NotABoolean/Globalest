@@ -1,0 +1,149 @@
+package com.sebas.globalest.booking.domain.model;
+
+import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowedException;
+import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
+import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
+import com.sebas.globalest.shared.domain.UuidV7;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+public class Booking {
+
+    private final UUID id;
+    private final UUID tourId;
+    private final UUID userId;
+    private final int seats;
+    private final BigDecimal totalPrice;
+    private BookingStatus status;
+    private final Instant createdAt;
+    private Instant updatedAt;
+
+    public Booking(
+            UUID id,
+            UUID tourId,
+            UUID userId,
+            int seats,
+            BigDecimal totalPrice,
+            BookingStatus status,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        if (id == null || tourId == null || userId == null || totalPrice == null
+                || status == null || createdAt == null || updatedAt == null) {
+            throw new IllegalArgumentException("Los campos obligatorios de la reserva no pueden ser nulos.");
+        }
+        if (seats <= 0) {
+            throw new IllegalArgumentException("El número de plazas debe ser mayor que cero.");
+        }
+        if (totalPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("El precio total no puede ser negativo.");
+        }
+
+        this.id = id;
+        this.tourId = tourId;
+        this.userId = userId;
+        this.seats = seats;
+        this.totalPrice = totalPrice;
+        this.status = status;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
+    public static Booking create(
+            TourBookingTarget target,
+            UUID userId,
+            int seats,
+            int alreadyReservedSeats,
+            Instant now
+    ) {
+        if (target == null || userId == null || now == null) {
+            throw new IllegalArgumentException("Los datos obligatorios para crear la reserva no pueden ser nulos.");
+        }
+        if (seats <= 0) {
+            throw new IllegalArgumentException("El número de plazas debe ser mayor que cero.");
+        }
+        if (alreadyReservedSeats < 0) {
+            throw new IllegalArgumentException("Las plazas ya reservadas no pueden ser negativas.");
+        }
+        if (target.authorId().equals(userId)) {
+            throw new SelfBookingNotAllowedException();
+        }
+
+        int available = target.capacity() - alreadyReservedSeats;
+        if (seats > available) {
+            throw new InsufficientCapacityException(target.tourId(), Math.max(0, available), seats);
+        }
+
+        BigDecimal totalPrice = target.unitPrice().multiply(BigDecimal.valueOf(seats));
+        return new Booking(
+                UuidV7.generate(),
+                target.tourId(),
+                userId,
+                seats,
+                totalPrice,
+                BookingStatus.CONFIRMED,
+                now,
+                now
+        );
+    }
+
+    public void cancel(UUID requesterId, Instant now) {
+        if (requesterId == null || now == null) {
+            throw new IllegalArgumentException("El solicitante y la fecha de cancelación son obligatorios.");
+        }
+        if (!userId.equals(requesterId)) {
+            throw new BookingCancellationNotAllowedException("Solo el titular puede cancelar su reserva.");
+        }
+        if (status == BookingStatus.CANCELLED) {
+            throw new BookingCancellationNotAllowedException("La reserva ya se encuentra cancelada.");
+        }
+        this.status = BookingStatus.CANCELLED;
+        this.updatedAt = now;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getTourId() {
+        return tourId;
+    }
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    public int getSeats() {
+        return seats;
+    }
+
+    public BigDecimal getTotalPrice() {
+        return totalPrice;
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (!(o instanceof Booking booking)) return false;
+        return Objects.equals(id, booking.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(id);
+    }
+}

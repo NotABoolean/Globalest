@@ -32,7 +32,7 @@ import java.util.Objects;
 @RestControllerAdvice
 public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(Proble    mDetailExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(ProblemDetailExceptionHandler.class);
     private static final String ERROR_TYPE_BASE = "https://api.globalest.com/errors/";
 
     // handleDuplicateUserData, se nutre de DuplicateUserDataException (DuplicateEmailException/DuplicateUsernameException) y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de RegisterUserService y UserPostgresAdapter vía UserController)
