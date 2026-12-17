@@ -1,4 +1,63 @@
 package com.sebas.globalest.tour.infrastructure.adapter.in.web.dto;
 
-public class TourRequestDto {
+import com.sebas.globalest.tour.domain.model.AuthorRole;
+import com.sebas.globalest.tour.domain.model.GeoLocation;
+import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.UUID;
+
+public record TourRequestDto(
+        @NotBlank(message = "El nombre del tour es obligatorio.")
+        @Size(max = 150, message = "El nombre no puede superar los 150 caracteres.")
+        String name,
+
+        @NotBlank(message = "La descripción del tour es obligatoria.")
+        @Size(max = 2000, message = "La descripción no puede superar los 2000 caracteres.")
+        String description,
+
+        @NotNull(message = "El precio es obligatorio.")
+        @DecimalMin(value = "0.0", message = "El precio no puede ser negativo.")
+        BigDecimal price,
+
+        @NotNull(message = "La duración en minutos es obligatoria.")
+        @Min(value = 1, message = "La duración debe ser de al menos 1 minuto.")
+        Long durationMinutes,
+
+        @NotNull(message = "La latitud es obligatoria.")
+        @DecimalMin(value = "-90.0", message = "La latitud mínima es -90.")
+        @DecimalMax(value = "90.0", message = "La latitud máxima es 90.")
+        BigDecimal latitude,
+
+        @NotNull(message = "La longitud es obligatoria.")
+        @DecimalMin(value = "-180.0", message = "La longitud mínima es -180.")
+        @DecimalMax(value = "180.0", message = "La longitud máxima es 180.")
+        BigDecimal longitude,
+
+        @NotNull(message = "La capacidad es obligatoria.")
+        @Min(value = 1, message = "La capacidad debe ser mayor que cero.")
+        Integer capacity,
+
+        boolean promoted
+) {
+    public CreateTourCommand toCommand(UUID authorId, AuthorRole authorRole) {
+        return new CreateTourCommand(
+                authorId,
+                authorRole,
+                name,
+                description,
+                price,
+                Duration.ofMinutes(durationMinutes),
+                new GeoLocation(latitude, longitude),
+                capacity,
+                promoted
+        );
+    }
 }

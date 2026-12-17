@@ -18,6 +18,10 @@
 - **Archivos:** `TourCreatedEvent.java`, `TourCacheCommitListener.java`, `CreateTourService.java`, `GetTourDetailService.java`, `FindToursByRegionService.java`, `GetTourHistoryService.java`, `CreateTourServiceTest.java`, `GetTourDetailServiceTest.java`, `FindToursByRegionServiceTest.java`, `GetTourHistoryServiceTest.java` (eliminado stub vacío `TourBeanConfig.java`)
 - **Por qué:** Orquestar la creación de tours poblando Redis únicamente tras el commit SQL (`AFTER_COMMIT`), la lectura *cache-aside* que registra visitas para usuarios e invitados, las búsquedas espaciales con límites acotados (`1..100`) y la recuperación del historial en una sola consulta `IN` por lotes (evitando N+1 y preservando el orden de recencia).
 
+### Endpoints REST de Tours, perfil invitado por cookie HttpOnly y tests E2E PostGIS + Redis
+- **Archivos:** `TourRequestDto.java`, `TourResponseDto.java`, `NearbyTourResponseDto.java`, `GuestViewerSupport.java`, `TourController.java`, `SecurityConfig.java`, `ProblemDetailExceptionHandler.java`, `TourControllerTest.java`, `TourIntegrationTest.java`
+- **Por qué:** Exponer la API REST de creación autenticada (`POST /api/v1/tours`), exploración pública geoespacial (`/nearby`, `/bbox`), detalle (`/{id}`) e historial (`/history`) creando automáticamente un perfil de invitado en segundo plano mediante cookie `HttpOnly` (`globalest_guest_id`), unificar errores RFC 9457 (`403 TOUR_PROMOTION_NOT_ALLOWED`, `404 TOUR_NOT_FOUND`) y validar todo el flujo E2E contra PostGIS y Redis reales.
+
 ## 2026-12-17 — Rama `feat/user-auth-jwt`
 
 ### Modelos de dominio y puertos de autenticación (JWT + Refresh Token)

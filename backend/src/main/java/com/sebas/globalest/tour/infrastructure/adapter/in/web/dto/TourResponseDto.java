@@ -1,4 +1,42 @@
 package com.sebas.globalest.tour.infrastructure.adapter.in.web.dto;
 
-public class TourResponseDto {
+import com.sebas.globalest.tour.domain.model.AuthorRole;
+import com.sebas.globalest.tour.domain.model.Tour;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+public record TourResponseDto(
+        UUID id,
+        UUID authorId,
+        AuthorRole authorRole,
+        String name,
+        String description,
+        BigDecimal price,
+        long durationMinutes,
+        BigDecimal latitude,
+        BigDecimal longitude,
+        int capacity,
+        boolean promoted,
+        Instant createdAt,
+        Instant updatedAt
+) {
+    public static TourResponseDto from(Tour tour) {
+        return new TourResponseDto(
+                tour.getId(),
+                tour.getAuthorId(),
+                tour.getAuthorRole(),
+                tour.getName(),
+                tour.getDescription(),
+                tour.getPrice(),
+                tour.getDuration().toMinutes(),
+                tour.getLocation().latitude(),
+                tour.getLocation().longitude(),
+                tour.getCapacity(),
+                tour.isPromoted(),
+                tour.getCreatedAt(),
+                tour.getUpdatedAt()
+        );
+    }
 }

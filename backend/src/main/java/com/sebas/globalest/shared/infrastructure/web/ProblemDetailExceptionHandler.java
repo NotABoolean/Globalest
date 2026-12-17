@@ -1,5 +1,7 @@
 package com.sebas.globalest.shared.infrastructure.web;
 
+import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUserDataException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
@@ -46,6 +48,21 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     @ExceptionHandler(UserNotFoundException.class)
     public ProblemDetail handleUserNotFound(UserNotFoundException ex) {
         return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "USER_NOT_FOUND");
+    }
+
+    @ExceptionHandler(TourNotFoundException.class)
+    public ProblemDetail handleTourNotFound(TourNotFoundException ex) {
+        return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "TOUR_NOT_FOUND");
+    }
+
+    @ExceptionHandler(TourPromotionNotAllowedException.class)
+    public ProblemDetail handleTourPromotionNotAllowed(TourPromotionNotAllowedException ex) {
+        return createProblemDetail(
+                HttpStatus.FORBIDDEN,
+                "Forbidden",
+                ex.getMessage(),
+                "TOUR_PROMOTION_NOT_ALLOWED"
+        );
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)

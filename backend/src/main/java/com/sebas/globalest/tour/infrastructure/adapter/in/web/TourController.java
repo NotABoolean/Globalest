@@ -1,4 +1,160 @@
 package com.sebas.globalest.tour.infrastructure.adapter.in.web;
 
+import com.sebas.globalest.tour.domain.model.AuthorRole;
+import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
+import com.sebas.globalest.tour.domain.model.GeoLocation;
+import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
+import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
+import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
+import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
+import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.NearbyTourResponseDto;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourRequestDto;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourResponseDto;
+import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/tours")
 public class TourController {
+
+    private final CreateTourUseCase createTourUseCase;
+    private final GetTourDetailUseCase getTourDetailUseCase;
+    private final FindToursByRegionUseCase findToursByRegionUseCase;
+    private final GetTourHistoryUseCase getTourHistoryUseCase;
+
+    public TourController(
+            CreateTourUseCase createTourUseCase,
+            GetTourDetailUseCase getTourDetailUseCase,
+            FindToursByRegionUseCase findToursByRegionUseCase,
+            GetTourHistoryUseCase getTourHistoryUseCase
+    ) {
+        this.createTourUseCase = createTourUseCase;
+        this.getTourDetailUseCase = getTourDetailUseCase;
+        this.findToursByRegionUseCase = findToursByRegionUseCase;
+        this.getTourHistoryUseCase = getTourHistoryUseCase;
+    }
+
+    @PostMapping
+    public ResponseEntity<TourResponseDto> create(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody TourRequestDto request
+    ) {
+        if (jwt == null || jwt.getSubject() == null) {
+            throw new InvalidCredentialsException();
+        }
+        UUID authorId;
+        AuthorRole authorRole;
+        try {
+            authorId = UUID.fromString(jwt.getSubject());
+            String rawRole = jwt.getClaimAsString("role");
+            if (rawRole == null || rawRole.isBlank()) {
+                throw new InvalidCredentialsException();
+            }
+            authorRole = AuthorRole.valueOf(rawRole);
+        } catch (IllegalArgumentException _) {
+            throw new InvalidCredentialsException();
+        }
+
+        Tour created = createTourUseCase.create(request.toCommand(authorId, authorRole));
+        return ResponseEntity
+                .created(URI.create("/api/v1/tours/" + created.getId()))
+                .body(TourResponseDto.from(created));
+    }
+
+    @GetMapping("/nearby")
+    public ResponseEntity<List<NearbyTourResponseDto>> findNearby(
+            @RequestParam BigDecimal lat,
+            @RequestParam BigDecimal lon,
+            @RequestParam(defaultValue = "5000") double radiusMeters,
+            @RequestParam(defaultValue = "20") int limit,
+            @AuthenticationPrincipal Jwt jwt,
+            @CookieValue(name = GuestViewerSupport.GUEST_COOKIE_NAME, required = false) String guestCookie,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
+        var query = new GeoRadiusQuery(new GeoLocation(lat, lon), radiusMeters);
+        List<NearbyTourResponseDto> response = findToursByRegionUseCase.findNearby(query, limit).stream()
+                .map(NearbyTourResponseDto::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/bbox")
+    public ResponseEntity<List<TourResponseDto>> findInBoundingBox(
+            @RequestParam BigDecimal minLat,
+            @RequestParam BigDecimal minLon,
+            @RequestParam BigDecimal maxLat,
+            @RequestParam BigDecimal maxLon,
+            @RequestParam(defaultValue = "50") int limit,
+            @AuthenticationPrincipal Jwt jwt,
+            @CookieValue(name = GuestViewerSupport.GUEST_COOKIE_NAME, required = false) String guestCookie,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
+        var box = new GeoBoundingBox(minLat, minLon, maxLat, maxLon);
+        List<TourResponseDto> response = findToursByRegionUseCase.findInBoundingBox(box, limit).stream()
+                .map(TourResponseDto::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/history")
+    public ResponseEntity<List<TourResponseDto>> getHistory(
+            @RequestParam(defaultValue = "20") int limit,
+            @AuthenticationPrincipal Jwt jwt,
+            @CookieValue(name = GuestViewerSupport.GUEST_COOKIE_NAME, required = false) String guestCookie,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        if (limit < 1 || limit > 50) {
+            throw new IllegalArgumentException("El límite del historial debe estar entre 1 y 50.");
+        }
+        Optional<ViewerId> viewerOpt = GuestViewerSupport.resolveExistingOrInitGuestCookie(
+                jwt, guestCookie, httpRequest, httpResponse
+        );
+        if (viewerOpt.isEmpty()) {
+            return ResponseEntity.ok(List.of());
+        }
+        List<TourResponseDto> response = getTourHistoryUseCase.getRecentHistory(viewerOpt.get(), limit).stream()
+                .map(TourResponseDto::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<TourResponseDto> getById(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @CookieValue(name = GuestViewerSupport.GUEST_COOKIE_NAME, required = false) String guestCookie,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        ViewerId viewer = GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
+        Tour tour = getTourDetailUseCase.getById(id, viewer);
+        return ResponseEntity.ok(TourResponseDto.from(tour));
+    }
 }

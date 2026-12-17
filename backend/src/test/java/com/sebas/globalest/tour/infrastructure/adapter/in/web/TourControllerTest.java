@@ -1,0 +1,352 @@
+package com.sebas.globalest.tour.infrastructure.adapter.in.web;
+
+import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.shared.infrastructure.security.JwtCodecConfig;
+import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
+import com.sebas.globalest.shared.infrastructure.security.SecurityConfig;
+import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
+import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
+import com.sebas.globalest.tour.domain.model.AuthorRole;
+import com.sebas.globalest.tour.domain.model.GeoLocation;
+import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
+import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
+import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
+import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(TourController.class)
+@Import({SecurityConfig.class, JwtCodecConfig.class, ProblemDetailExceptionHandler.class})
+class TourControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
+    @MockitoBean
+    private CreateTourUseCase createTourUseCase;
+
+    @MockitoBean
+    private GetTourDetailUseCase getTourDetailUseCase;
+
+    @MockitoBean
+    private FindToursByRegionUseCase findToursByRegionUseCase;
+
+    @MockitoBean
+    private GetTourHistoryUseCase getTourHistoryUseCase;
+
+    @Test
+    @DisplayName("POST /api/v1/tours con JWT COMPANY y promoted=true debe devolver 201 Created con cabecera Location")
+    void shouldCreatePromotedTourForCompanyWithLocationHeader() throws Exception {
+        UUID authorId = UuidV7.generate();
+        Tour tour = sampleTour(authorId, AuthorRole.COMPANY, true);
+        when(createTourUseCase.create(any())).thenReturn(tour);
+
+        String body = """
+                {
+                  "name": "Tour Oficial Madrid",
+                  "description": "Recorrido guiado",
+                  "price": 25.00,
+                  "durationMinutes": 120,
+                  "latitude": 40.416775,
+                  "longitude": -3.703790,
+                  "capacity": 20,
+                  "promoted": true
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/tours")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "COMPANY"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/api/v1/tours/" + tour.getId()))
+                .andExpect(jsonPath("$.id").value(tour.getId().toString()))
+                .andExpect(jsonPath("$.authorRole").value("COMPANY"))
+                .andExpect(jsonPath("$.promoted").value(true));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours con JWT TRAVELER y promoted=false debe devolver 201 Created")
+    void shouldCreateUnpromotedTourForTraveler() throws Exception {
+        UUID authorId = UuidV7.generate();
+        Tour tour = sampleTour(authorId, AuthorRole.TRAVELER, false);
+        when(createTourUseCase.create(any())).thenReturn(tour);
+
+        String body = """
+                {
+                  "name": "Ruta Comunitaria",
+                  "description": "Paseo libre",
+                  "price": 0.00,
+                  "durationMinutes": 90,
+                  "latitude": 40.416775,
+                  "longitude": -3.703790,
+                  "capacity": 10,
+                  "promoted": false
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/tours")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "TRAVELER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorRole").value("TRAVELER"))
+                .andExpect(jsonPath("$.promoted").value(false));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours con JWT TRAVELER cuando lanza TourPromotionNotAllowedException debe devolver 403 TOUR_PROMOTION_NOT_ALLOWED")
+    void shouldReturn403WhenTravelerTriesToPromoteTour() throws Exception {
+        UUID authorId = UuidV7.generate();
+        when(createTourUseCase.create(any())).thenThrow(new TourPromotionNotAllowedException());
+
+        String body = """
+                {
+                  "name": "Ruta Promocionada",
+                  "description": "Intento no permitido",
+                  "price": 15.00,
+                  "durationMinutes": 60,
+                  "latitude": 40.416775,
+                  "longitude": -3.703790,
+                  "capacity": 10,
+                  "promoted": true
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/tours")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "TRAVELER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("TOUR_PROMOTION_NOT_ALLOWED"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours sin JWT debe devolver 401 UNAUTHORIZED")
+    void shouldReturn401WhenCreatingTourWithoutJwt() throws Exception {
+        mockMvc.perform(post("/api/v1/tours")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        verifyNoInteractions(createTourUseCase);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours con DTO inválido debe devolver 400 VALIDATION_ERROR con violations")
+    void shouldReturn400WhenCreateTourDtoIsInvalid() throws Exception {
+        UUID authorId = UuidV7.generate();
+        String invalidBody = """
+                {
+                  "name": "   ",
+                  "description": "Desc",
+                  "price": -5.0,
+                  "durationMinutes": 60,
+                  "latitude": 95.0,
+                  "longitude": -3.70,
+                  "capacity": 0,
+                  "promoted": false
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/tours")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "COMPANY"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.violations").isArray())
+                .andExpect(jsonPath("$.violations", not(empty())));
+
+        verifyNoInteractions(createTourUseCase);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/{id} anónimo sin cookie debe inicializar cookie HttpOnly globalest_guest_id y pasar GuestViewer")
+    void shouldInitializeHttpOnlyGuestCookieWhenAnonymousViewsTourWithoutCookie() throws Exception {
+        Tour tour = sampleTour(UuidV7.generate(), AuthorRole.COMPANY, true);
+        when(getTourDetailUseCase.getById(eq(tour.getId()), any())).thenReturn(tour);
+
+        mockMvc.perform(get("/api/v1/tours/{id}", tour.getId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("globalest_guest_id=")))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("HttpOnly")))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("SameSite=Lax")))
+                .andExpect(jsonPath("$.id").value(tour.getId().toString()));
+
+        ArgumentCaptor<ViewerId> viewerCaptor = ArgumentCaptor.forClass(ViewerId.class);
+        verify(getTourDetailUseCase).getById(eq(tour.getId()), viewerCaptor.capture());
+        assertThat(viewerCaptor.getValue()).isInstanceOf(ViewerId.GuestViewer.class);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/{id} anónimo con cookie corrupta debe reemplazarla por un UUID válido nuevo")
+    void shouldReplaceCorruptedGuestCookieWithFreshUuid() throws Exception {
+        Tour tour = sampleTour(UuidV7.generate(), AuthorRole.COMPANY, true);
+        when(getTourDetailUseCase.getById(eq(tour.getId()), any())).thenReturn(tour);
+
+        MvcResult result = mockMvc.perform(get("/api/v1/tours/{id}", tour.getId())
+                        .cookie(new Cookie("globalest_guest_id", "corrupted-not-uuid")))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+        assertThat(setCookie).isNotNull().contains("globalest_guest_id=");
+        String cookieValue = setCookie.substring("globalest_guest_id=".length()).split(";")[0];
+        assertThat(cookieValue).isNotEqualTo("corrupted-not-uuid");
+        assertThat(UUID.fromString(cookieValue)).isNotNull();
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/{id} con Bearer JWT válido no debe emitir cookie guest y debe pasar AuthenticatedViewer")
+    void shouldUseAuthenticatedViewerAndNotEmitGuestCookieWhenBearerJwtPresent() throws Exception {
+        UUID userId = UuidV7.generate();
+        Tour tour = sampleTour(UuidV7.generate(), AuthorRole.COMPANY, true);
+        when(getTourDetailUseCase.getById(eq(tour.getId()), any())).thenReturn(tour);
+
+        mockMvc.perform(get("/api/v1/tours/{id}", tour.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(userId, "TRAVELER")))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+
+        ArgumentCaptor<ViewerId> viewerCaptor = ArgumentCaptor.forClass(ViewerId.class);
+        verify(getTourDetailUseCase).getById(eq(tour.getId()), viewerCaptor.capture());
+        assertThat(viewerCaptor.getValue()).isEqualTo(new ViewerId.AuthenticatedViewer(userId));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/{id} inexistente debe devolver 404 TOUR_NOT_FOUND")
+    void shouldReturn404WhenTourNotFound() throws Exception {
+        UUID missingId = UuidV7.generate();
+        when(getTourDetailUseCase.getById(eq(missingId), any())).thenThrow(new TourNotFoundException(missingId));
+
+        mockMvc.perform(get("/api/v1/tours/{id}", missingId))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("TOUR_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/not-a-valid-uuid debe devolver 400 ProblemDetail")
+    void shouldReturn400WhenPathVariableIsNotValidUuid() throws Exception {
+        mockMvc.perform(get("/api/v1/tours/not-a-valid-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        verifyNoInteractions(getTourDetailUseCase);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/nearby sin lat o con radiusMeters=500000 debe devolver 400 ProblemDetail")
+    void shouldReturn400WhenNearbyParamsAreInvalid() throws Exception {
+        mockMvc.perform(get("/api/v1/tours/nearby").param("lon", "-3.70379"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mockMvc.perform(get("/api/v1/tours/nearby")
+                        .param("lat", "40.416775")
+                        .param("lon", "-3.703790")
+                        .param("radiusMeters", "500000"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"));
+
+        verifyNoInteractions(findToursByRegionUseCase);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/bbox con minLat > maxLat debe devolver 400 INVALID_ARGUMENT")
+    void shouldReturn400WhenBoundingBoxIsInverted() throws Exception {
+        mockMvc.perform(get("/api/v1/tours/bbox")
+                        .param("minLat", "50")
+                        .param("minLon", "-4")
+                        .param("maxLat", "40")
+                        .param("maxLon", "-3"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"));
+
+        verifyNoInteractions(findToursByRegionUseCase);
+    }
+
+    private Tour sampleTour(UUID authorId, AuthorRole role, boolean promoted) {
+        Instant now = Instant.parse("2026-12-17T12:00:00Z");
+        return Tour.create(
+                authorId,
+                role,
+                "Tour Ejemplo",
+                "Descripción de prueba",
+                new BigDecimal("20.00"),
+                Duration.ofMinutes(90),
+                new GeoLocation(new BigDecimal("40.416775"), new BigDecimal("-3.703790")),
+                15,
+                promoted,
+                now
+        );
+    }
+
+    private String encodeJwt(UUID userId, String role) {
+        Instant now = Instant.now();
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(jwtProperties.issuer())
+                .subject(userId.toString())
+                .issuedAt(now)
+                .expiresAt(now.plus(Duration.ofMinutes(15)))
+                .id(UuidV7.generate().toString())
+                .claim("email", "tester@globalest.com")
+                .claim("username", "tester")
+                .claim("role", role)
+                .build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+}
