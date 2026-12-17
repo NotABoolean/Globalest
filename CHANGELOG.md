@@ -10,6 +10,10 @@
 - **Archivos:** `IdempotencyConflictException.java`, `Booking.java`, `CreateBookingCommand.java`, `BookingRepository.java`, `V4__create_bookings_table.sql`, `BookingJpaEntity.java`, `BookingPersistenceMapper.java`, `SpringDataBookingRepository.java`, `BookingPostgresAdapter.java`, `BookingTest.java`, `BookingPersistenceMapperTest.java`, `BookingPostgresAdapterIntegrationTest.java`
 - **Por qué:** Crear la tabla `bookings` con FK a `tours`/`users`, bloqueo pesimista `SELECT ... FOR UPDATE` sobre `tours` para evitar overbooking y el índice único parcial `uk_bookings_user_idempotency` sobre `(user_id, idempotency_key)` para garantizar que un doble clic rápido nunca duplique una reserva.
 
+### Casos de uso de reservas, API REST con Idempotency-Key y errores RFC 9457
+- **Archivos:** `CreateBookingService.java`, `CancelBookingService.java`, `GetMyBookingsService.java`, `CreateBookingRequestDto.java`, `BookingResponseDto.java`, `BookingController.java`, `ProblemDetailExceptionHandler.java`, `BookingServicesTest.java`, `BookingControllerTest.java`
+- **Por qué:** Exponer `POST /api/v1/bookings` (con soporte de cabecera `Idempotency-Key` que devuelve la reserva existente en doble clic y `409 IDEMPOTENCY_CONFLICT` si se reutiliza con otros datos), `GET /api/v1/bookings/me` y `POST /api/v1/bookings/{id}/cancel`, junto con el mapeo RFC 9457 de errores de capacidad, auto-reserva y cancelación.
+
 ## 2026-12-17 — Rama `feat/tour-module`
 
 ### Comentarios de flujo de datos en el backend y frontend

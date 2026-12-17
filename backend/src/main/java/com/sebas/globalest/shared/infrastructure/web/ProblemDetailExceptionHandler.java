@@ -1,5 +1,10 @@
 package com.sebas.globalest.shared.infrastructure.web;
 
+import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowedException;
+import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
+import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
+import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
+import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
@@ -66,6 +71,41 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
                 "Forbidden",
                 ex.getMessage(),
                 "TOUR_PROMOTION_NOT_ALLOWED"
+        );
+    }
+
+    @ExceptionHandler(BookingNotFoundException.class)
+    public ProblemDetail handleBookingNotFound(BookingNotFoundException ex) {
+        return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "BOOKING_NOT_FOUND");
+    }
+
+    @ExceptionHandler(InsufficientCapacityException.class)
+    public ProblemDetail handleInsufficientCapacity(InsufficientCapacityException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "INSUFFICIENT_CAPACITY");
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ProblemDetail handleIdempotencyConflict(IdempotencyConflictException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "IDEMPOTENCY_CONFLICT");
+    }
+
+    @ExceptionHandler(BookingCancellationNotAllowedException.class)
+    public ProblemDetail handleBookingCancellationNotAllowed(BookingCancellationNotAllowedException ex) {
+        return createProblemDetail(
+                HttpStatus.CONFLICT,
+                "Conflict",
+                ex.getMessage(),
+                "BOOKING_CANCELLATION_NOT_ALLOWED"
+        );
+    }
+
+    @ExceptionHandler(SelfBookingNotAllowedException.class)
+    public ProblemDetail handleSelfBookingNotAllowed(SelfBookingNotAllowedException ex) {
+        return createProblemDetail(
+                HttpStatus.valueOf(422),
+                "Unprocessable Content",
+                ex.getMessage(),
+                "SELF_BOOKING_NOT_ALLOWED"
         );
     }
 
