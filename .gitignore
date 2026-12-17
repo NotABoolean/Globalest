@@ -40,3 +40,9 @@ Globalest/debug
 !backend/src/main/resources/db/migration/*.sql
 uploads/
 backend/uploads/
+
+### Dev-only tooling (local helper scripts and seed data, never shipped) ###
+dev.cmd
+scripts/dev.ps1
+backend/src/main/resources/application-dev.properties
+backend/src/main/java/com/sebas/globalest/shared/infrastructure/dev/

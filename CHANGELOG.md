@@ -2,6 +2,10 @@
 
 ## 2026-12-17 — Rama `feat/private-grafana-observability`
 
+### Higiene del repositorio: fuera secretos locales y herramientas de desarrollo
+- **Archivos:** `.gitignore`, `.env.example`, `docker-compose.yml`
+- **Por qué:** Ignorar el seeder de datos de prueba (`DevDataSeeder`), su perfil `application-dev.properties`, el script local `scripts/dev.ps1` y `dev.cmd` para que nunca se publiquen; además, reemplazar la contraseña por defecto del admin de Grafana por un placeholder explícito en `.env.example` y `docker-compose.yml` para no versionar credenciales reales.
+
 ### Observabilidad privada con Spring Boot Actuator, Prometheus y Grafana (solo loopback)
 - **Archivos:** `backend/pom.xml`, `backend/src/main/resources/application.properties`, `backend/src/main/java/com/sebas/globalest/shared/infrastructure/security/SecurityConfig.java`, `.env.example`, `docker-compose.yml`, `infra/observability/prometheus/prometheus.yml`, `infra/observability/grafana/provisioning/datasources/datasource.yml`, `infra/observability/grafana/provisioning/dashboards/dashboard.yml`, `infra/observability/grafana/dashboards/globalest-overview.json`, `backend/src/test/java/com/sebas/globalest/shared/infrastructure/security/ActuatorSecurityTest.java`
 - **Por qué:** Exponer `/actuator/prometheus` con histogramas/percentiles HTTP (`p50`, `p95`, `p99`), métricas JVM/CPU/HikariCP protegidas mediante cadena `@Order(1)` y validación en tiempo constante (`MessageDigest.isEqual`) del `METRICS_SCRAPE_TOKEN`, junto con Prometheus y Grafana pre-aprovisionados escuchando exclusivamente en `127.0.0.1` sin acceso anónimo.
