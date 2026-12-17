@@ -5,6 +5,7 @@ import com.sebas.globalest.tour.domain.model.Tour;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record TourResponseDto(
@@ -19,6 +20,8 @@ public record TourResponseDto(
         BigDecimal longitude,
         int capacity,
         boolean promoted,
+        List<String> categories,
+        List<String> imageUrls,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -36,6 +39,8 @@ public record TourResponseDto(
                 tour.getLocation().longitude(),
                 tour.getCapacity(),
                 tour.isPromoted(),
+                tour.getCategories(),
+                tour.getImageUrls(),
                 tour.getCreatedAt(),
                 tour.getUpdatedAt()
         );

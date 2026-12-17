@@ -1,0 +1,106 @@
+package com.sebas.globalest.tour.infrastructure.adapter.out.persistence.entity;
+
+import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Objects;
+import java.util.UUID;
+
+@Entity
+@Table(name = "tour_occurrences")
+public class TourOccurrenceJpaEntity {
+
+    @Id
+    @Column(nullable = false, updatable = false)
+    private UUID id;
+
+    @Column(name = "tour_id", nullable = false, updatable = false)
+    private UUID tourId;
+
+    @Column(name = "occurrence_date", nullable = false)
+    private LocalDate date;
+
+    @Column(name = "start_time", nullable = false)
+    private LocalTime startTime;
+
+    @Column(name = "end_time", nullable = false)
+    private LocalTime endTime;
+
+    @Column(nullable = false)
+    private int capacity;
+
+    protected TourOccurrenceJpaEntity() {
+    }
+
+    public TourOccurrenceJpaEntity(
+            UUID id,
+            UUID tourId,
+            LocalDate date,
+            LocalTime startTime,
+            LocalTime endTime,
+            int capacity
+    ) {
+        this.id = id;
+        this.tourId = tourId;
+        this.date = date;
+        this.startTime = startTime;
+        this.endTime = endTime;
+        this.capacity = capacity;
+    }
+
+    public static TourOccurrenceJpaEntity fromDomain(TourOccurrence occurrence) {
+        return new TourOccurrenceJpaEntity(
+                occurrence.id(),
+                occurrence.tourId(),
+                occurrence.date(),
+                occurrence.startTime(),
+                occurrence.endTime(),
+                occurrence.capacity()
+        );
+    }
+
+    public TourOccurrence toDomain() {
+        return new TourOccurrence(id, tourId, date, startTime, endTime, capacity);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getTourId() {
+        return tourId;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
+    }
+
+    public LocalTime getEndTime() {
+        return endTime;
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof TourOccurrenceJpaEntity other)) return false;
+        return id != null && Objects.equals(id, other.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+}

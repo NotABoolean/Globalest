@@ -10,11 +10,13 @@ import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedExceptio
 import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.ViewerId;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
+import com.sebas.globalest.tour.domain.port.in.ManageTourOccurrencesUseCase;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -36,6 +39,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,6 +84,9 @@ class TourControllerTest {
 
     @MockitoBean
     private GetTourHistoryUseCase getTourHistoryUseCase;
+
+    @MockitoBean
+    private ManageTourOccurrencesUseCase manageTourOccurrencesUseCase;
 
     @Test
     @DisplayName("POST /api/v1/tours con JWT COMPANY y promoted=true debe devolver 201 Created con cabecera Location")
@@ -316,6 +325,83 @@ class TourControllerTest {
                 .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"));
 
         verifyNoInteractions(findToursByRegionUseCase);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/mine requiere JWT y devuelve los tours del autor autenticado")
+    void shouldRequireAuthForMineAndReturnAuthorTours() throws Exception {
+        mockMvc.perform(get("/api/v1/tours/mine"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
+
+        UUID authorId = UuidV7.generate();
+        Tour tour = sampleTour(authorId, AuthorRole.COMPANY, true);
+        when(findToursByRegionUseCase.findByAuthorId(authorId, 50)).thenReturn(List.of(tour));
+
+        mockMvc.perform(get("/api/v1/tours/mine")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "COMPANY")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(tour.getId().toString()))
+                .andExpect(jsonPath("$[0].authorId").value(authorId.toString()));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours/{id}/occurrences debe devolver 201 para autor y 403 si otro usuario lo intenta")
+    void shouldCreateOccurrenceForAuthorAndRejectOthersWith403() throws Exception {
+        UUID tourId = UuidV7.generate();
+        UUID authorId = UuidV7.generate();
+        UUID otherId = UuidV7.generate();
+        LocalDate date = LocalDate.of(2026, 12, 20);
+        LocalTime start = LocalTime.of(10, 0);
+        LocalTime end = LocalTime.of(12, 0);
+        TourOccurrence occurrence = TourOccurrence.create(tourId, date, start, end, 15);
+
+        when(manageTourOccurrencesUseCase.addOccurrence(tourId, authorId, date, start, end, 15))
+                .thenReturn(occurrence);
+        when(manageTourOccurrencesUseCase.addOccurrence(tourId, otherId, date, start, end, 15))
+                .thenThrow(new AccessDeniedException("Solo el autor del tour puede añadir horarios."));
+
+        String body = """
+                {
+                  "date": "2026-12-20",
+                  "startTime": "10:00:00",
+                  "endTime": "12:00:00",
+                  "capacity": 15
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/tours/{id}/occurrences", tourId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "COMPANY"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(occurrence.id().toString()))
+                .andExpect(jsonPath("$.capacity").value(15));
+
+        mockMvc.perform(post("/api/v1/tours/{id}/occurrences", tourId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(otherId, "TRAVELER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/{id}/occurrences público debe devolver 200 OK con horarios")
+    void shouldListOccurrencesPublicly() throws Exception {
+        UUID tourId = UuidV7.generate();
+        TourOccurrence occurrence = TourOccurrence.create(
+                tourId, LocalDate.of(2026, 12, 20), LocalTime.of(10, 0), LocalTime.of(12, 0), 12
+        );
+        when(manageTourOccurrencesUseCase.listOccurrences(tourId)).thenReturn(List.of(occurrence));
+
+        mockMvc.perform(get("/api/v1/tours/{id}/occurrences", tourId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(occurrence.id().toString()))
+                .andExpect(jsonPath("$[0].tourId").value(tourId.toString()))
+                .andExpect(jsonPath("$[0].capacity").value(12));
     }
 
     private Tour sampleTour(UUID authorId, AuthorRole role, boolean promoted) {

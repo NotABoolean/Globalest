@@ -11,6 +11,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -214,5 +217,60 @@ class TourTest {
         assertThat(first).isEqualTo(second);
         assertThat(first.hashCode()).isEqualTo(second.hashCode());
         assertThat(first).isNotEqualTo(different);
+    }
+
+    @Test
+    @DisplayName("Debe normalizar categories e imageUrls y rechazar valores inválidos")
+    void shouldNormalizeAndValidateCategoriesAndImageUrls() {
+        Tour tour = Tour.create(
+                UuidV7.generate(),
+                AuthorRole.COMPANY,
+                "Tour Con Extras",
+                "Descripción",
+                BigDecimal.TEN,
+                Duration.ofHours(2),
+                MADRID,
+                15,
+                true,
+                List.of("  Cultura  ", "cultura", "GASTRONOMIA"),
+                List.of("  https://cdn.globalest.com/img1.jpg  "),
+                FIXED_NOW
+        );
+
+        assertThat(tour.getCategories()).containsExactly("cultura", "gastronomia");
+        assertThat(tour.getImageUrls()).containsExactly("https://cdn.globalest.com/img1.jpg");
+
+        assertThatThrownBy(() -> Tour.create(
+                UuidV7.generate(), AuthorRole.COMPANY, "Tour", "Desc", BigDecimal.TEN, Duration.ofHours(1),
+                MADRID, 10, false, List.of("a", "b", "c", "d", "e", "f"), List.of(), FIXED_NOW
+        )).isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> Tour.create(
+                UuidV7.generate(), AuthorRole.COMPANY, "Tour", "Desc", BigDecimal.TEN, Duration.ofHours(1),
+                MADRID, 10, false, List.of(), List.of("ftp://invalid.com/img.png"), FIXED_NOW
+        )).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("TourOccurrence debe validar capacidad > 0 y endTime > startTime")
+    void shouldValidateTourOccurrence() {
+        UUID tourId = UuidV7.generate();
+        LocalDate date = LocalDate.of(2026, 12, 20);
+
+        TourOccurrence valid = TourOccurrence.create(
+                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 15
+        );
+        assertThat(valid.tourId()).isEqualTo(tourId);
+        assertThat(valid.capacity()).isEqualTo(15);
+
+        assertThatThrownBy(() -> TourOccurrence.create(
+                tourId, date, LocalTime.of(12, 0), LocalTime.of(12, 0), 10
+        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> TourOccurrence.create(
+                tourId, date, LocalTime.of(12, 0), LocalTime.of(10, 0), 10
+        )).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> TourOccurrence.create(
+                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 0
+        )).isInstanceOf(IllegalArgumentException.class);
     }
 }

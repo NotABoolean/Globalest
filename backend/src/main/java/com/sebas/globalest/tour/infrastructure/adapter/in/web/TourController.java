@@ -5,12 +5,16 @@ import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.ViewerId;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
+import com.sebas.globalest.tour.domain.port.in.ManageTourOccurrencesUseCase;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.CreateOccurrenceRequestDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.NearbyTourResponseDto;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.OccurrenceResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourRequestDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourResponseDto;
 import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
@@ -32,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,17 +48,20 @@ public class TourController {
     private final GetTourDetailUseCase getTourDetailUseCase;
     private final FindToursByRegionUseCase findToursByRegionUseCase;
     private final GetTourHistoryUseCase getTourHistoryUseCase;
+    private final ManageTourOccurrencesUseCase manageTourOccurrencesUseCase;
 
     public TourController(
             CreateTourUseCase createTourUseCase,
             GetTourDetailUseCase getTourDetailUseCase,
             FindToursByRegionUseCase findToursByRegionUseCase,
-            GetTourHistoryUseCase getTourHistoryUseCase
+            GetTourHistoryUseCase getTourHistoryUseCase,
+            ManageTourOccurrencesUseCase manageTourOccurrencesUseCase
     ) {
         this.createTourUseCase = createTourUseCase;
         this.getTourDetailUseCase = getTourDetailUseCase;
         this.findToursByRegionUseCase = findToursByRegionUseCase;
         this.getTourHistoryUseCase = getTourHistoryUseCase;
+        this.manageTourOccurrencesUseCase = manageTourOccurrencesUseCase;
     }
 
     // create, se nutre de Jwt, TourRequestDto, CreateTourUseCase y TourResponseDto para enviar (ResponseEntity<TourResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/tours)
@@ -62,13 +70,9 @@ public class TourController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody TourRequestDto request
     ) {
-        if (jwt == null || jwt.getSubject() == null) {
-            throw new InvalidCredentialsException();
-        }
-        UUID authorId;
+        UUID authorId = extractUserId(jwt);
         AuthorRole authorRole;
         try {
-            authorId = UUID.fromString(jwt.getSubject());
             String rawRole = jwt.getClaimAsString("role");
             if (rawRole == null || rawRole.isBlank()) {
                 throw new InvalidCredentialsException();
@@ -91,6 +95,7 @@ public class TourController {
             @RequestParam BigDecimal lon,
             @RequestParam(defaultValue = "5000") double radiusMeters,
             @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(required = false) String category,
             @AuthenticationPrincipal Jwt jwt,
             @CookieValue(name = GuestViewerSupport.GUEST_COOKIE_NAME, required = false) String guestCookie,
             HttpServletRequest httpRequest,
@@ -98,7 +103,9 @@ public class TourController {
     ) {
         GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
         var query = new GeoRadiusQuery(new GeoLocation(lat, lon), radiusMeters);
+        String normalizedCategory = normalizeCategoryFilter(category);
         List<NearbyTourResponseDto> response = findToursByRegionUseCase.findNearby(query, limit).stream()
+                .filter(item -> matchesCategory(item.tour(), normalizedCategory))
                 .map(NearbyTourResponseDto::from)
                 .toList();
         return ResponseEntity.ok(response);
@@ -112,6 +119,7 @@ public class TourController {
             @RequestParam BigDecimal maxLat,
             @RequestParam BigDecimal maxLon,
             @RequestParam(defaultValue = "50") int limit,
+            @RequestParam(required = false) String category,
             @AuthenticationPrincipal Jwt jwt,
             @CookieValue(name = GuestViewerSupport.GUEST_COOKIE_NAME, required = false) String guestCookie,
             HttpServletRequest httpRequest,
@@ -119,7 +127,21 @@ public class TourController {
     ) {
         GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
         var box = new GeoBoundingBox(minLat, minLon, maxLat, maxLon);
+        String normalizedCategory = normalizeCategoryFilter(category);
         List<TourResponseDto> response = findToursByRegionUseCase.findInBoundingBox(box, limit).stream()
+                .filter(tour -> matchesCategory(tour, normalizedCategory))
+                .map(TourResponseDto::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<List<TourResponseDto>> findMine(
+            @RequestParam(defaultValue = "50") int limit,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        UUID authorId = extractUserId(jwt);
+        List<TourResponseDto> response = findToursByRegionUseCase.findByAuthorId(authorId, limit).stream()
                 .map(TourResponseDto::from)
                 .toList();
         return ResponseEntity.ok(response);
@@ -161,5 +183,55 @@ public class TourController {
         ViewerId viewer = GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
         Tour tour = getTourDetailUseCase.getById(id, viewer);
         return ResponseEntity.ok(TourResponseDto.from(tour));
+    }
+
+    @PostMapping("/{id}/occurrences")
+    public ResponseEntity<OccurrenceResponseDto> addOccurrence(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CreateOccurrenceRequestDto request
+    ) {
+        UUID requesterId = extractUserId(jwt);
+        TourOccurrence created = manageTourOccurrencesUseCase.addOccurrence(
+                id,
+                requesterId,
+                request.date(),
+                request.startTime(),
+                request.endTime(),
+                request.capacity()
+        );
+        return ResponseEntity
+                .created(URI.create("/api/v1/tours/" + id + "/occurrences"))
+                .body(OccurrenceResponseDto.from(created));
+    }
+
+    @GetMapping("/{id}/occurrences")
+    public ResponseEntity<List<OccurrenceResponseDto>> listOccurrences(@PathVariable UUID id) {
+        List<OccurrenceResponseDto> response = manageTourOccurrencesUseCase.listOccurrences(id).stream()
+                .map(OccurrenceResponseDto::from)
+                .toList();
+        return ResponseEntity.ok(response);
+    }
+
+    private UUID extractUserId(Jwt jwt) {
+        if (jwt == null || jwt.getSubject() == null) {
+            throw new InvalidCredentialsException();
+        }
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException _) {
+            throw new InvalidCredentialsException();
+        }
+    }
+
+    private static String normalizeCategoryFilter(String category) {
+        if (category == null || category.isBlank()) {
+            return null;
+        }
+        return category.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean matchesCategory(Tour tour, String normalizedCategory) {
+        return normalizedCategory == null || tour.getCategories().contains(normalizedCategory);
     }
 }

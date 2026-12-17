@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
@@ -38,6 +39,13 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         Objects.requireNonNull(box, "El área del mapa (Bounding Box) es obligatoria.");
         validateLimit(limit);
         return tourRepository.findWithinBoundingBox(box, limit);
+    }
+
+    @Override
+    public List<Tour> findByAuthorId(UUID authorId, int limit) {
+        Objects.requireNonNull(authorId, "El identificador del autor es obligatorio.");
+        validateLimit(limit);
+        return tourRepository.findByAuthorId(authorId, limit);
     }
 
     private static void validateLimit(int limit) {

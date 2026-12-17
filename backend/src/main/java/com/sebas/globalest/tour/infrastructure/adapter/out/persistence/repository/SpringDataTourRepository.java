@@ -1,6 +1,7 @@
 package com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository;
 
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.entity.TourJpaEntity;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,7 +11,8 @@ import java.util.UUID;
 
 public interface SpringDataTourRepository extends JpaRepository<TourJpaEntity, UUID> {
 
-    // findWithinBoundingBox, se nutre de consulta nativa PostGIS sobre tours para enviar (List<TourJpaEntity>) a -> TourPostgresAdapter
+    List<TourJpaEntity> findByAuthorIdOrderByCreatedAtDesc(UUID authorId, Limit limit);
+
     @Query(value = """
             SELECT t.*
             FROM tours t

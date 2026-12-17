@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `feat/deprecated-extras`
+
+### Extras de Tours: categorías, imágenes, horarios, `GET /mine`, CORS y OpenAPI JWT
+- **Archivos:** `V5__add_tour_extras_and_reviews.sql`, `OpenApiConfig.java`, `SecurityConfig.java`, `TourOccurrence.java`, `Tour.java`, `CreateTourCommand.java`, `TourRepository.java`, `FindToursByRegionUseCase.java`, `ManageTourOccurrencesUseCase.java`, `TourOccurrenceJpaEntity.java`, `SpringDataTourOccurrenceRepository.java`, `SpringDataTourRepository.java`, `TourPostgresAdapter.java`, `CachedTourSnapshot.java`, `CreateTourService.java`, `FindToursByRegionService.java`, `ManageTourOccurrencesService.java`, `TourRequestDto.java`, `TourResponseDto.java`, `CreateOccurrenceRequestDto.java`, `OccurrenceResponseDto.java`, `TourController.java`, `TourTest.java`, `TourControllerTest.java`
+- **Por qué:** Añadir tablas SQL para categorías, imágenes, horarios (`tour_occurrences`) y reseñas (`reviews`), exponer `GET /api/v1/tours/mine`, filtrado opcional `?category=` en `/nearby` y `/bbox`, gestión de horarios por el autor, configuración CORS con credenciales para desarrollo Expo Web y esquema `bearerAuth` en Swagger UI / OpenAPI.
+
 ## 2026-12-17 — Rama `feat/booking-module`
 
 ### Dominio puro y puertos de reservas

@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 public record TourRequestDto(
@@ -45,7 +46,13 @@ public record TourRequestDto(
         @Min(value = 1, message = "La capacidad debe ser mayor que cero.")
         Integer capacity,
 
-        boolean promoted
+        boolean promoted,
+
+        @Size(max = 5, message = "Un tour no puede tener más de 5 categorías.")
+        List<String> categories,
+
+        @Size(max = 10, message = "Un tour no puede tener más de 10 imágenes.")
+        List<String> imageUrls
 ) {
     // toCommand, se nutre de TourRequestDto, Duration y GeoLocation para enviar (CreateTourCommand) a -> TourController
     public CreateTourCommand toCommand(UUID authorId, AuthorRole authorRole) {
@@ -58,7 +65,9 @@ public record TourRequestDto(
                 Duration.ofMinutes(durationMinutes),
                 new GeoLocation(latitude, longitude),
                 capacity,
-                promoted
+                promoted,
+                categories == null ? List.of() : categories,
+                imageUrls == null ? List.of() : imageUrls
         );
     }
 }

@@ -7,6 +7,7 @@ import com.sebas.globalest.tour.domain.model.Tour;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 record CachedTourSnapshot(
@@ -21,6 +22,8 @@ record CachedTourSnapshot(
         BigDecimal longitude,
         int capacity,
         boolean promoted,
+        List<String> categories,
+        List<String> imageUrls,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -38,6 +41,8 @@ record CachedTourSnapshot(
                 tour.getLocation().longitude(),
                 tour.getCapacity(),
                 tour.isPromoted(),
+                tour.getCategories(),
+                tour.getImageUrls(),
                 tour.getCreatedAt(),
                 tour.getUpdatedAt()
         );
@@ -56,6 +61,8 @@ record CachedTourSnapshot(
                 new GeoLocation(latitude, longitude),
                 capacity,
                 promoted,
+                categories == null ? List.of() : categories,
+                imageUrls == null ? List.of() : imageUrls,
                 createdAt,
                 updatedAt
         );

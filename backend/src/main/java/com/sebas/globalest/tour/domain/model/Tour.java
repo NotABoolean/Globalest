@@ -6,13 +6,22 @@ import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedExceptio
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 public class Tour {
 
     public static final int MAX_NAME_LENGTH = 150;
     public static final int MAX_DESCRIPTION_LENGTH = 2000;
+    public static final int MAX_CATEGORIES = 5;
+    public static final int MAX_CATEGORY_LENGTH = 60;
+    public static final int MAX_IMAGES = 10;
+    public static final int MAX_IMAGE_URL_LENGTH = 500;
 
     private final UUID id;
     private final UUID authorId;
@@ -24,6 +33,8 @@ public class Tour {
     private GeoLocation location;
     private int capacity;
     private boolean promoted;
+    private final List<String> categories;
+    private final List<String> imageUrls;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -38,6 +49,28 @@ public class Tour {
             GeoLocation location,
             int capacity,
             boolean promoted,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(
+                id, authorId, authorRole, name, description, price, duration,
+                location, capacity, promoted, List.of(), List.of(), createdAt, updatedAt
+        );
+    }
+
+    public Tour(
+            UUID id,
+            UUID authorId,
+            AuthorRole authorRole,
+            String name,
+            String description,
+            BigDecimal price,
+            Duration duration,
+            GeoLocation location,
+            int capacity,
+            boolean promoted,
+            List<String> categories,
+            List<String> imageUrls,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -85,6 +118,8 @@ public class Tour {
         this.location = location;
         this.capacity = capacity;
         this.promoted = promoted;
+        this.categories = normalizeCategories(categories);
+        this.imageUrls = normalizeImageUrls(imageUrls);
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -102,6 +137,26 @@ public class Tour {
             boolean promoted,
             Instant now
     ) {
+        return create(
+                authorId, authorRole, name, description, price, duration,
+                location, capacity, promoted, List.of(), List.of(), now
+        );
+    }
+
+    public static Tour create(
+            UUID authorId,
+            AuthorRole authorRole,
+            String name,
+            String description,
+            BigDecimal price,
+            Duration duration,
+            GeoLocation location,
+            int capacity,
+            boolean promoted,
+            List<String> categories,
+            List<String> imageUrls,
+            Instant now
+    ) {
         return new Tour(
                 UuidV7.generate(),
                 authorId,
@@ -113,9 +168,56 @@ public class Tour {
                 location,
                 capacity,
                 promoted,
+                categories,
+                imageUrls,
                 now,
                 now
         );
+    }
+
+    private static List<String> normalizeCategories(List<String> rawCategories) {
+        if (rawCategories == null || rawCategories.isEmpty()) {
+            return List.of();
+        }
+        Set<String> normalized = new LinkedHashSet<>();
+        for (String raw : rawCategories) {
+            if (raw == null || raw.isBlank()) {
+                throw new IllegalArgumentException("Las categorías del tour no pueden estar vacías.");
+            }
+            String slug = raw.strip().toLowerCase(Locale.ROOT);
+            if (slug.length() > MAX_CATEGORY_LENGTH) {
+                throw new IllegalArgumentException("Cada categoría debe tener entre 1 y 60 caracteres.");
+            }
+            normalized.add(slug);
+        }
+        if (normalized.size() > MAX_CATEGORIES) {
+            throw new IllegalArgumentException("Un tour no puede tener más de 5 categorías.");
+        }
+        return List.copyOf(normalized);
+    }
+
+    private static List<String> normalizeImageUrls(List<String> rawImageUrls) {
+        if (rawImageUrls == null || rawImageUrls.isEmpty()) {
+            return List.of();
+        }
+        if (rawImageUrls.size() > MAX_IMAGES) {
+            throw new IllegalArgumentException("Un tour no puede tener más de 10 imágenes.");
+        }
+        List<String> normalized = new ArrayList<>(rawImageUrls.size());
+        for (String raw : rawImageUrls) {
+            if (raw == null || raw.isBlank()) {
+                throw new IllegalArgumentException("Las URLs de imágenes no pueden estar vacías.");
+            }
+            String url = raw.strip();
+            if (url.length() > MAX_IMAGE_URL_LENGTH) {
+                throw new IllegalArgumentException("La URL de imagen no puede superar los 500 caracteres.");
+            }
+            if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                throw new IllegalArgumentException("Las URLs de imágenes deben empezar por http:// o https://.");
+            }
+            normalized.add(url);
+        }
+        return List.copyOf(normalized);
     }
 
     public UUID getId() {
@@ -156,6 +258,14 @@ public class Tour {
 
     public boolean isPromoted() {
         return promoted;
+    }
+
+    public List<String> getCategories() {
+        return categories;
+    }
+
+    public List<String> getImageUrls() {
+        return imageUrls;
     }
 
     public Instant getCreatedAt() {
