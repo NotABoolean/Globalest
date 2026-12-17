@@ -40,6 +40,7 @@
 		<springdoc.version>3.2.0</springdoc.version>
 		<archunit-junit5.version>1.4.1</archunit-junit5.version>
 		<bouncycastle.version>1.80</bouncycastle.version>
+		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
 	</properties>
 	<dependencies>
 
@@ -65,6 +66,13 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+
+		<!-- Decodificador WebP puro Java para sanitización/recodificación segura de imágenes -->
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-webp</artifactId>
+			<version>${twelvemonkeys.version}</version>
 		</dependency>
 		<!--  -Web y exposición de API's- -->
 

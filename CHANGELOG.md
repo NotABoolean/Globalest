@@ -2,6 +2,10 @@
 
 ## 2026-12-17 — Rama `feat/login-search-media-map`
 
+### Subida segura de imágenes con CDR (Content Disarm & Reconstruction)
+- **Archivos:** `application.properties`, `InvalidImageException.java`, `ProblemDetailExceptionHandler.java`, `SecurityConfig.java`, `ImageSanitizer.java`, `UploadedImageResponseDto.java`, `TourMediaController.java`, `ImageSanitizerTest.java`, `TourMediaControllerTest.java`
+- **Por qué:** Validar imágenes reales por magic bytes (PNG, JPEG y WebP con TwelveMonkeys), frenar bombas de píxeles antes de decodificar (`<= 4096px`, `<= 12 MP`, `<= 5 MB`), reconstruir cada imagen píxel a píxel eliminando troyanos/políglotas y metadatos EXIF/XMP/GPS, almacenar con nombre UUIDv7 aleatorio y servir con cabeceras `X-Content-Type-Options: nosniff` y `Content-Security-Policy: default-src 'none'`.
+
 ### Búsqueda avanzada estilo Google, normalización segura y `authorUsername` en respuestas
 - **Archivos:** `SearchTextNormalizer.java`, `TourSearchFilter.java`, `Tour.java`, `TourRepository.java`, `TourPostgresAdapter.java`, `FindToursByRegionUseCase.java`, `FindToursByRegionService.java`, `TourResponseDto.java`, `NearbyTourResponseDto.java`, `TourController.java`, `TourSearchFilterTest.java`, `TourControllerTest.java`
 - **Por qué:** Normalizar categorías y textos sin tildes/mayúsculas rechazando caracteres de control inseguros, añadir parser sin regex vulnerable a ReDoS (`AND`, `"frase exacta"`, `-exclusión`, `@username`, `user:`, `cat:`, wildcard `*`), exponer `GET /api/v1/tours/search` y parámetros `?q=`/`?category=` en `/nearby` y `/bbox`, e incluir `authorUsername` cargado en batch (1 sola query) en los DTOs de tours.

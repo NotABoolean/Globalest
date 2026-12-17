@@ -38,3 +38,5 @@ build/
 Globalest/debug
 **/target
 !backend/src/main/resources/db/migration/*.sql
+uploads/
+backend/uploads/
