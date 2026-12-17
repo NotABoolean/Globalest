@@ -14,6 +14,10 @@
 - **Archivos:** `application.properties`, `CachedTourSnapshot.java`, `TourRedisAdapter.java`, `RedisTourHistoryAdapter.java`, `TourRedisAdapterTest.java`, `RedisTourHistoryAdapterTest.java`, `TourRedisIntegrationTest.java`
 - **Por qué:** Implementar caché *cache-aside* JSON (Jackson 3) con TTL + jitter anti-stampede y fallback resiliente en lectura (`TourRedisAdapter`), además del historial de tours visitados mediante Sorted Sets (`ZSET`) en Redis diferenciando usuarios autenticados (90 días) y perfiles invitados por cookie (30 días), deduplicado por recencia y acotado a los últimos 50 tours.
 
+### Casos de uso de creación, detalle cache-aside, búsqueda espacial e historial
+- **Archivos:** `TourCreatedEvent.java`, `TourCacheCommitListener.java`, `CreateTourService.java`, `GetTourDetailService.java`, `FindToursByRegionService.java`, `GetTourHistoryService.java`, `CreateTourServiceTest.java`, `GetTourDetailServiceTest.java`, `FindToursByRegionServiceTest.java`, `GetTourHistoryServiceTest.java` (eliminado stub vacío `TourBeanConfig.java`)
+- **Por qué:** Orquestar la creación de tours poblando Redis únicamente tras el commit SQL (`AFTER_COMMIT`), la lectura *cache-aside* que registra visitas para usuarios e invitados, las búsquedas espaciales con límites acotados (`1..100`) y la recuperación del historial en una sola consulta `IN` por lotes (evitando N+1 y preservando el orden de recencia).
+
 ## 2026-12-17 — Rama `feat/user-auth-jwt`
 
 ### Modelos de dominio y puertos de autenticación (JWT + Refresh Token)
