@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `feat/frontend-mvp-ui`
+
+### Interfaz MVP funcional en React Native / Expo Web
+- **Archivos:** `frontend/src/api.js`, `frontend/App.js`
+- **Por qué:** Construir una UI ligera sin dependencias externas nuevas conectada a todos los endpoints del backend (`register`, `login`, `refresh`, `logout`, `/users/me`, búsqueda `/nearby`, detalle e historial por cookie `globalest_guest_id`, horarios, reseñas, creación de tours, reservas con `Idempotency-Key` y botón para simular doble clic concurrente).
+
 ## 2026-12-17 — Rama `refactor/ponytail-cleanup`
 
 ### Simplificación de arquitectura (Ponytail cleanup)
