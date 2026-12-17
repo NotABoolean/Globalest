@@ -15,13 +15,12 @@ public class User {
     private Email email;
     private PasswordHash passwordHash;
     private Role role;
-    private String rememberToken;
     private final Instant createdOn;
     private Instant updatedOn;
 
     public User(UUID id, String username, String firstName,
                 String lastName, String secondLastName, Email email,
-                PasswordHash passwordHash, Role role, String rememberToken,
+                PasswordHash passwordHash, Role role,
                 Instant createdOn, Instant updatedOn) {
 
         if (id == null ||
@@ -44,7 +43,6 @@ public class User {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
-        this.rememberToken = rememberToken;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
     }
@@ -63,7 +61,6 @@ public class User {
                 email,
                 passwordHash,
                 role,
-                null,
                 now,
                 now
         );
@@ -99,10 +96,6 @@ public class User {
 
     public Role getRole() {
         return role;
-    }
-
-    public String getRememberToken() {
-        return rememberToken;
     }
 
     public Instant getCreatedOn() {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — Rama `refactor/ponytail-cleanup`
+
+### Simplificación de arquitectura (Ponytail cleanup)
+- **Archivos:** `pom.xml`, `V6__drop_users_remember_token.sql`, `CreateTourService.java`, `GetTourDetailService.java`, `PasswordHasher.java`, `Argon2PasswordHasher.java`, `LoginService.java`, `User.java`, `UserJpaEntity.java`, `UserPersistenceMapper.java`, `UserRepository.java`, `SpringDataUserRepository.java`, `UserPostgresAdapter.java`, `RegisterUserService.java`, `UserTestDataBuilder.java`, `UserControllerTest.java`, `UserPersistenceMapperTest.java`, `RegisterUserServiceTest.java`, `LoginServiceTest.java`, `Argon2PasswordHasherTest.java`, `CreateTourServiceTest.java`, `GetTourDetailServiceTest.java`, `TourRedisIntegrationTest.java`, `TourIntegrationTest.java` (eliminados `TourCachePort.java`, `TourRedisAdapter.java`, `CachedTourSnapshot.java`, `TourCreatedEvent.java`, `TourCacheCommitListener.java`, `TourRedisAdapterTest.java`)
+- **Por qué:** Eliminar la caché Redis redundante de detalle de tours (conservando Redis para Refresh Tokens e historial ZSET), unificar `PasswordHasher` en un único método `matches`, retirar la columna/campo sin uso `remember_token` mediante migración V6, suprimir las consultas previas `existsByEmail`/`existsByUsername` en registro confiando en las restricciones únicas de PostgreSQL y quitar `hibernate-core` duplicado en `pom.xml`.
+
 ## 2026-12-17 — Rama `feat/deprecated-extras`
 
 ### Extras de Tours: categorías, imágenes, horarios, `GET /mine`, CORS y OpenAPI JWT

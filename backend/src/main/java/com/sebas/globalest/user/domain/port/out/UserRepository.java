@@ -7,8 +7,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository {
-    boolean existsByEmail(Email email);
-    boolean existsByUsername(String username);
     Optional<User> findByEmail(Email email);
     Optional<User> findById(UUID id);
     User save(User user);

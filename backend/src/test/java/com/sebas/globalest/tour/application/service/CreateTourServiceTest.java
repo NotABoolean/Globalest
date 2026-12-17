@@ -1,23 +1,18 @@
 package com.sebas.globalest.tour.application.service;
 
 import com.sebas.globalest.shared.domain.UuidV7;
-import com.sebas.globalest.tour.application.event.TourCacheCommitListener;
-import com.sebas.globalest.tour.application.event.TourCreatedEvent;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
-import com.sebas.globalest.tour.domain.port.out.TourCachePort;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -42,26 +37,19 @@ class CreateTourServiceTest {
     @Mock
     private TourRepository tourRepository;
 
-    @Mock
-    private ApplicationEventPublisher eventPublisher;
-
-    @Mock
-    private TourCachePort tourCachePort;
-
     private CreateTourService createTourService;
 
     @BeforeEach
     void setUp() {
         createTourService = new CreateTourService(
                 tourRepository,
-                eventPublisher,
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
         );
     }
 
     @Test
-    @DisplayName("COMPANY creando tour promocionado debe guardar y publicar TourCreatedEvent")
-    void shouldSaveAndPublishEventForPromotedCompanyTour() {
+    @DisplayName("COMPANY creando tour promocionado debe guardar y devolver el tour")
+    void shouldSavePromotedCompanyTour() {
         UUID authorId = UuidV7.generate();
         var command = new CreateTourCommand(
                 authorId,
@@ -83,15 +71,12 @@ class CreateTourServiceTest {
         assertThat(saved.isPromoted()).isTrue();
         assertThat(saved.getCreatedAt()).isEqualTo(FIXED_NOW);
         assertThat(saved.getUpdatedAt()).isEqualTo(FIXED_NOW);
-
-        ArgumentCaptor<TourCreatedEvent> eventCaptor = ArgumentCaptor.forClass(TourCreatedEvent.class);
-        verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().tour()).isSameAs(saved);
+        verify(tourRepository).save(saved);
     }
 
     @Test
-    @DisplayName("TRAVELER creando tour no promocionado debe guardar y publicar TourCreatedEvent")
-    void shouldSaveAndPublishEventForUnpromotedTravelerTour() {
+    @DisplayName("TRAVELER creando tour no promocionado debe guardar el tour")
+    void shouldSaveUnpromotedTravelerTour() {
         UUID authorId = UuidV7.generate();
         var command = new CreateTourCommand(
                 authorId,
@@ -111,12 +96,11 @@ class CreateTourServiceTest {
         assertThat(saved.getAuthorRole()).isEqualTo(AuthorRole.TRAVELER);
         assertThat(saved.isPromoted()).isFalse();
         verify(tourRepository).save(saved);
-        verify(eventPublisher).publishEvent(any(TourCreatedEvent.class));
     }
 
     @Test
-    @DisplayName("TRAVELER intentando promoted=true debe lanzar TourPromotionNotAllowedException sin guardar ni publicar")
-    void shouldRejectPromotedTourForTravelerWithoutSavingOrPublishing() {
+    @DisplayName("TRAVELER intentando promoted=true debe lanzar TourPromotionNotAllowedException sin guardar")
+    void shouldRejectPromotedTourForTravelerWithoutSaving() {
         var command = new CreateTourCommand(
                 UuidV7.generate(),
                 AuthorRole.TRAVELER,
@@ -132,28 +116,6 @@ class CreateTourServiceTest {
         assertThatThrownBy(() -> createTourService.create(command))
                 .isInstanceOf(TourPromotionNotAllowedException.class);
 
-        verifyNoInteractions(tourRepository, eventPublisher);
-    }
-
-    @Test
-    @DisplayName("TourCacheCommitListener debe poblar la caché al recibir TourCreatedEvent")
-    void shouldPopulateCacheOnTourCreatedEvent() {
-        Tour tour = Tour.create(
-                UuidV7.generate(),
-                AuthorRole.COMPANY,
-                "Tour Cacheado",
-                "Descripción",
-                BigDecimal.TEN,
-                Duration.ofHours(1),
-                MADRID,
-                10,
-                true,
-                FIXED_NOW
-        );
-        var listener = new TourCacheCommitListener(tourCachePort);
-
-        listener.onTourCreated(new TourCreatedEvent(tour));
-
-        verify(tourCachePort).put(tour);
+        verifyNoInteractions(tourRepository);
     }
 }

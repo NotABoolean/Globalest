@@ -69,7 +69,7 @@ class LoginServiceTest {
         var refreshToken = new IssuedToken("refresh-token", FIXED_NOW.plusSeconds(604800));
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(passwordHasher.matchesRaw("Globalest2026!", user.getPasswordHash())).thenReturn(true);
+        when(passwordHasher.matches("Globalest2026!", user.getPasswordHash())).thenReturn(true);
         when(accessTokenIssuer.issueAccessToken(user, FIXED_NOW)).thenReturn(accessToken);
         when(refreshTokenStore.createAndStore(user.getId(), FIXED_NOW)).thenReturn(refreshToken);
 
@@ -86,12 +86,12 @@ class LoginServiceTest {
         var command = new LoginCommand(email, "SomePassword123!");
 
         when(userRepository.findByEmail(email)).thenReturn(Optional.empty());
-        when(passwordHasher.matchesRaw("SomePassword123!", DUMMY_HASH)).thenReturn(false);
+        when(passwordHasher.matches("SomePassword123!", DUMMY_HASH)).thenReturn(false);
 
         assertThatThrownBy(() -> loginService.login(command))
                 .isInstanceOf(InvalidCredentialsException.class);
 
-        verify(passwordHasher).matchesRaw(eq("SomePassword123!"), eq(DUMMY_HASH));
+        verify(passwordHasher).matches(eq("SomePassword123!"), eq(DUMMY_HASH));
         verifyNoInteractions(accessTokenIssuer, refreshTokenStore);
     }
 
@@ -102,7 +102,7 @@ class LoginServiceTest {
         var command = new LoginCommand(user.getEmail(), "WrongPassword!");
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(passwordHasher.matchesRaw("WrongPassword!", user.getPasswordHash())).thenReturn(false);
+        when(passwordHasher.matches("WrongPassword!", user.getPasswordHash())).thenReturn(false);
 
         assertThatThrownBy(() -> loginService.login(command))
                 .isInstanceOf(InvalidCredentialsException.class);
@@ -119,6 +119,6 @@ class LoginServiceTest {
                 .isInstanceOf(InvalidCredentialsException.class);
 
         verifyNoInteractions(userRepository, accessTokenIssuer, refreshTokenStore);
-        verify(passwordHasher, org.mockito.Mockito.never()).matchesRaw(any(), any());
+        verify(passwordHasher, org.mockito.Mockito.never()).matches(any(), any());
     }
 }

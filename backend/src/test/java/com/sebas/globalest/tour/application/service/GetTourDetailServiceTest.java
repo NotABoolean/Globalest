@@ -6,7 +6,6 @@ import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.ViewerId;
-import com.sebas.globalest.tour.domain.port.out.TourCachePort;
 import com.sebas.globalest.tour.domain.port.out.TourHistoryPort;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,9 +35,6 @@ class GetTourDetailServiceTest {
     private static final Instant FIXED_NOW = Instant.parse("2026-12-17T12:00:00Z");
 
     @Mock
-    private TourCachePort tourCachePort;
-
-    @Mock
     private TourRepository tourRepository;
 
     @Mock
@@ -49,7 +45,6 @@ class GetTourDetailServiceTest {
     @BeforeEach
     void setUp() {
         service = new GetTourDetailService(
-                tourCachePort,
                 tourRepository,
                 tourHistoryPort,
                 Clock.fixed(FIXED_NOW, ZoneOffset.UTC)
@@ -57,54 +52,49 @@ class GetTourDetailServiceTest {
     }
 
     @Test
-    @DisplayName("Cache hit debe devolver el tour sin consultar PostgreSQL y registrar visita de GuestViewer")
-    void shouldReturnFromCacheWithoutQueryingDbAndRecordGuestView() {
+    @DisplayName("Debe cargar el tour desde TourRepository y registrar visita de GuestViewer")
+    void shouldLoadFromRepositoryAndRecordGuestView() {
         Tour tour = sampleTour();
         var guest = new ViewerId.GuestViewer(UuidV7.generate());
-        when(tourCachePort.getById(tour.getId())).thenReturn(Optional.of(tour));
+        when(tourRepository.findById(tour.getId())).thenReturn(Optional.of(tour));
 
         Tour result = service.getById(tour.getId(), guest);
 
         assertThat(result).isSameAs(tour);
-        verifyNoInteractions(tourRepository);
         verify(tourHistoryPort).recordView(guest, tour.getId(), FIXED_NOW);
     }
 
     @Test
-    @DisplayName("Cache miss debe consultar PostgreSQL, poblar caché y registrar visita de AuthenticatedViewer")
-    void shouldQueryDbPopulateCacheAndRecordAuthenticatedViewOnCacheMiss() {
+    @DisplayName("Debe registrar visita de AuthenticatedViewer")
+    void shouldRecordAuthenticatedView() {
         Tour tour = sampleTour();
         var authViewer = new ViewerId.AuthenticatedViewer(UuidV7.generate());
-        when(tourCachePort.getById(tour.getId())).thenReturn(Optional.empty());
         when(tourRepository.findById(tour.getId())).thenReturn(Optional.of(tour));
 
         Tour result = service.getById(tour.getId(), authViewer);
 
         assertThat(result).isSameAs(tour);
-        verify(tourCachePort).put(tour);
         verify(tourHistoryPort).recordView(authViewer, tour.getId(), FIXED_NOW);
     }
 
     @Test
-    @DisplayName("Tour inexistente debe lanzar TourNotFoundException sin poblar caché ni historial")
-    void shouldThrowTourNotFoundWithoutPopulatingCacheOrHistory() {
+    @DisplayName("Tour inexistente debe lanzar TourNotFoundException sin registrar historial")
+    void shouldThrowTourNotFoundWithoutRecordingHistory() {
         UUID missingId = UuidV7.generate();
         var viewer = new ViewerId.AuthenticatedViewer(UuidV7.generate());
-        when(tourCachePort.getById(missingId)).thenReturn(Optional.empty());
         when(tourRepository.findById(missingId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getById(missingId, viewer))
                 .isInstanceOf(TourNotFoundException.class);
 
         verifyNoInteractions(tourHistoryPort);
-        org.mockito.Mockito.verify(tourCachePort, org.mockito.Mockito.never()).put(org.mockito.Mockito.any());
     }
 
     @Test
     @DisplayName("Viewer nulo debe devolver el tour sin interactuar con TourHistoryPort")
     void shouldReturnTourWithoutRecordingHistoryWhenViewerIsNull() {
         Tour tour = sampleTour();
-        when(tourCachePort.getById(tour.getId())).thenReturn(Optional.of(tour));
+        when(tourRepository.findById(tour.getId())).thenReturn(Optional.of(tour));
 
         Tour result = service.getById(tour.getId(), null);
 

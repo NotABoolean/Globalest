@@ -71,12 +71,6 @@
 
 		<!-- Persistencia y Base de Datos  -->
 
-		<!-- Traduce las entidades Java a tablas y filas de base de datos relacional. -->
-		<dependency>
-			<groupId>org.hibernate.orm</groupId>
-			<artifactId>hibernate-core</artifactId>
-		</dependency>
-
 		<!--  Módulo de extensión de Hibernate para soporte de tipos y cálculos geo espaciales -->
 		<dependency>
 			<groupId>org.hibernate.orm</groupId>

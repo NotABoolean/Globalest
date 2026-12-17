@@ -30,7 +30,6 @@ class UserPersistenceMapperTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
                 Role.TRAVELER,
-                "remember-token-123",
                 createdOn,
                 updatedOn
         );
@@ -50,13 +49,12 @@ class UserPersistenceMapperTest {
         assertThat(mapped.getEmail()).isEqualTo(original.getEmail());
         assertThat(mapped.getPasswordHash()).isEqualTo(original.getPasswordHash());
         assertThat(mapped.getRole()).isEqualTo(original.getRole());
-        assertThat(mapped.getRememberToken()).isEqualTo(original.getRememberToken());
         assertThat(mapped.getCreatedOn()).isEqualTo(original.getCreatedOn());
         assertThat(mapped.getUpdatedOn()).isEqualTo(original.getUpdatedOn());
     }
 
     @Test
-    @DisplayName("Ida y vuelta debe conservar campos opcionales nulos (secondLastName y rememberToken)")
+    @DisplayName("Ida y vuelta debe conservar secondLastName nulo")
     void shouldPreserveNullOptionalFieldsOnRoundTrip() {
         Instant now = Instant.parse("2026-12-17T09:00:00Z");
         var original = new User(
@@ -68,7 +66,6 @@ class UserPersistenceMapperTest {
                 new Email("agency@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$otherhash"),
                 Role.COMPANY,
-                null,
                 now,
                 now
         );
@@ -78,7 +75,6 @@ class UserPersistenceMapperTest {
 
         assertThat(mapped).isNotNull();
         assertThat(mapped.getSecondLastName()).isNull();
-        assertThat(mapped.getRememberToken()).isNull();
         assertThat(mapped.getRole()).isEqualTo(Role.COMPANY);
     }
 

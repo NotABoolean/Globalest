@@ -79,7 +79,6 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
-                null,
                 createdOn,
                 createdOn
         );
@@ -329,7 +328,6 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
-                null,
                 createdOn,
                 createdOn
         );
@@ -376,7 +374,6 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
-                null,
                 createdOn,
                 createdOn
         );

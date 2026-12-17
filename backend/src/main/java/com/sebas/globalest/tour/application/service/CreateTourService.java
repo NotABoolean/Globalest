@@ -1,11 +1,9 @@
 package com.sebas.globalest.tour.application.service;
 
-import com.sebas.globalest.tour.application.event.TourCreatedEvent;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,20 +15,14 @@ import java.util.Objects;
 public class CreateTourService implements CreateTourUseCase {
 
     private final TourRepository tourRepository;
-    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
-    public CreateTourService(
-            TourRepository tourRepository,
-            ApplicationEventPublisher eventPublisher,
-            Clock clock
-    ) {
+    public CreateTourService(TourRepository tourRepository, Clock clock) {
         this.tourRepository = tourRepository;
-        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
-    // create, se nutre de CreateTourCommand, Tour, TourRepository, ApplicationEventPublisher y Clock para enviar (Tour) a -> TourController (vía CreateTourUseCase)
+    // create, se nutre de CreateTourCommand, Clock, Tour.create y TourRepository para enviar (Tour) a -> TourController (vía CreateTourUseCase)
     @Override
     @Transactional
     public Tour create(CreateTourCommand command) {
@@ -51,8 +43,6 @@ public class CreateTourService implements CreateTourUseCase {
                 Instant.now(clock)
         );
 
-        Tour saved = tourRepository.save(tour);
-        eventPublisher.publishEvent(new TourCreatedEvent(saved));
-        return saved;
+        return tourRepository.save(tour);
     }
 }

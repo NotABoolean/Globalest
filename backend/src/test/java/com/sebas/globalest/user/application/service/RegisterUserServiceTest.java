@@ -25,7 +25,6 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,8 +61,6 @@ class RegisterUserServiceTest {
         );
         var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
 
-        when(userRepository.existsByEmail(command.email())).thenReturn(false);
-        when(userRepository.existsByUsername("sebas_travel")).thenReturn(false);
         when(passwordHasher.hash(command.rawPassword())).thenReturn(expectedHash);
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -84,8 +81,8 @@ class RegisterUserServiceTest {
     }
 
     @Test
-    @DisplayName("Debe lanzar DuplicateEmailException si el correo ya existe sin hashear ni guardar")
-    void shouldThrowDuplicateEmailExceptionWhenEmailAlreadyExists() {
+    @DisplayName("Debe propagar DuplicateEmailException cuando userRepository.save detecta colisión de email")
+    void shouldPropagateDuplicateEmailExceptionFromSave() {
         var command = new RegisterUserCommand(
                 "sebas_travel",
                 "Sebastián",
@@ -95,20 +92,20 @@ class RegisterUserServiceTest {
                 new Password("Globalest2026!"),
                 Role.TRAVELER
         );
+        var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
 
-        when(userRepository.existsByEmail(command.email())).thenReturn(true);
+        when(passwordHasher.hash(command.rawPassword())).thenReturn(expectedHash);
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DuplicateEmailException("Ya existe un usuario registrado con el correo: sebas@globalest.com"));
 
         assertThatThrownBy(() -> registerUserService.register(command))
                 .isInstanceOf(DuplicateEmailException.class)
                 .hasMessageContaining("sebas@globalest.com");
-
-        verify(passwordHasher, never()).hash(any());
-        verify(userRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Debe lanzar DuplicateUsernameException si el username ya existe sin hashear ni guardar")
-    void shouldThrowDuplicateUsernameExceptionWhenUsernameAlreadyExists() {
+    @DisplayName("Debe propagar DuplicateUsernameException cuando userRepository.save detecta colisión de username")
+    void shouldPropagateDuplicateUsernameExceptionFromSave() {
         var command = new RegisterUserCommand(
                 "sebas_travel",
                 "Sebastián",
@@ -118,15 +115,14 @@ class RegisterUserServiceTest {
                 new Password("Globalest2026!"),
                 Role.TRAVELER
         );
+        var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
 
-        when(userRepository.existsByEmail(command.email())).thenReturn(false);
-        when(userRepository.existsByUsername("sebas_travel")).thenReturn(true);
+        when(passwordHasher.hash(command.rawPassword())).thenReturn(expectedHash);
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DuplicateUsernameException("Ya existe un usuario registrado con el nombre de usuario: sebas_travel"));
 
         assertThatThrownBy(() -> registerUserService.register(command))
                 .isInstanceOf(DuplicateUsernameException.class)
                 .hasMessageContaining("sebas_travel");
-
-        verify(passwordHasher, never()).hash(any());
-        verify(userRepository, never()).save(any());
     }
 }

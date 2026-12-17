@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,9 +25,6 @@ class TourIntegrationTest {
 
     @LocalServerPort
     private int port;
-
-    @Autowired
-    private StringRedisTemplate redisTemplate;
 
     @Autowired
     private JsonMapper jsonMapper;
@@ -99,8 +95,6 @@ class TourIntegrationTest {
                 """, companyJwt);
         assertThat(tokyoResponse.statusCode()).isEqualTo(201);
         String tokyoId = jsonMapper.readTree(tokyoResponse.body()).get("id").asString();
-
-        assertThat(redisTemplate.hasKey("globalest:tour:detail:" + retiroId)).isTrue();
 
         HttpResponse<String> nearbyResponse = get(client, "/api/v1/tours/nearby?lat=40.416775&lon=-3.703790&radiusMeters=3500", null);
         assertThat(nearbyResponse.statusCode()).isEqualTo(200);

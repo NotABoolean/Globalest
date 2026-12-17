@@ -27,18 +27,6 @@ public class UserPostgresAdapter implements UserRepository {
         this.springDataUserRepository = springDataUserRepository;
     }
 
-    // existsByEmail, se nutre de Email y SpringDataUserRepository para enviar (boolean) a -> RegisterUserService (vía UserRepository)
-    @Override
-    public boolean existsByEmail(Email email) {
-        return springDataUserRepository.existsByEmail(email.value());
-    }
-
-    // existsByUsername, se nutre de String (username) y SpringDataUserRepository para enviar (boolean) a -> RegisterUserService (vía UserRepository)
-    @Override
-    public boolean existsByUsername(String username) {
-        return springDataUserRepository.existsByUsername(username);
-    }
-
     // findByEmail, se nutre de Email, SpringDataUserRepository y UserPersistenceMapper para enviar (Optional<User>) a -> LoginService (vía UserRepository)
     @Override
     public Optional<User> findByEmail(Email email) {

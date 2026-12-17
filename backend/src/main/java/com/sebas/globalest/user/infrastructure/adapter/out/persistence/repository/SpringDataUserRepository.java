@@ -7,7 +7,5 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface SpringDataUserRepository extends JpaRepository<UserJpaEntity, UUID> {
-    boolean existsByEmail(String email);
-    boolean existsByUsername(String username);
     Optional<UserJpaEntity> findByEmail(String email);
 }

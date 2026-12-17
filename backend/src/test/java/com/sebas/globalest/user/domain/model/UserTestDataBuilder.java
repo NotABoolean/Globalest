@@ -15,7 +15,6 @@ public class UserTestDataBuilder {
     private Email email = new Email("sebas@globalest.com");
     private PasswordHash passwordHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash");
     private Role role = Role.TRAVELER;
-    private String rememberToken = null;
     private Instant createdOn = Instant.parse("2026-11-01T10:00:00Z");
     private Instant updatedOn = Instant.parse("2026-11-01T10:00:00Z");
 
@@ -63,7 +62,7 @@ public class UserTestDataBuilder {
     public User build() {
         return new User(
                 id, username, firstName, lastName, secondLastName,
-                email, passwordHash, role, rememberToken, createdOn, updatedOn
+                email, passwordHash, role, createdOn, updatedOn
         );
     }
 }

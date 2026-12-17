@@ -59,12 +59,12 @@ public class LoginService implements LoginUseCase {
 
         var userOpt = userRepository.findByEmail(command.email());
         if (userOpt.isEmpty()) {
-            passwordHasher.matchesRaw(command.rawPassword(), dummyHash);
+            passwordHasher.matches(command.rawPassword(), dummyHash);
             throw new InvalidCredentialsException();
         }
 
         User user = userOpt.get();
-        if (!passwordHasher.matchesRaw(command.rawPassword(), user.getPasswordHash())) {
+        if (!passwordHasher.matches(command.rawPassword(), user.getPasswordHash())) {
             throw new InvalidCredentialsException();
         }
 

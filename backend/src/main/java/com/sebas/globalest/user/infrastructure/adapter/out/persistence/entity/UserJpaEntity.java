@@ -54,9 +54,6 @@ public class UserJpaEntity {
     @Column(nullable = false, length = 32)
     private Role role;
 
-    @Column(name = "remember_token", length = 255)
-    private String rememberToken;
-
     @Column(name = "created_on", nullable = false, updatable = false)
     private Instant createdOn;
 
@@ -75,7 +72,6 @@ public class UserJpaEntity {
             String email,
             String passwordHash,
             Role role,
-            String rememberToken,
             Instant createdOn,
             Instant updatedOn
     ) {
@@ -87,7 +83,6 @@ public class UserJpaEntity {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
-        this.rememberToken = rememberToken;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
     }
@@ -126,10 +121,6 @@ public class UserJpaEntity {
 
     public Role getRole() {
         return role;
-    }
-
-    public String getRememberToken() {
-        return rememberToken;
     }
 
     public Instant getCreatedOn() {
