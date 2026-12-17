@@ -1,0 +1,167 @@
+package com.sebas.globalest.tour.infrastructure.adapter.out.persistence;
+
+import com.sebas.globalest.TestcontainersConfiguration;
+import com.sebas.globalest.tour.domain.model.AuthorRole;
+import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
+import com.sebas.globalest.tour.domain.model.GeoLocation;
+import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
+import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourWithDistance;
+import com.sebas.globalest.tour.domain.port.out.TourRepository;
+import com.sebas.globalest.user.domain.model.Email;
+import com.sebas.globalest.user.domain.model.PasswordHash;
+import com.sebas.globalest.user.domain.model.Role;
+import com.sebas.globalest.user.domain.model.User;
+import com.sebas.globalest.user.domain.port.out.UserRepository;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@Transactional
+class TourPostgresAdapterIntegrationTest {
+
+    private static final GeoLocation SOL = new GeoLocation(new BigDecimal("40.416775"), new BigDecimal("-3.703790"));
+    private static final GeoLocation PLAZA_MAYOR = new GeoLocation(new BigDecimal("40.415511"), new BigDecimal("-3.707401"));
+    private static final GeoLocation PRADO = new GeoLocation(new BigDecimal("40.413781"), new BigDecimal("-3.692127"));
+    private static final GeoLocation RETIRO = new GeoLocation(new BigDecimal("40.417254"), new BigDecimal("-3.683623"));
+    private static final GeoLocation BARCELONA = new GeoLocation(new BigDecimal("41.387400"), new BigDecimal("2.168600"));
+
+    @Autowired
+    private TourRepository tourRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Test
+    @DisplayName("Debe persistir y recuperar un Tour con su coordenada PostGIS SRID 4326 intacta")
+    void shouldPersistAndLoadTourWithPostGisPoint() {
+        User company = saveUser("company_persist", "company.persist@globalest.com", Role.COMPANY);
+        Instant now = Instant.parse("2026-12-17T12:00:00Z");
+
+        Tour tour = Tour.create(
+                company.getId(),
+                AuthorRole.COMPANY,
+                "Madrid Histórico",
+                "Recorrido completo por el centro",
+                new BigDecimal("19.95"),
+                Duration.ofHours(2),
+                SOL,
+                18,
+                true,
+                now
+        );
+
+        Tour saved = tourRepository.save(tour);
+        Tour loaded = tourRepository.findById(saved.getId()).orElseThrow();
+
+        assertThat(loaded.getId()).isEqualTo(saved.getId());
+        assertThat(loaded.getAuthorId()).isEqualTo(company.getId());
+        assertThat(loaded.getAuthorRole()).isEqualTo(AuthorRole.COMPANY);
+        assertThat(loaded.getName()).isEqualTo("Madrid Histórico");
+        assertThat(loaded.getPrice()).isEqualByComparingTo("19.95");
+        assertThat(loaded.getDuration()).isEqualTo(Duration.ofHours(2));
+        assertThat(loaded.getLocation()).isEqualTo(SOL);
+        assertThat(loaded.getCapacity()).isEqualTo(18);
+        assertThat(loaded.isPromoted()).isTrue();
+    }
+
+    @Test
+    @DisplayName("findWithinRadius debe filtrar por distancia exacta en metros y ordenar promoted DESC, distance ASC")
+    void shouldFindToursWithinRadiusOrderedByPromotedFirstThenDistance() {
+        User traveler = saveUser("traveler_geo", "traveler.geo@globalest.com", Role.TRAVELER);
+        User company = saveUser("company_geo", "company.geo@globalest.com", Role.COMPANY);
+        Instant now = Instant.parse("2026-12-17T12:00:00Z");
+
+        Tour plazaMayorTour = tourRepository.save(Tour.create(
+                traveler.getId(), AuthorRole.TRAVELER, "Plaza Mayor", "Paseo cercano",
+                BigDecimal.ZERO, Duration.ofHours(1), PLAZA_MAYOR, 10, false, now
+        ));
+        Tour retiroPromotedTour = tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Retiro Promocionado", "Tour oficial Retiro",
+                new BigDecimal("25.00"), Duration.ofHours(2), RETIRO, 20, true, now
+        ));
+        Tour pradoTour = tourRepository.save(Tour.create(
+                traveler.getId(), AuthorRole.TRAVELER, "Museo del Prado", "Alrededores del Prado",
+                new BigDecimal("12.00"), Duration.ofMinutes(90), PRADO, 12, false, now
+        ));
+        Tour barcelonaTour = tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Barcelona Sagrada", "Lejos de Madrid",
+                new BigDecimal("30.00"), Duration.ofHours(3), BARCELONA, 15, true, now
+        ));
+
+        List<TourWithDistance> results = tourRepository.findWithinRadius(new GeoRadiusQuery(SOL, 3000.0), 10);
+
+        assertThat(results).extracting(r -> r.tour().getId())
+                .doesNotContain(barcelonaTour.getId())
+                .containsExactly(retiroPromotedTour.getId(), plazaMayorTour.getId(), pradoTour.getId());
+
+        assertThat(results.get(0).distanceMeters()).isBetween(1300.0, 2000.0);
+        assertThat(results.get(1).distanceMeters()).isBetween(200.0, 600.0);
+        assertThat(results.get(2).distanceMeters()).isBetween(900.0, 1400.0);
+    }
+
+    @Test
+    @DisplayName("findWithinBoundingBox debe filtrar por envelope, priorizar promoted y respetar el límite")
+    void shouldFindToursWithinBoundingBoxAndRespectLimit() {
+        User traveler = saveUser("traveler_bbox", "traveler.bbox@globalest.com", Role.TRAVELER);
+        User company = saveUser("company_bbox", "company.bbox@globalest.com", Role.COMPANY);
+        Instant now = Instant.parse("2026-12-17T12:00:00Z");
+
+        tourRepository.save(Tour.create(
+                traveler.getId(), AuthorRole.TRAVELER, "Plaza Mayor", "Centro",
+                BigDecimal.ZERO, Duration.ofHours(1), PLAZA_MAYOR, 10, false, now
+        ));
+        Tour retiroPromoted = tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Retiro VIP", "Promocionado",
+                new BigDecimal("25.00"), Duration.ofHours(2), RETIRO, 20, true, now
+        ));
+        tourRepository.save(Tour.create(
+                traveler.getId(), AuthorRole.TRAVELER, "Prado", "Arte",
+                new BigDecimal("10.00"), Duration.ofHours(1), PRADO, 8, false, now.plusSeconds(10)
+        ));
+        Tour barcelonaTour = tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Barcelona", "Fuera de bbox",
+                new BigDecimal("30.00"), Duration.ofHours(3), BARCELONA, 15, true, now
+        ));
+
+        var madridBox = new GeoBoundingBox(
+                new BigDecimal("40.38"),
+                new BigDecimal("-3.75"),
+                new BigDecimal("40.45"),
+                new BigDecimal("-3.65")
+        );
+
+        List<Tour> limited = tourRepository.findWithinBoundingBox(madridBox, 2);
+
+        assertThat(limited).hasSize(2);
+        assertThat(limited).extracting(Tour::getId).doesNotContain(barcelonaTour.getId());
+        assertThat(limited.getFirst().getId()).isEqualTo(retiroPromoted.getId());
+    }
+
+    private User saveUser(String username, String email, Role role) {
+        User user = User.register(
+                username,
+                "Test",
+                "User",
+                null,
+                new Email(email),
+                new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
+                role,
+                Instant.parse("2026-12-17T11:00:00Z")
+        );
+        return userRepository.save(user);
+    }
+}

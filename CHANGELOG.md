@@ -6,6 +6,10 @@
 - **Archivos:** `Tour.java`, `AuthorRole.java`, `GeoRadiusQuery.java`, `GeoBoundingBox.java`, `TourWithDistance.java`, `ViewerId.java`, `TourNotFoundException.java`, `TourPromotionNotAllowedException.java`, `CreateTourCommand.java`, `CreateTourUseCase.java`, `FindToursByRegionUseCase.java`, `GetTourDetailUseCase.java`, `GetTourHistoryUseCase.java`, `TourRepository.java`, `TourCachePort.java`, `TourHistoryPort.java`, `HexagonalArchitectureTest.java`, `TourTest.java`, `GeoQueryModelsTest.java`
 - **Por qué:** Unificar los identificadores de `Tour` a `UUID` (`UuidV7`), modelar la regla estilo Wikiloc/empresas (tanto `TRAVELER` como `COMPANY` pueden publicar tours con precio y capacidad, pero solo `COMPANY` puede marcar `promoted = true`), definir modelos puros para búsquedas por radio/Bounding Box e identidad sellada de visitante (`ViewerId` autenticado o invitado), convertir los puertos a interfaces reales y prohibir JTS en `domain` vía ArchUnit.
 
+### Migración PostGIS V3 y adaptador de persistencia geoespacial
+- **Archivos:** `V3__create_tours_table.sql`, `TourJpaEntity.java`, `TourPersistenceMapper.java`, `SpringDataTourRepository.java`, `TourPostgresAdapter.java`, `TourPersistenceMapperTest.java`, `TourPostgresAdapterIntegrationTest.java`
+- **Por qué:** Crear la tabla `tours` con integridad referencial a `users(id)`, restricciones `CHECK` en BD (incluyendo que solo `COMPANY` pueda tener `promoted = true`) y doble índice GiST (`geometry` para Bounding Box con `ST_MakeEnvelope`/`ST_Intersects` y `geography` para búsqueda esferoidal exacta en metros con `ST_DWithin`/`ST_Distance`, priorizando tours promocionados).
+
 ## 2026-12-17 — Rama `feat/user-auth-jwt`
 
 ### Modelos de dominio y puertos de autenticación (JWT + Refresh Token)
