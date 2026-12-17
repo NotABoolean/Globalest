@@ -18,6 +18,10 @@
 - **Archivos:** `LoginRequestDto.java`, `RefreshTokenRequestDto.java`, `AuthTokensResponseDto.java`, `AuthController.java`, `UserController.java`, `SecurityConfig.java`, `ProblemDetailExceptionHandler.java`, `AuthControllerTest.java`, `UserControllerTest.java`
 - **Por qué:** Exponer `/api/v1/auth/login`, `/refresh`, `/logout` y `GET /api/v1/users/me`, activar validación stateless de Bearer JWT en Spring Security mapeando el claim `role` a `ROLE_*`, y unificar respuestas RFC 9457 para `401` (`INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `UNAUTHORIZED`) y `503` fail-closed si Redis cae sin filtrar IPs internas.
 
+### Integración Testcontainers (PostGIS + Redis) y tests anti-replay concurrentes
+- **Archivos:** `TestcontainersConfiguration.java`, `AuthIntegrationTest.java`
+- **Por qué:** Incorporar contenedor efímero `redis:7-alpine` en Testcontainers y verificar de extremo a extremo el ciclo completo (`register -> login -> /me -> refresh -> logout`), el almacenamiento exclusivo en SHA-256 en Redis, la resistencia a replay concurrente con hilos virtuales (`200`/`401`) y la respuesta idéntica anti-enumeración en fallos de login.
+
 ## 2026-12-17 — Rama `feat/user-registration`
 
 ### Dominio y puertos de usuario
