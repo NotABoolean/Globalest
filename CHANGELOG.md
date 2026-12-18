@@ -2,6 +2,10 @@
 
 ## 2026-12-17 — Rama `feat/private-grafana-observability`
 
+### Métricas de Redis en Prometheus y Grafana (`redis_exporter`)
+- **Archivos:** `docker-compose.yml`, `infra/observability/prometheus/prometheus.yml`, `infra/observability/grafana/dashboards/globalest-overview.json`
+- **Por qué:** Incorporar `oliver006/redis_exporter` en la red interna de Docker (sin puertos expuestos al host) para monitorizar memoria RAM de Redis, clientes conectados, comandos/s, claves activas y hits/misses en el dashboard privado.
+
 ### Higiene del repositorio: fuera secretos locales y herramientas de desarrollo
 - **Archivos:** `.gitignore`, `.env.example`, `docker-compose.yml`
 - **Por qué:** Ignorar el seeder de datos de prueba (`DevDataSeeder`), su perfil `application-dev.properties`, el script local `scripts/dev.ps1` y `dev.cmd` para que nunca se publiquen; además, reemplazar la contraseña por defecto del admin de Grafana por un placeholder explícito en `.env.example` y `docker-compose.yml` para no versionar credenciales reales.

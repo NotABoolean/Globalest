@@ -27,6 +27,16 @@ services:
       timeout: 5s
       retries: 5
 
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.67.0-alpine
+    container_name: globalest_redis_exporter
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    # Sin puertos expuestos al host: solo accesible por Prometheus en la red interna de Docker
+
   prometheus:
     image: prom/prometheus:v3.2.1
     container_name: globalest_prometheus

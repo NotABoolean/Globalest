@@ -10,3 +10,7 @@ scrape_configs:
       credentials: "globalest-local-prometheus-scrape-secret-change-in-prod"
     static_configs:
       - targets: ["host.docker.internal:8080"]
+
+  - job_name: "globalest-redis"
+    static_configs:
+      - targets: ["redis-exporter:9121"]
