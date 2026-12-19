@@ -28,6 +28,7 @@ public record TourResponseDto(
         boolean promoted,
         List<String> categories,
         List<String> imageUrls,
+        List<TourStopResponseDto> stops,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -52,6 +53,7 @@ public record TourResponseDto(
                 tour.isPromoted(),
                 tour.getCategories(),
                 tour.getImageUrls(),
+                TourStopResponseDto.fromAll(tour.getStops()),
                 tour.getCreatedAt(),
                 tour.getUpdatedAt()
         );

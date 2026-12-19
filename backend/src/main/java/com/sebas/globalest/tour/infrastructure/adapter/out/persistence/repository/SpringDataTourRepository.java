@@ -16,7 +16,8 @@ import java.util.UUID;
  * porque usa PostGIS.
  *
  * <p>Por dentro: en el recuadro, "&&" descarta rápido con el índice y ST_Intersects confirma los que
- * quedan.
+ * quedan. Un tour sale si está dentro su lugar de encuentro o cualquiera de sus paradas; UNION quita
+ * los repetidos para que no aparezca dos veces.
  */
 public interface SpringDataTourRepository extends JpaRepository<TourJpaEntity, UUID> {
 
@@ -25,8 +26,17 @@ public interface SpringDataTourRepository extends JpaRepository<TourJpaEntity, U
     @Query(value = """
             SELECT t.*
             FROM tours t
-            WHERE t.location && ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326)
-              AND ST_Intersects(t.location, ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326))
+            WHERE t.id IN (
+                SELECT m.id
+                FROM tours m
+                WHERE m.location && ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326)
+                  AND ST_Intersects(m.location, ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326))
+                UNION
+                SELECT s.tour_id
+                FROM tour_stops s
+                WHERE s.location && ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326)
+                  AND ST_Intersects(s.location, ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326))
+            )
             ORDER BY t.promoted DESC, t.created_at DESC, t.id DESC
             LIMIT :limit
             """, nativeQuery = true)

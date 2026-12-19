@@ -252,6 +252,43 @@ class TourTest {
     }
 
     @Test
+    @DisplayName("Debe conservar el orden de las paradas, admitir 20 y rechazar 21")
+    void shouldKeepStopOrderAndLimitStopsToTwenty() {
+        var twenty = java.util.stream.IntStream.rangeClosed(1, 20)
+                .mapToObj(i -> new TourStop("Parada " + i, null, MADRID))
+                .toList();
+
+        assertThat(tourWithStops(twenty).getStops()).containsExactlyElementsOf(twenty);
+        assertThat(tourWithStops(null).getStops()).isEmpty();
+
+        var twentyOne = new java.util.ArrayList<>(twenty);
+        twentyOne.add(new TourStop("Parada 21", null, MADRID));
+        assertThatThrownBy(() -> tourWithStops(twentyOne))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("20 paradas");
+    }
+
+    @Test
+    @DisplayName("TourStop debe limpiar sus textos y rechazar datos inválidos")
+    void shouldNormalizeAndValidateTourStop() {
+        var stop = new TourStop("  Plaza Mayor ", "   ", MADRID);
+        assertThat(stop.name()).isEqualTo("Plaza Mayor");
+        assertThat(stop.description()).isNull();
+
+        assertThatThrownBy(() -> new TourStop(" ", null, MADRID)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TourStop("a".repeat(151), null, MADRID)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TourStop("Sol", "a".repeat(1001), MADRID)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TourStop("Sol", null, null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Tour tourWithStops(List<TourStop> stops) {
+        return Tour.create(
+                UuidV7.generate(), AuthorRole.TRAVELER, "Tour", "Desc", BigDecimal.TEN, Duration.ofHours(1),
+                MADRID, 10, false, List.of(), List.of(), stops, FIXED_NOW
+        );
+    }
+
+    @Test
     @DisplayName("TourOccurrence debe validar capacidad > 0 y endTime > startTime")
     void shouldValidateTourOccurrence() {
         UUID tourId = UuidV7.generate();

@@ -46,7 +46,11 @@ class TourExtrasAndReviewsIntegrationTest {
                   "capacity": 16,
                   "promoted": true,
                   "categories": ["Gastronomia", "Cultura"],
-                  "imageUrls": ["https://example.com/tapas.jpg"]
+                  "imageUrls": ["https://example.com/tapas.jpg"],
+                  "stops": [
+                    {"name": "Mercado de San Miguel", "latitude": 40.415400, "longitude": -3.709000},
+                    {"name": "Museo Guggenheim", "latitude": 43.268700, "longitude": -2.934000}
+                  ]
                 }
                 """, companyJwt);
         assertThat(createTourResp.statusCode()).isEqualTo(201);
@@ -55,6 +59,14 @@ class TourExtrasAndReviewsIntegrationTest {
         String tourId = tourJson.get("id").asString();
         assertThat(tourJson.get("categories").toString()).contains("gastronomia", "cultura");
         assertThat(tourJson.get("imageUrls").toString()).contains("https://example.com/tapas.jpg");
+
+        assertThat(tourJson.get("stops").get(1).get("position").asInt()).isEqualTo(2);
+
+        // Se encuentra buscando en Bilbao (por su segunda parada) y por el nombre de esa parada.
+        HttpResponse<String> nearSecondStop = get(
+                "/api/v1/tours/nearby?lat=43.268700&lon=-2.934000&radiusMeters=1000&q=guggenheim", null);
+        assertThat(nearSecondStop.statusCode()).isEqualTo(200);
+        assertThat(jsonMapper.readTree(nearSecondStop.body()).findValuesAsString("id")).contains(tourId);
 
         HttpResponse<String> mineUnauth = get("/api/v1/tours/mine", null);
         assertThat(mineUnauth.statusCode()).isEqualTo(401);

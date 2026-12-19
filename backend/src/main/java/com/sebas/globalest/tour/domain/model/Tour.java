@@ -30,6 +30,7 @@ public class Tour {
     public static final int MAX_CATEGORY_LENGTH = 60;
     public static final int MAX_IMAGES = 10;
     public static final int MAX_IMAGE_URL_LENGTH = 500;
+    public static final int MAX_STOPS = 20;
 
     private final UUID id;
     private final UUID authorId;
@@ -38,11 +39,13 @@ public class Tour {
     private String description;
     private BigDecimal price;
     private Duration duration;
+    // Lugar de encuentro. Los demás lugares por los que pasa la ruta están en stops.
     private GeoLocation location;
     private int capacity;
     private boolean promoted;
     private final List<String> categories;
     private final List<String> imageUrls;
+    private final List<TourStop> stops;
     private final Instant createdAt;
     private Instant updatedAt;
 
@@ -62,7 +65,7 @@ public class Tour {
     ) {
         this(
                 id, authorId, authorRole, name, description, price, duration,
-                location, capacity, promoted, List.of(), List.of(), createdAt, updatedAt
+                location, capacity, promoted, List.of(), List.of(), List.of(), createdAt, updatedAt
         );
     }
 
@@ -79,6 +82,7 @@ public class Tour {
             boolean promoted,
             List<String> categories,
             List<String> imageUrls,
+            List<TourStop> stops,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -135,6 +139,7 @@ public class Tour {
         this.promoted = promoted;
         this.categories = normalizeCategories(categories);
         this.imageUrls = normalizeImageUrls(imageUrls);
+        this.stops = validateStops(stops);
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -172,6 +177,30 @@ public class Tour {
             List<String> imageUrls,
             Instant now
     ) {
+        return create(
+                authorId, authorRole, name, description, price, duration,
+                location, capacity, promoted, categories, imageUrls, List.of(), now
+        );
+    }
+
+    /**
+     * Crea un tour con paradas. El orden de la lista es el orden de la ruta.
+     */
+    public static Tour create(
+            UUID authorId,
+            AuthorRole authorRole,
+            String name,
+            String description,
+            BigDecimal price,
+            Duration duration,
+            GeoLocation location,
+            int capacity,
+            boolean promoted,
+            List<String> categories,
+            List<String> imageUrls,
+            List<TourStop> stops,
+            Instant now
+    ) {
         return new Tour(
                 UuidV7.generate(),
                 authorId,
@@ -185,6 +214,7 @@ public class Tour {
                 promoted,
                 categories,
                 imageUrls,
+                stops,
                 now,
                 now
         );
@@ -249,6 +279,23 @@ public class Tour {
         return List.copyOf(normalized);
     }
 
+    /**
+     * Revisa las paradas: son opcionales, pero no puede haber más de 20. List.copyOf hace una copia
+     * que nadie puede modificar desde fuera.
+     */
+    private static List<TourStop> validateStops(List<TourStop> rawStops) {
+        if (rawStops == null || rawStops.isEmpty()) {
+            return List.of();
+        }
+        if (rawStops.size() > MAX_STOPS) {
+            throw new IllegalArgumentException("Un tour no puede tener más de 20 paradas.");
+        }
+        if (rawStops.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Las paradas del tour no pueden ser nulas.");
+        }
+        return List.copyOf(rawStops);
+    }
+
     public UUID getId() {
         return id;
     }
@@ -295,6 +342,10 @@ public class Tour {
 
     public List<String> getImageUrls() {
         return imageUrls;
+    }
+
+    public List<TourStop> getStops() {
+        return stops;
     }
 
     public Instant getCreatedAt() {

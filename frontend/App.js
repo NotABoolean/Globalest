@@ -34,6 +34,7 @@ import {
 import ImageDropBox from './src/ImageDropBox';
 import InteractiveMap from './src/InteractiveMap';
 
+const MAX_STOPS = 20;
 const TABS = ['Explorar', 'Publicar', 'Reservas', 'Cuenta'];
 const RADIUS_PRESETS = [
   { label: '1 km', meters: '1000' },
@@ -96,6 +97,11 @@ export default function App() {
   const [tourCategories, setTourCategories] = useState('cultura, gastronomia');
   const [tourImageUrls, setTourImageUrls] = useState([]);
   const [manualImageUrl, setManualImageUrl] = useState('');
+  const [tourStops, setTourStops] = useState([]); // el orden de la lista es el orden de la ruta
+  const [stopName, setStopName] = useState('');
+  const [stopDesc, setStopDesc] = useState('');
+  const [stopLat, setStopLat] = useState('40.416775');
+  const [stopLon, setStopLon] = useState('-3.703790');
   const [tourPromoted, setTourPromoted] = useState(false);
   const [myTours, setMyTours] = useState([]);
 
@@ -323,6 +329,50 @@ export default function App() {
   }
 
   /**
+   * Añade una parada al final de la ruta. Comprueba lo básico para avisar rápido; las reglas de
+   * verdad las aplica el backend al publicar.
+   */
+  function handleAddStop() {
+    const name = stopName.trim();
+    const latitude = Number(stopLat);
+    const longitude = Number(stopLon);
+    if (tourStops.length >= MAX_STOPS) {
+      showError(new Error('Un tour no puede tener más de 20 paradas.'));
+      return;
+    }
+    if (!name) {
+      showError(new Error('Escribe el nombre de la parada.'));
+      return;
+    }
+    if (
+      !stopLat.trim() || !stopLon.trim() ||
+      !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)
+    ) {
+      showError(new Error('Las coordenadas de la parada no son válidas.'));
+      return;
+    }
+    setTourStops((prev) => [
+      ...prev,
+      { name, description: stopDesc.trim() || null, latitude, longitude },
+    ]);
+    setStopName('');
+    setStopDesc('');
+  }
+
+  /**
+   * Sube o baja una parada un puesto, intercambiándola con su vecina.
+   */
+  function moveStop(index, step) {
+    setTourStops((prev) => {
+      const target = index + step;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  /**
    * Publica un tour. Convierte los textos del formulario en números y las categorías separadas por
    * comas en una lista.
    */
@@ -347,6 +397,7 @@ export default function App() {
           promoted: tourPromoted,
           categories,
           imageUrls,
+          stops: tourStops,
         },
         token
       );
@@ -354,6 +405,7 @@ export default function App() {
       setTourDesc('');
       setTourImageUrls([]);
       setManualImageUrl('');
+      setTourStops([]);
       showSuccess(`Tour creado: ${created.name}`);
       await loadMyTours();
     } catch (err) {
@@ -772,6 +824,19 @@ export default function App() {
                   </View>
                 )}
 
+                {/* Paradas */}
+                {selectedTour.stops?.length > 0 && (
+                  <>
+                    <Text style={styles.subTitle}>Paradas de la ruta</Text>
+                    {selectedTour.stops.map((stop) => (
+                      <Text key={stop.position} style={styles.bodyText}>
+                        {stop.position}. {stop.name}
+                        {stop.description ? ` — ${stop.description}` : ''}
+                      </Text>
+                    ))}
+                  </>
+                )}
+
                 {/* Horarios */}
                 <Text style={styles.subTitle}>Horarios disponibles</Text>
                 {occurrences.length === 0 ? (
@@ -948,7 +1013,7 @@ export default function App() {
             </View>
 
             <View style={styles.cardHeader}>
-              <Text style={styles.label}>Ubicación en mapa</Text>
+              <Text style={styles.label}>Lugar de encuentro en el mapa</Text>
               <Pressable
                 style={styles.secondaryBtn}
                 onPress={() => {
@@ -995,6 +1060,73 @@ export default function App() {
               onChangeText={setTourCategories}
               placeholder="Categorías separadas por coma (ej. cultura, Gastronomía)"
             />
+
+            <View style={styles.subBox}>
+              <Text style={styles.label}>
+                Paradas de la ruta ({tourStops.length}/{MAX_STOPS}, opcional)
+              </Text>
+              {tourStops.map((stop, idx) => (
+                <View key={idx} style={styles.gridRow}>
+                  <Text style={[styles.bodyText, styles.flex1]}>
+                    {idx + 1}. {stop.name}
+                  </Text>
+                  <Pressable style={styles.smallBtn} onPress={() => moveStop(idx, -1)}>
+                    <Text style={styles.smallBtnText}>Subir</Text>
+                  </Pressable>
+                  <Pressable style={styles.smallBtn} onPress={() => moveStop(idx, 1)}>
+                    <Text style={styles.smallBtnText}>Bajar</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.smallBtnDanger}
+                    onPress={() => setTourStops((prev) => prev.filter((_, i) => i !== idx))}
+                  >
+                    <Text style={styles.smallBtnText}>Quitar</Text>
+                  </Pressable>
+                </View>
+              ))}
+              <InteractiveMap
+                lat={stopLat}
+                lon={stopLon}
+                radiusMeters={0}
+                tours={[]}
+                onChangePin={(newLat, newLon) => {
+                  setStopLat(newLat);
+                  setStopLon(newLon);
+                }}
+                height={200}
+              />
+              <View style={styles.gridRow}>
+                <TextInput
+                  style={[styles.input, styles.flex1]}
+                  value={stopLat}
+                  onChangeText={setStopLat}
+                  placeholder="Latitud de la parada"
+                />
+                <TextInput
+                  style={[styles.input, styles.flex1]}
+                  value={stopLon}
+                  onChangeText={setStopLon}
+                  placeholder="Longitud de la parada"
+                />
+              </View>
+              <TextInput
+                style={styles.input}
+                value={stopName}
+                onChangeText={setStopName}
+                placeholder="Nombre de la parada"
+                maxLength={150}
+              />
+              <TextInput
+                style={styles.input}
+                value={stopDesc}
+                onChangeText={setStopDesc}
+                placeholder="Descripción de la parada (opcional)"
+                maxLength={1000}
+              />
+              <Pressable style={styles.secondaryBtn} onPress={handleAddStop}>
+                <Text style={styles.secondaryBtnText}>Añadir parada</Text>
+              </Pressable>
+            </View>
 
             <Text style={styles.label}>Imágenes del tour</Text>
             <ImageDropBox

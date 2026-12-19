@@ -12,7 +12,9 @@ import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
+import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
@@ -119,6 +121,66 @@ class TourControllerTest {
                 .andExpect(jsonPath("$.id").value(tour.getId().toString()))
                 .andExpect(jsonPath("$.authorRole").value("COMPANY"))
                 .andExpect(jsonPath("$.promoted").value(true));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours con paradas debe pasarlas en orden y devolverlas numeradas desde 1")
+    void shouldCreateTourWithOrderedStops() throws Exception {
+        UUID authorId = UuidV7.generate();
+        var madrid = new GeoLocation(new BigDecimal("40.416775"), new BigDecimal("-3.703790"));
+        when(createTourUseCase.create(any())).thenReturn(Tour.create(
+                authorId, AuthorRole.TRAVELER, "Ruta", "Paseo", BigDecimal.ZERO, Duration.ofHours(1), madrid, 10, false,
+                List.of(), List.of(),
+                List.of(new TourStop("Plaza Mayor", "Historia", madrid), new TourStop("Retiro", null, madrid)),
+                Instant.parse("2026-12-17T10:00:00Z")
+        ));
+
+        mockMvc.perform(post("/api/v1/tours")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(authorId, "TRAVELER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tourBodyWithStops("""
+                                {"name": "Plaza Mayor", "description": "Historia", "latitude": 40.4155, "longitude": -3.7074},
+                                {"name": "Retiro", "latitude": 40.4172, "longitude": -3.6836}
+                                """)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.stops[0].position").value(1))
+                .andExpect(jsonPath("$.stops[0].name").value("Plaza Mayor"))
+                .andExpect(jsonPath("$.stops[1].position").value(2))
+                .andExpect(jsonPath("$.stops[1].name").value("Retiro"));
+
+        var captor = ArgumentCaptor.forClass(CreateTourCommand.class);
+        verify(createTourUseCase).create(captor.capture());
+        assertThat(captor.getValue().stops()).extracting(TourStop::name).containsExactly("Plaza Mayor", "Retiro");
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/tours con 21 paradas o con una parada inválida debe devolver 400 VALIDATION_ERROR")
+    void shouldReturn400WhenStopsAreInvalid() throws Exception {
+        String stop = "{\"name\": \"Sol\", \"latitude\": 40.4, \"longitude\": -3.7}";
+        for (String stops : List.of(
+                String.join(",", java.util.Collections.nCopies(21, stop)),
+                "{\"name\": \" \", \"latitude\": 95, \"longitude\": -3.7}",
+                "null"
+        )) {
+            mockMvc.perform(post("/api/v1/tours")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(UuidV7.generate(), "TRAVELER"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(tourBodyWithStops(stops)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.violations[0].field").value(containsString("stops")));
+        }
+        verifyNoInteractions(createTourUseCase);
+    }
+
+    private static String tourBodyWithStops(String stops) {
+        return """
+                {
+                  "name": "Ruta", "description": "Paseo", "price": 0, "durationMinutes": 60,
+                  "latitude": 40.416775, "longitude": -3.703790, "capacity": 10, "promoted": false,
+                  "stops": [%s]
+                }
+                """.formatted(stops);
     }
 
     @Test

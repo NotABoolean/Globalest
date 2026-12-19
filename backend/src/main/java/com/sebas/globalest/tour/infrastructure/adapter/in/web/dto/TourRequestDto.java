@@ -3,6 +3,7 @@ package com.sebas.globalest.tour.infrastructure.adapter.in.web.dto;
 import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -58,7 +59,11 @@ public record TourRequestDto(
         List<String> categories,
 
         @Size(max = 10, message = "Un tour no puede tener más de 10 imágenes.")
-        List<String> imageUrls
+        List<String> imageUrls,
+
+        // Opcional. @Valid hace que se revisen también los campos de cada parada.
+        @Size(max = 20, message = "Un tour no puede tener más de 20 paradas.")
+        List<@NotNull(message = "La parada no puede ser nula.") @Valid TourStopRequestDto> stops
 ) {
     // toCommand, se nutre de TourRequestDto, Duration y GeoLocation para enviar (CreateTourCommand) a -> TourController
     public CreateTourCommand toCommand(UUID authorId, AuthorRole authorRole) {
@@ -73,7 +78,8 @@ public record TourRequestDto(
                 capacity,
                 promoted,
                 categories == null ? List.of() : categories,
-                imageUrls == null ? List.of() : imageUrls
+                imageUrls == null ? List.of() : imageUrls,
+                stops == null ? List.of() : stops.stream().map(TourStopRequestDto::toDomain).toList()
         );
     }
 }

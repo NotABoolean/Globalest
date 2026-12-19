@@ -6,6 +6,7 @@ import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
 import com.sebas.globalest.user.domain.model.Email;
@@ -13,8 +14,11 @@ import com.sebas.globalest.user.domain.model.PasswordHash;
 import com.sebas.globalest.user.domain.model.Role;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.domain.port.out.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -27,6 +31,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -44,6 +49,9 @@ class TourPostgresAdapterIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     @DisplayName("Debe persistir y recuperar un Tour con su coordenada PostGIS SRID 4326 intacta")
@@ -149,6 +157,81 @@ class TourPostgresAdapterIntegrationTest {
         assertThat(limited).hasSize(2);
         assertThat(limited).extracting(Tour::getId).doesNotContain(barcelonaTour.getId());
         assertThat(limited.getFirst().getId()).isEqualTo(retiroPromoted.getId());
+    }
+
+    @Test
+    @DisplayName("Debe guardar las paradas numeradas desde 1 y encontrarlas en orden, también al volver a guardar")
+    void shouldPersistStopsInOrder() {
+        User traveler = saveUser("traveler_stops", "traveler.stops@globalest.com", Role.TRAVELER);
+        Tour tour = tourRepository.save(tourWithStops(traveler, SOL, List.of(
+                new TourStop("Plaza Mayor", "Historia", PLAZA_MAYOR),
+                new TourStop("Prado", null, PRADO),
+                new TourStop("Retiro", null, RETIRO)
+        )));
+        entityManager.clear();
+
+        assertThat(tourRepository.findById(tour.getId()).orElseThrow().getStops()).containsExactly(
+                new TourStop("Plaza Mayor", "Historia", PLAZA_MAYOR),
+                new TourStop("Prado", null, PRADO),
+                new TourStop("Retiro", null, RETIRO)
+        );
+        assertThat(entityManager.createNativeQuery(
+                        "SELECT position FROM tour_stops WHERE tour_id = :id ORDER BY position")
+                .setParameter("id", tour.getId()).getResultList())
+                .isEqualTo(List.of(1, 2, 3));
+    }
+
+    @Test
+    @DisplayName("Un tour debe aparecer una sola vez, con la distancia de su punto más cercano")
+    void shouldFindTourOnceByItsClosestStop() {
+        User traveler = saveUser("traveler_near", "traveler.near@globalest.com", Role.TRAVELER);
+        // El encuentro está en Barcelona; tres paradas quedan cerca de Sol.
+        Tour tour = tourRepository.save(tourWithStops(traveler, BARCELONA, List.of(
+                new TourStop("Retiro", null, RETIRO),
+                new TourStop("Plaza Mayor", null, PLAZA_MAYOR),
+                new TourStop("Prado", null, PRADO)
+        )));
+
+        List<TourWithDistance> nearby = tourRepository.findWithinRadius(new GeoRadiusQuery(SOL, 3000.0), 10);
+        assertThat(nearby).filteredOn(r -> r.tour().getId().equals(tour.getId())).singleElement()
+                .satisfies(r -> {
+                    assertThat(r.distanceMeters()).isBetween(200.0, 600.0); // Plaza Mayor
+                    assertThat(r.tour().getStops()).hasSize(3);
+                });
+
+        var madridBox = new GeoBoundingBox(
+                new BigDecimal("40.38"), new BigDecimal("-3.75"), new BigDecimal("40.45"), new BigDecimal("-3.65"));
+        assertThat(tourRepository.findWithinBoundingBox(madridBox, 50))
+                .filteredOn(t -> t.getId().equals(tour.getId())).hasSize(1);
+
+        assertThat(tourRepository.findWithinRadius(new GeoRadiusQuery(
+                new GeoLocation(new BigDecimal("37.3891"), new BigDecimal("-5.9845")), 3000.0), 10)) // Sevilla
+                .noneMatch(r -> r.tour().getId().equals(tour.getId()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 21})
+    @DisplayName("PostgreSQL debe rechazar posiciones fuera del 1 al 20")
+    void shouldRejectPositionsOutOfRange(int position) {
+        User traveler = saveUser("traveler_range", "traveler.range@globalest.com", Role.TRAVELER);
+        Tour tour = tourRepository.save(tourWithStops(traveler, SOL, List.of()));
+
+        assertThatThrownBy(() -> entityManager.createNativeQuery("""
+                        INSERT INTO tour_stops (id, tour_id, position, name, location)
+                        VALUES (gen_random_uuid(), :tourId, :position, 'X', ST_SetSRID(ST_MakePoint(0, 0), 4326))
+                        """)
+                .setParameter("tourId", tour.getId())
+                .setParameter("position", position)
+                .executeUpdate())
+                .hasStackTraceContaining("chk_tour_stops_position");
+    }
+
+    private static Tour tourWithStops(User author, GeoLocation meetingPoint, List<TourStop> stops) {
+        return Tour.create(
+                author.getId(), AuthorRole.TRAVELER, "Ruta con paradas", "Varios lugares",
+                BigDecimal.ZERO, Duration.ofHours(1), meetingPoint, 10, false,
+                List.of(), List.of(), stops, Instant.parse("2026-12-17T12:00:00Z")
+        );
     }
 
     private User saveUser(String username, String email, Role role) {

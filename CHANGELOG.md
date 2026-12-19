@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-19 — Rama `feat/tour-stops`
+
+### Tours con varias paradas ordenadas (máximo 20)
+- **Archivos:** `V9__create_tour_stops_table.sql`, `TourStop.java`, `Tour.java`, `TourSearchFilter.java`, `CreateTourCommand.java`, `CreateTourService.java`, `TourRequestDto.java`, `TourResponseDto.java`, `TourStopRequestDto.java`, `TourStopResponseDto.java`, `TourStopJpaEntity.java`, `SpringDataTourStopRepository.java`, `SpringDataTourRepository.java`, `TourPostgresAdapter.java`
+- **Por qué:** Un tour puede pasar por varios lugares. Cada parada tiene nombre, descripción opcional, punto en el mapa y un número de orden del 1 al 20, que PostgreSQL hace cumplir (`chk_tour_stops_position` y `uk_tour_stops_tour_position`). `tours.location` sigue siendo el lugar de encuentro, así que los tours existentes no cambian. Las búsquedas por radio y por recuadro encuentran un tour por cualquiera de sus puntos, una sola vez y con la distancia del más cercano; el buscador de texto también mira los nombres de las paradas. El campo `stops` de la API es opcional.
+
+### Formulario y ficha con paradas
+- **Archivos:** `frontend/App.js`
+- **Por qué:** Añadir, ordenar y quitar paradas al publicar un tour, y verlas numeradas en su ficha.
+
+### Pruebas de las paradas
+- **Archivos:** `TourTest.java`, `TourControllerTest.java`, `TourPostgresAdapterIntegrationTest.java`, `TourExtrasAndReviewsIntegrationTest.java`
+- **Por qué:** Cubrir el orden, el límite de 20, los datos inválidos y las búsquedas con PostGIS real.
+
 ## 2026-12-19 — Rama `docs/simple-code-comments`
 
 ### Comentarios en lenguaje sencillo en backend y frontend
@@ -18,7 +32,7 @@
 
 ### Pruebas del nombre de empresa único
 - **Archivos:** `UserTest.java`, `RegisterUserServiceTest.java`, `UserControllerTest.java`, `UserPersistenceMapperTest.java`, `UserRegistrationConcurrencyTest.java`, `BookingConcurrencyIntegrationTest.java`, `BookingPostgresAdapterIntegrationTest.java`, `TourExtrasAndReviewsIntegrationTest.java`, `TourIntegrationTest.java`, `TourPostgresAdapterIntegrationTest.java`
-- **Por qué:** Cubrir las variantes de un mismo nombre, el error 409 y dos registros simultáneos, y dar un nombre de empresa distinto a cada cuenta de prueba, porque antes compartían "Test Company". Las pruebas de integración con Docker están pendientes de ejecutar.
+- **Por qué:** Cubrir las variantes de un mismo nombre, el error 409 y dos registros simultáneos, y dar un nombre de empresa distinto a cada cuenta de prueba, porque antes compartían "Test Company".
 
 ## 2026-12-17 — Rama `feat/private-grafana-observability`
 

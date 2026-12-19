@@ -5,13 +5,16 @@ import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.entity.TourJpaEntity;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.entity.TourOccurrenceJpaEntity;
+import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.entity.TourStopJpaEntity;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.mapper.TourPersistenceMapper;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourOccurrenceRepository;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourRepository;
+import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourStopRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
@@ -32,8 +35,8 @@ import java.util.UUID;
  * <p>Para qué sirve: cumple lo que pide TourRepository, de modo que el dominio no sabe nada de la base
  * de datos.
  *
- * <p>Por dentro: un tour está repartido en varias tablas (tours, categorías e imágenes). Al guardar se
- * escribe en todas y al leer se vuelve a juntar.
+ * <p>Por dentro: un tour está repartido en varias tablas (tours, categorías, imágenes y paradas).
+ * Al guardar se escribe en todas y al leer se vuelve a juntar.
  */
 @Repository
 public class TourPostgresAdapter implements TourRepository {
@@ -42,41 +45,71 @@ public class TourPostgresAdapter implements TourRepository {
      * Busca tours a menos de X metros. "geography" hace que PostGIS mida metros reales sobre la
      * Tierra, no grados. ST_DWithin puede usar el índice y por eso es rápido; ST_Distance solo calcula
      * la cifra que se enseña. Los promocionados salen primero.
+     *
+     * <p>Va en tres pasos: "nearby" reúne los lugares de encuentro y las paradas que están cerca;
+     * "closest" deja una sola fila por tour, la de su punto más cercano (sin esto, un tour con tres
+     * paradas cerca saldría tres veces); y al final se añaden los datos del tour.
      */
     private static final String FIND_WITHIN_RADIUS_SQL = """
+            WITH nearby AS (
+                SELECT m.id AS tour_id,
+                       ST_Distance(
+                           CAST(m.location AS geography),
+                           CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography)
+                       ) AS meters
+                FROM tours m
+                WHERE ST_DWithin(
+                    CAST(m.location AS geography),
+                    CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography),
+                    :radiusMeters
+                )
+                UNION ALL
+                SELECT s.tour_id,
+                       ST_Distance(
+                           CAST(s.location AS geography),
+                           CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography)
+                       ) AS meters
+                FROM tour_stops s
+                WHERE ST_DWithin(
+                    CAST(s.location AS geography),
+                    CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography),
+                    :radiusMeters
+                )
+            ),
+            closest AS (
+                SELECT tour_id, MIN(meters) AS distance_meters
+                FROM nearby
+                GROUP BY tour_id
+            )
             SELECT t.id, t.version, t.author_id, t.author_role, t.name, t.description,
                    t.price, t.duration_seconds, t.location, t.capacity, t.promoted,
                    t.created_at, t.updated_at,
-                   ST_Distance(
-                       CAST(t.location AS geography),
-                       CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography)
-                   ) AS distance_meters
-            FROM tours t
-            WHERE ST_DWithin(
-                CAST(t.location AS geography),
-                CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography),
-                :radiusMeters
-            )
-            ORDER BY t.promoted DESC, distance_meters ASC, t.id ASC
+                   c.distance_meters
+            FROM closest c
+            JOIN tours t ON t.id = c.tour_id
+            ORDER BY t.promoted DESC, c.distance_meters ASC, t.id ASC
             LIMIT :limit
             """;
 
     private final SpringDataTourRepository springDataTourRepository;
     private final SpringDataTourOccurrenceRepository occurrenceRepository;
+    private final SpringDataTourStopRepository stopRepository;
     private final EntityManager entityManager;
 
     public TourPostgresAdapter(
             SpringDataTourRepository springDataTourRepository,
             SpringDataTourOccurrenceRepository occurrenceRepository,
+            SpringDataTourStopRepository stopRepository,
             EntityManager entityManager
     ) {
         this.springDataTourRepository = springDataTourRepository;
         this.occurrenceRepository = occurrenceRepository;
+        this.stopRepository = stopRepository;
         this.entityManager = entityManager;
     }
 
     /**
-     * Guarda el tour y después sus categorías e imágenes. Todo va en la transacción que abre el
+     * Guarda el tour y después sus categorías, imágenes y paradas. Todo va en la transacción que abre el
      * servicio: o se guarda entero o no se guarda nada.
      */
     @Override
@@ -85,7 +118,8 @@ public class TourPostgresAdapter implements TourRepository {
         TourJpaEntity saved = springDataTourRepository.saveAndFlush(TourPersistenceMapper.toEntity(tour));
         saveCategories(saved.getId(), tour.getCategories());
         saveImages(saved.getId(), tour.getImageUrls());
-        return hydrateEntity(saved, tour.getCategories(), tour.getImageUrls());
+        saveStops(saved.getId(), tour.getStops());
+        return hydrateEntity(saved, tour.getCategories(), tour.getImageUrls(), tour.getStops());
     }
 
     @Override
@@ -277,8 +311,21 @@ public class TourPostgresAdapter implements TourRepository {
     }
 
     /**
-     * Completa varios tours a la vez con solo dos consultas, una de categorías y otra de imágenes.
-     * Hacerlo tour a tour sería el problema "N+1": cien tours, doscientas consultas.
+     * Borra las paradas del tour y las vuelve a poner, numeradas desde 1 según su lugar en la lista.
+     */
+    private void saveStops(UUID tourId, List<TourStop> stops) {
+        entityManager.createNativeQuery("DELETE FROM tour_stops WHERE tour_id = :tourId")
+                .setParameter("tourId", tourId)
+                .executeUpdate();
+        for (int i = 0; i < stops.size(); i++) {
+            entityManager.persist(TourStopJpaEntity.fromDomain(tourId, i + 1, stops.get(i)));
+        }
+        entityManager.flush();
+    }
+
+    /**
+     * Completa varios tours a la vez con solo tres consultas: categorías, imágenes y paradas. Hacerlo
+     * tour a tour sería el problema "N+1": cien tours, trescientas consultas.
      */
     private List<Tour> hydrateTours(List<TourJpaEntity> entities) {
         if (entities.isEmpty()) {
@@ -288,12 +335,14 @@ public class TourPostgresAdapter implements TourRepository {
         List<UUID> tourIds = entities.stream().map(TourJpaEntity::getId).toList();
         Map<UUID, List<String>> categoriesByTour = loadCategoriesByTourIds(tourIds);
         Map<UUID, List<String>> imagesByTour = loadImagesByTourIds(tourIds);
+        Map<UUID, List<TourStop>> stopsByTour = loadStopsByTourIds(tourIds);
 
         return entities.stream()
                 .map(entity -> hydrateEntity(
                         entity,
                         categoriesByTour.getOrDefault(entity.getId(), List.of()),
-                        imagesByTour.getOrDefault(entity.getId(), List.of())
+                        imagesByTour.getOrDefault(entity.getId(), List.of()),
+                        stopsByTour.getOrDefault(entity.getId(), List.of())
                 ))
                 .toList();
     }
@@ -339,10 +388,23 @@ public class TourPostgresAdapter implements TourRepository {
         return result;
     }
 
+    private Map<UUID, List<TourStop>> loadStopsByTourIds(List<UUID> tourIds) {
+        Map<UUID, List<TourStop>> result = new HashMap<>();
+        for (TourStopJpaEntity stop : stopRepository.findByTourIdInOrderByPositionAsc(tourIds)) {
+            result.computeIfAbsent(stop.getTourId(), _ -> new ArrayList<>()).add(stop.toDomain());
+        }
+        return result;
+    }
+
     /**
-     * Monta un Tour completo a partir de la fila, sus categorías y sus imágenes.
+     * Monta un Tour completo a partir de la fila, sus categorías, sus imágenes y sus paradas.
      */
-    private Tour hydrateEntity(TourJpaEntity entity, List<String> categories, List<String> imageUrls) {
+    private Tour hydrateEntity(
+            TourJpaEntity entity,
+            List<String> categories,
+            List<String> imageUrls,
+            List<TourStop> stops
+    ) {
         return new Tour(
                 entity.getId(),
                 entity.getAuthorId(),
@@ -356,6 +418,7 @@ public class TourPostgresAdapter implements TourRepository {
                 entity.isPromoted(),
                 categories,
                 imageUrls,
+                stops,
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );

@@ -2,6 +2,7 @@ package com.sebas.globalest.tour.domain.port.in;
 
 import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
+import com.sebas.globalest.tour.domain.model.TourStop;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -25,8 +26,27 @@ public record CreateTourCommand(
         int capacity,
         boolean promoted,
         List<String> categories,
-        List<String> imageUrls
+        List<String> imageUrls,
+        List<TourStop> stops
 ) {
+    /** Versión sin paradas. */
+    public CreateTourCommand(
+            UUID authorId,
+            AuthorRole authorRole,
+            String name,
+            String description,
+            BigDecimal price,
+            Duration duration,
+            GeoLocation location,
+            int capacity,
+            boolean promoted,
+            List<String> categories,
+            List<String> imageUrls
+    ) {
+        this(authorId, authorRole, name, description, price, duration, location, capacity, promoted,
+                categories, imageUrls, List.of());
+    }
+
     public CreateTourCommand(
             UUID authorId,
             AuthorRole authorRole,

@@ -338,7 +338,7 @@ public record TourSearchFilter(
     }
 
     /**
-     * Junta nombre, descripción, categorías y autor en un solo texto donde buscar.
+     * Junta nombre, descripción, categorías, paradas y autor en un solo texto donde buscar.
      */
     private static String buildSearchableText(Tour tour, String normalizedAuthor) {
         var sb = new StringBuilder();
@@ -346,6 +346,9 @@ public record TourSearchFilter(
         sb.append(' ').append(SearchTextNormalizer.normalize(tour.getDescription()));
         for (String category : tour.getCategories()) {
             sb.append(' ').append(SearchTextNormalizer.normalize(category));
+        }
+        for (TourStop stop : tour.getStops()) {
+            sb.append(' ').append(SearchTextNormalizer.normalize(stop.name()));
         }
         if (!normalizedAuthor.isEmpty()) {
             sb.append(' ').append(normalizedAuthor);

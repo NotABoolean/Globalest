@@ -47,6 +47,7 @@ public class CreateTourService implements CreateTourUseCase {
                 command.promoted(),
                 command.categories(),
                 command.imageUrls(),
+                command.stops(),
                 Instant.now(clock)
         );
 
