@@ -33,8 +33,9 @@ import {
 } from './src/api';
 import ImageDropBox from './src/ImageDropBox';
 import InteractiveMap from './src/InteractiveMap';
+import RouteEditor, { toStopsPayload } from './src/RouteEditor';
+import RouteMap from './src/RouteMap';
 
-const MAX_STOPS = 20;
 const TABS = ['Explorar', 'Publicar', 'Reservas', 'Cuenta'];
 const RADIUS_PRESETS = [
   { label: '1 km', meters: '1000' },
@@ -91,17 +92,11 @@ export default function App() {
   const [tourDesc, setTourDesc] = useState('');
   const [tourPrice, setTourPrice] = useState('25.00');
   const [tourDuration, setTourDuration] = useState('120');
-  const [tourLat, setTourLat] = useState('40.416775');
-  const [tourLon, setTourLon] = useState('-3.703790');
   const [tourCapacity, setTourCapacity] = useState('15');
   const [tourCategories, setTourCategories] = useState('cultura, gastronomia');
   const [tourImageUrls, setTourImageUrls] = useState([]);
   const [manualImageUrl, setManualImageUrl] = useState('');
   const [tourStops, setTourStops] = useState([]); // el orden de la lista es el orden de la ruta
-  const [stopName, setStopName] = useState('');
-  const [stopDesc, setStopDesc] = useState('');
-  const [stopLat, setStopLat] = useState('40.416775');
-  const [stopLon, setStopLon] = useState('-3.703790');
   const [tourPromoted, setTourPromoted] = useState(false);
   const [myTours, setMyTours] = useState([]);
 
@@ -225,6 +220,7 @@ export default function App() {
   async function openTourDetail(tourId) {
     try {
       setDoubleClickIds(null);
+      setFeedback(null);
       const [detail, occs, revs] = await Promise.all([
         getTourDetail(tourId, token),
         getOccurrences(tourId),
@@ -329,55 +325,16 @@ export default function App() {
   }
 
   /**
-   * Añade una parada al final de la ruta. Comprueba lo básico para avisar rápido; las reglas de
-   * verdad las aplica el backend al publicar.
-   */
-  function handleAddStop() {
-    const name = stopName.trim();
-    const latitude = Number(stopLat);
-    const longitude = Number(stopLon);
-    if (tourStops.length >= MAX_STOPS) {
-      showError(new Error('Un tour no puede tener más de 20 paradas.'));
-      return;
-    }
-    if (!name) {
-      showError(new Error('Escribe el nombre de la parada.'));
-      return;
-    }
-    if (
-      !stopLat.trim() || !stopLon.trim() ||
-      !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)
-    ) {
-      showError(new Error('Las coordenadas de la parada no son válidas.'));
-      return;
-    }
-    setTourStops((prev) => [
-      ...prev,
-      { name, description: stopDesc.trim() || null, latitude, longitude },
-    ]);
-    setStopName('');
-    setStopDesc('');
-  }
-
-  /**
-   * Sube o baja una parada un puesto, intercambiándola con su vecina.
-   */
-  function moveStop(index, step) {
-    setTourStops((prev) => {
-      const target = index + step;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  }
-
-  /**
    * Publica un tour. Convierte los textos del formulario en números y las categorías separadas por
-   * comas en una lista.
+   * comas en una lista. La primera parada se envía también como lugar de encuentro.
    */
   async function handleCreateTour() {
+    if (tourStops.length === 0) {
+      showError(new Error('Añade al menos una parada en el mapa: la primera es el lugar de encuentro.'));
+      return;
+    }
     try {
+      const stops = toStopsPayload(tourStops);
       const categories = tourCategories
         .split(',')
         .map((s) => s.trim())
@@ -391,13 +348,13 @@ export default function App() {
           description: tourDesc,
           price: Number(tourPrice),
           durationMinutes: Number(tourDuration),
-          latitude: Number(tourLat),
-          longitude: Number(tourLon),
+          latitude: stops[0].latitude,
+          longitude: stops[0].longitude,
           capacity: Number(tourCapacity),
           promoted: tourPromoted,
           categories,
           imageUrls,
-          stops: tourStops,
+          stops,
         },
         token
       );
@@ -548,6 +505,30 @@ export default function App() {
   return (
     <View style={styles.page}>
       <StatusBar style="dark" />
+
+      {/* Avisos. Van fuera del ScrollView para que se vean siempre, aunque estés al final del
+          formulario. Dentro quedaban arriba del todo y parecía que los botones no respondían. */}
+      {feedback && (
+        <Pressable
+          style={[
+            styles.banner,
+            feedback.type === 'error' ? styles.bannerError : styles.bannerSuccess,
+          ]}
+          onPress={() => setFeedback(null)}
+          accessibilityLabel="Cerrar aviso"
+        >
+          <View style={styles.flex1} accessibilityLiveRegion="polite">
+            <Text style={styles.bannerText}>{feedback.message}</Text>
+            {feedback.violations?.map((v, idx) => (
+              <Text key={idx} style={styles.violationText}>
+                • {v.field}: {v.message}
+              </Text>
+            ))}
+          </View>
+          <Text style={styles.bannerText}>✕</Text>
+        </Pressable>
+      )}
+
       <ScrollView contentContainerStyle={styles.container}>
         {/* Header */}
         <View style={styles.header}>
@@ -582,7 +563,10 @@ export default function App() {
             <Pressable
               key={tab}
               style={[styles.tab, activeTab === tab && styles.tabActive]}
-              onPress={() => setActiveTab(tab)}
+              onPress={() => {
+                setActiveTab(tab);
+                setFeedback(null);
+              }}
             >
               <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
                 {tab}
@@ -590,23 +574,6 @@ export default function App() {
             </Pressable>
           ))}
         </View>
-
-        {/* Feedback banner */}
-        {feedback && (
-          <View
-            style={[
-              styles.banner,
-              feedback.type === 'error' ? styles.bannerError : styles.bannerSuccess,
-            ]}
-          >
-            <Text style={styles.bannerText}>{feedback.message}</Text>
-            {feedback.violations?.map((v, idx) => (
-              <Text key={idx} style={styles.violationText}>
-                • {v.field}: {v.message}
-              </Text>
-            ))}
-          </View>
-        )}
 
         {/* EXPLORAR */}
         {activeTab === 'Explorar' && (
@@ -828,6 +795,7 @@ export default function App() {
                 {selectedTour.stops?.length > 0 && (
                   <>
                     <Text style={styles.subTitle}>Paradas de la ruta</Text>
+                    <RouteMap key={selectedTour.id} stops={selectedTour.stops} height={320} />
                     {selectedTour.stops.map((stop) => (
                       <Text key={stop.position} style={styles.bodyText}>
                         {stop.position}. {stop.name}
@@ -1012,48 +980,6 @@ export default function App() {
               />
             </View>
 
-            <View style={styles.cardHeader}>
-              <Text style={styles.label}>Lugar de encuentro en el mapa</Text>
-              <Pressable
-                style={styles.secondaryBtn}
-                onPress={() => {
-                  setTourLat(lat);
-                  setTourLon(lon);
-                  showSuccess('Coordenadas copiadas del Pin actual del mapa.');
-                }}
-              >
-                <Text style={styles.secondaryBtnText}>
-                  Usar coordenadas actuales del Pin del mapa
-                </Text>
-              </Pressable>
-            </View>
-
-            <InteractiveMap
-              lat={tourLat}
-              lon={tourLon}
-              radiusMeters={0}
-              tours={[]}
-              onChangePin={(newLat, newLon) => {
-                setTourLat(newLat);
-                setTourLon(newLon);
-              }}
-              height={200}
-            />
-
-            <View style={styles.gridRow}>
-              <TextInput
-                style={[styles.input, styles.flex1]}
-                value={tourLat}
-                onChangeText={setTourLat}
-                placeholder="Latitud"
-              />
-              <TextInput
-                style={[styles.input, styles.flex1]}
-                value={tourLon}
-                onChangeText={setTourLon}
-                placeholder="Longitud"
-              />
-            </View>
             <TextInput
               style={styles.input}
               value={tourCategories}
@@ -1061,72 +987,15 @@ export default function App() {
               placeholder="Categorías separadas por coma (ej. cultura, Gastronomía)"
             />
 
-            <View style={styles.subBox}>
-              <Text style={styles.label}>
-                Paradas de la ruta ({tourStops.length}/{MAX_STOPS}, opcional)
-              </Text>
-              {tourStops.map((stop, idx) => (
-                <View key={idx} style={styles.gridRow}>
-                  <Text style={[styles.bodyText, styles.flex1]}>
-                    {idx + 1}. {stop.name}
-                  </Text>
-                  <Pressable style={styles.smallBtn} onPress={() => moveStop(idx, -1)}>
-                    <Text style={styles.smallBtnText}>Subir</Text>
-                  </Pressable>
-                  <Pressable style={styles.smallBtn} onPress={() => moveStop(idx, 1)}>
-                    <Text style={styles.smallBtnText}>Bajar</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.smallBtnDanger}
-                    onPress={() => setTourStops((prev) => prev.filter((_, i) => i !== idx))}
-                  >
-                    <Text style={styles.smallBtnText}>Quitar</Text>
-                  </Pressable>
-                </View>
-              ))}
-              <InteractiveMap
-                lat={stopLat}
-                lon={stopLon}
-                radiusMeters={0}
-                tours={[]}
-                onChangePin={(newLat, newLon) => {
-                  setStopLat(newLat);
-                  setStopLon(newLon);
-                }}
-                height={200}
-              />
-              <View style={styles.gridRow}>
-                <TextInput
-                  style={[styles.input, styles.flex1]}
-                  value={stopLat}
-                  onChangeText={setStopLat}
-                  placeholder="Latitud de la parada"
-                />
-                <TextInput
-                  style={[styles.input, styles.flex1]}
-                  value={stopLon}
-                  onChangeText={setStopLon}
-                  placeholder="Longitud de la parada"
-                />
-              </View>
-              <TextInput
-                style={styles.input}
-                value={stopName}
-                onChangeText={setStopName}
-                placeholder="Nombre de la parada"
-                maxLength={150}
-              />
-              <TextInput
-                style={styles.input}
-                value={stopDesc}
-                onChangeText={setStopDesc}
-                placeholder="Descripción de la parada (opcional)"
-                maxLength={1000}
-              />
-              <Pressable style={styles.secondaryBtn} onPress={handleAddStop}>
-                <Text style={styles.secondaryBtnText}>Añadir parada</Text>
-              </Pressable>
-            </View>
+            <RouteEditor
+              stops={tourStops}
+              onChangeStops={(stops) => {
+                setTourStops(stops);
+                setFeedback(null); // el aviso anterior ya no aplica
+              }}
+              center={[Number(lat) || 40.416775, Number(lon) || -3.70379]}
+              onError={showError}
+            />
 
             <Text style={styles.label}>Imágenes del tour</Text>
             <ImageDropBox
@@ -1419,6 +1288,12 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   banner: {
+    flexDirection: 'row',
+    gap: 12,
+    width: '100%',
+    maxWidth: 728,
+    alignSelf: 'center',
+    marginTop: 8,
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,

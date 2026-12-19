@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-19 — Rama `feat/route-map-ui`
+
+### Mapa de ruta a pie con paradas numeradas (interfaz temporal)
+- **Archivos:** `frontend/src/RouteMap.js`, `frontend/src/RouteEditor.js`, `frontend/src/walkingRoute.js`, `frontend/App.js`, `frontend/src/InteractiveMap.js`
+- **Por qué:** Crear la ruta directamente sobre un único mapa, al estilo de Google Maps: clic para añadir una parada, arrastrar un número para moverla y arrastrar la línea para cambiar el camino, lo que inserta una parada nueva en ese tramo. Las paradas se numeran del 1 al X y la primera es el lugar de encuentro. El camino sigue calles reales y muestra distancia y tiempo a pie, también en la ficha del tour. La ruta se calcula en un servidor público de OSRM (FOSSGIS), válido solo para desarrollo: recibe las coordenadas de las paradas y admite una petición por segundo. Si falla, se dibujan líneas rectas. El backend no cambia.
+
+### Avisos siempre visibles
+- **Archivos:** `frontend/App.js`, `frontend/src/InteractiveMap.js`
+- **Por qué:** El botón "Añadir parada" parecía no responder porque su aviso salía al principio de la página, fuera de la vista. Ahora los avisos quedan fijos arriba, se pueden cerrar y desaparecen al seguir trabajando. Se corrige además un error del mapa de Explorar al cambiar de pestaña muy rápido.
+
 ## 2026-12-19 — Rama `feat/tour-stops`
 
 ### Tours con varias paradas ordenadas (máximo 20)

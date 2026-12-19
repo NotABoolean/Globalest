@@ -14,7 +14,7 @@ let leafletLoadPromise = null;
  * Descarga Leaflet, la librería del mapa, la primera vez que hace falta. Guarda la promesa para que
  * varias llamadas compartan una sola descarga.
  */
-function ensureLeafletLoaded() {
+export function ensureLeafletLoaded() {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return Promise.reject(new Error('Leaflet requiere navegador Web.'));
   }
@@ -162,7 +162,8 @@ export default function InteractiveMap({
         radiusCircleRef.current = circle;
         toursLayerRef.current = toursLayer;
 
-        setTimeout(() => map.invalidateSize(), 100);
+        // Si en ese momento ya se salió de la pantalla, el mapa no existe y no hay nada que ajustar.
+        setTimeout(() => mapRef.current === map && map.invalidateSize(), 100);
       })
       .catch(() => {
         // Fallback silencioso si no hay red para OpenStreetMap/CDN
