@@ -1,5 +1,13 @@
 package com.sebas.globalest.user.domain.model;
 
+/**
+ * Qué es: la contraseña tal como la escribe el usuario, antes de convertirla en hash.
+ *
+ * <p>Para qué sirve: comprueba que tenga entre 8 y 128 caracteres.
+ *
+ * <p>Por dentro: toString está cambiado para que, si alguien la imprime en un log por error, salga
+ * REDACTED y no la contraseña.
+ */
 public record Password(String value) {
 
     public static final int MIN_LENGTH = 8;

@@ -6,6 +6,11 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
+/**
+ * Qué es: el JSON que envía el cliente para añadir un horario.
+ *
+ * <p>Para qué sirve: exige fecha, horas y plazas antes de seguir.
+ */
 public record CreateOccurrenceRequestDto(
         @NotNull(message = "La fecha es obligatoria.")
         LocalDate date,

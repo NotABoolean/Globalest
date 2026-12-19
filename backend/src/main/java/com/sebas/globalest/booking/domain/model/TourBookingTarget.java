@@ -3,6 +3,11 @@ package com.sebas.globalest.booking.domain.model;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Qué es: lo mínimo que hay que saber de un tour para reservarlo.
+ *
+ * <p>Para qué sirve: evita que el módulo de reservas dependa de la clase Tour completa.
+ */
 public record TourBookingTarget(UUID tourId, UUID authorId, int capacity, BigDecimal unitPrice) {
     public TourBookingTarget {
         if (tourId == null || authorId == null || unitPrice == null) {

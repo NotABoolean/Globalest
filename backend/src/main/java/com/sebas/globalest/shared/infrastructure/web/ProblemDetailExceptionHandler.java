@@ -36,12 +36,25 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Qué es: el traductor de errores de toda la API.
+ *
+ * <p>Para qué sirve: convierte cada excepción de Java en una respuesta HTTP clara, siempre con el
+ * mismo formato (RFC 9457).
+ *
+ * <p>Por dentro: cuando un controlador falla, Spring busca aquí el método cuyo @ExceptionHandler
+ * coincide con el error. Cada respuesta lleva un errorCode fijo, para que el frontend no dependa del
+ * texto del mensaje.
+ */
 @RestControllerAdvice
 public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ProblemDetailExceptionHandler.class);
     private static final String ERROR_TYPE_BASE = "https://api.globalest.com/errors/";
 
+    /**
+     * Datos repetidos al registrarse: responde 409 e indica cuál era el repetido (correo o usuario).
+     */
     // handleDuplicateUserData, se nutre de DuplicateUserDataException (DuplicateEmailException/DuplicateUsernameException) y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de RegisterUserService y UserPostgresAdapter vía UserController)
     @ExceptionHandler(DuplicateUserDataException.class)
     public ProblemDetail handleDuplicateUserData(DuplicateUserDataException ex) {
@@ -133,6 +146,10 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         return createProblemDetail(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), "INVALID_REFRESH_TOKEN");
     }
 
+    /**
+     * Redis está caído: responde 503, "inténtalo más tarde". La causa se guarda en el log y no se
+     * enseña al cliente.
+     */
     // handleRedisUnavailable, se nutre de RedisConnectionFailureException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (fallos de Redis en AuthController y TourController)
     @ExceptionHandler(RedisConnectionFailureException.class)
     public ProblemDetail handleRedisUnavailable(RedisConnectionFailureException ex) {
@@ -145,12 +162,19 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    /**
+     * Una regla del dominio no se cumple, por ejemplo un radio de búsqueda negativo: responde 400.
+     */
     // handleIllegalArgument, se nutre de IllegalArgumentException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de validación de dominio/servicios en UserController, AuthController y TourController)
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
         return createProblemDetail(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), "INVALID_ARGUMENT");
     }
 
+    /**
+     * Fallan las anotaciones de validación del JSON: responde 400 con la lista de campos incorrectos,
+     * para que el formulario pueda señalarlos.
+     */
     // handleMethodArgumentNotValid, se nutre de MethodArgumentNotValidException (BindingResult/FieldError) y createProblemDetail para enviar (ResponseEntity<Object>) a -> Spring MVC / Clientes HTTP (errores @Valid en UserController, AuthController y TourController)
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -188,6 +212,10 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    /**
+     * Red de seguridad para cualquier error inesperado: responde 500 con un texto genérico. El detalle
+     * va solo al log, porque podría dar pistas a un atacante.
+     */
     // handleUnhandledException, se nutre de Exception y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (respaldo global de errores no controlados)
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnhandledException(Exception ex) {
@@ -200,6 +228,9 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    /**
+     * Monta el cuerpo del error. Lo usan todos los métodos de arriba para que el formato no varíe.
+     */
     // createProblemDetail, se nutre de HttpStatus, ProblemDetail y ERROR_TYPE_BASE para enviar (ProblemDetail) a -> ProblemDetailExceptionHandler (todos los @ExceptionHandler y handleMethodArgumentNotValid)
     private ProblemDetail createProblemDetail(HttpStatus status, String title, String detail, String errorCode) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);

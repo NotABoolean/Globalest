@@ -1,5 +1,11 @@
+// Este archivo reúne todas las llamadas al backend. Las pantallas no hacen fetch por su cuenta: usan
+// estas funciones. API_URL es la dirección del backend; si no se configura otra, la de tu ordenador.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080';
 
+/**
+ * Lee la respuesta del backend. Si todo fue bien devuelve los datos. Si hubo un error, lanza un Error
+ * con el código (code), el texto (detail) y los campos incorrectos (violations) para poder enseñarlos.
+ */
 async function parseResponseBody(res) {
   if (res.status === 204) {
     return null;
@@ -27,6 +33,11 @@ async function parseResponseBody(res) {
   return data;
 }
 
+/**
+ * Hace una petición al backend. Todas las funciones de abajo pasan por aquí, salvo la subida de
+ * imágenes. "credentials: include" envía la cookie de invitado, y el token, si lo hay, demuestra quién
+ * eres.
+ */
 async function request(path, { method = 'GET', body, token, headers = {} } = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     method,
@@ -41,6 +52,10 @@ async function request(path, { method = 'GET', body, token, headers = {} } = {})
   return parseResponseBody(res);
 }
 
+/**
+ * Crea una clave única por cada intento de reserva. Si la misma clave llega dos veces, el backend
+ * entiende que es el mismo intento y no reserva de nuevo.
+ */
 export function newIdempotencyKey() {
   return (
     globalThis.crypto?.randomUUID?.() ||
@@ -48,6 +63,7 @@ export function newIdempotencyKey() {
   );
 }
 
+// --- Cuenta y sesión ---
 export function registerUser(payload) {
   return request('/api/v1/users/register', { method: 'POST', body: payload });
 }
@@ -59,6 +75,7 @@ export function loginUser(identifier, password) {
   });
 }
 
+// Cambia el refresh token por una pareja de tokens nueva. El viejo deja de servir.
 export function refreshTokens(refreshToken) {
   return request('/api/v1/auth/refresh', {
     method: 'POST',
@@ -77,6 +94,9 @@ export function getMe(token) {
   return request('/api/v1/users/me', { token });
 }
 
+/**
+ * Busca tours alrededor de un punto. Solo añade el texto y la categoría si se han escrito.
+ */
 export function getNearbyTours({ lat, lon, radiusMeters = 10000, category, q, token } = {}) {
   const params = new URLSearchParams({
     lat: String(lat),
@@ -92,6 +112,9 @@ export function getNearbyTours({ lat, lon, radiusMeters = 10000, category, q, to
   return request(`/api/v1/tours/nearby?${params.toString()}`, { token });
 }
 
+/**
+ * Busca tours en todo el mundo por texto, categoría o autor.
+ */
 export function searchToursGlobal({ q, category, author, limit = 20, token } = {}) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (q && q.trim()) {
@@ -106,6 +129,10 @@ export function searchToursGlobal({ q, category, author, limit = 20, token } = {
   return request(`/api/v1/tours/search?${params.toString()}`, { token });
 }
 
+/**
+ * Sube una foto. Comprueba antes el tipo y el tamaño para avisar rápido, pero la revisión que cuenta
+ * es la del servidor. No usa request() porque un archivo se envía como formulario y no como JSON.
+ */
 export async function uploadTourImage(file, token) {
   const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
   if (!file || !allowedTypes.includes(file.type)) {
@@ -133,6 +160,7 @@ export async function uploadTourImage(file, token) {
   return parseResponseBody(res);
 }
 
+// --- Tours, horarios y reseñas ---
 export function getTourDetail(id, token) {
   return request(`/api/v1/tours/${id}`, { token });
 }
@@ -173,6 +201,8 @@ export function createReview(tourId, payload, token) {
   });
 }
 
+// --- Reservas ---
+// La clave de idempotencia viaja en una cabecera, no dentro de los datos.
 export function createBooking(payload, idempotencyKey, token) {
   return request('/api/v1/bookings', {
     method: 'POST',

@@ -5,6 +5,14 @@ import com.sebas.globalest.user.domain.model.PasswordHash;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.infrastructure.adapter.out.persistence.entity.UserJpaEntity;
 
+/**
+ * Qué es: el traductor entre User (dominio) y UserJpaEntity (tabla).
+ *
+ * <p>Para qué sirve: mantiene separadas las reglas del negocio y la base de datos.
+ *
+ * <p>Por dentro: copia campo a campo. Al volver de la base de datos pasa por el constructor de User,
+ * así que los datos leídos también se validan.
+ */
 public final class UserPersistenceMapper {
 
     private UserPersistenceMapper() {

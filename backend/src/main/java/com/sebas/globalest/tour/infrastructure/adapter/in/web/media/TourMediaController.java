@@ -23,10 +23,19 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.regex.Pattern;
 
+/**
+ * Qué es: el controlador que recibe y sirve las fotos de los tours.
+ *
+ * <p>Para qué sirve: subir exige sesión; ver las fotos es público.
+ *
+ * <p>Por dentro: nunca guarda el archivo original, sino la copia limpia que hace ImageSanitizer, con
+ * un nombre inventado por el servidor.
+ */
 @RestController
 @RequestMapping("/api/v1/media/tours")
 public class TourMediaController {
 
+    // Únicos nombres que se sirven: un id más .png o .jpg. Así nadie puede pedir "../../.env".
     private static final Pattern SAFE_FILENAME = Pattern.compile(
             "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|jpg)$"
     );
@@ -37,6 +46,9 @@ public class TourMediaController {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
+    /**
+     * Recibe una imagen, la limpia, la guarda y devuelve su dirección.
+     */
     // upload, se nutre de MultipartFile e ImageSanitizer para enviar (ResponseEntity<UploadedImageResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/media/tours)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UploadedImageResponseDto> upload(
@@ -86,6 +98,11 @@ public class TourMediaController {
                 ));
     }
 
+    /**
+     * Devuelve una foto guardada. "nosniff" prohíbe al navegador tratarla como otra cosa, por ejemplo
+     * una página web. La caché dura un año porque una foto nunca cambia: si se sube otra, tendrá otro
+     * nombre.
+     */
     // serve, se nutre de SAFE_FILENAME y uploadRoot para enviar (ResponseEntity<byte[]>) a -> Clientes HTTP / Frontend (GET /api/v1/media/tours/{filename})
     @GetMapping("/{filename:.+}")
     public ResponseEntity<byte[]> serve(@PathVariable String filename) {

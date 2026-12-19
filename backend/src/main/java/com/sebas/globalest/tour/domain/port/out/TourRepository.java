@@ -12,6 +12,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: lo que el dominio necesita para guardar y buscar tours.
+ *
+ * <p>Para qué sirve: el dominio no sabe que detrás hay PostgreSQL y PostGIS.
+ *
+ * <p>Por dentro: la implementa TourPostgresAdapter.
+ */
 public interface TourRepository {
     Tour save(Tour tour);
     Optional<Tour> findById(UUID id);

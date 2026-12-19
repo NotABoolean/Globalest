@@ -10,6 +10,15 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: una reserva de plazas en un tour.
+ *
+ * <p>Para qué sirve: reúne las reglas: cuántas plazas se pueden pedir, cuánto cuesta y quién puede
+ * cancelar.
+ *
+ * <p>Por dentro: es Java puro. Casi todo es "final" porque una reserva no se edita: solo puede cambiar
+ * su estado al cancelarla.
+ */
 public class Booking {
 
     public static final int MAX_IDEMPOTENCY_KEY_LENGTH = 128;
@@ -66,6 +75,7 @@ public class Booking {
             int alreadyReservedSeats,
             Instant now
     ) {
+        // Versión corta, para reservas sin clave de idempotencia.
         return create(target, userId, seats, alreadyReservedSeats, null, now);
     }
 
@@ -92,11 +102,14 @@ public class Booking {
 
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
 
+        // Este cálculo solo es fiable porque el servicio bloqueó antes el tour.
         int available = target.capacity() - alreadyReservedSeats;
         if (seats > available) {
             throw new InsufficientCapacityException(target.tourId(), Math.max(0, available), seats);
         }
 
+        // El precio se calcula aquí y se guarda. Así, si el tour sube de precio, esta reserva no
+        // cambia.
         BigDecimal totalPrice = target.unitPrice().multiply(BigDecimal.valueOf(seats));
         return new Booking(
                 UuidV7.generate(),
@@ -111,6 +124,9 @@ public class Booking {
         );
     }
 
+    /**
+     * Limpia la clave. Si viene vacía se trata como si no hubiera.
+     */
     private static String normalizeIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return null;
@@ -122,6 +138,9 @@ public class Booking {
         return stripped;
     }
 
+    /**
+     * Cancela la reserva. Solo puede hacerlo su titular, y una sola vez.
+     */
     public void cancel(UUID requesterId, Instant now) {
         if (requesterId == null || now == null) {
             throw new IllegalArgumentException("El solicitante y la fecha de cancelación son obligatorios.");

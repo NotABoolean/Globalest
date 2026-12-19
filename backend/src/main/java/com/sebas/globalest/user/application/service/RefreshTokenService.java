@@ -15,6 +15,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio que renueva la sesión sin volver a pedir la contraseña.
+ *
+ * <p>Para qué sirve: cuando el access token caduca, cambia un refresh token válido por una pareja de
+ * tokens nueva.
+ *
+ * <p>Por dentro: cada refresh token vale para un solo uso: se lee y se borra de Redis en la misma
+ * operación. Si alguien intenta usarlo otra vez, ya no existe.
+ */
 @Service
 @Transactional(readOnly = true)
 public class RefreshTokenService implements RefreshTokenUseCase {
@@ -43,6 +52,7 @@ public class RefreshTokenService implements RefreshTokenUseCase {
             throw new InvalidRefreshTokenException();
         }
 
+        // Leer y borrar a la vez. A partir de aquí el token viejo ya no sirve.
         UUID userId = refreshTokenStore.consumeAndRevoke(rawRefreshToken)
                 .orElseThrow(InvalidRefreshTokenException::new);
 

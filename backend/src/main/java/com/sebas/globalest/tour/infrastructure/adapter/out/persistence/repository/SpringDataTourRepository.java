@@ -9,6 +9,15 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: las consultas a la tabla tours.
+ *
+ * <p>Para qué sirve: evita escribir SQL para lo sencillo; la búsqueda por recuadro sí lleva SQL propio
+ * porque usa PostGIS.
+ *
+ * <p>Por dentro: en el recuadro, "&&" descarta rápido con el índice y ST_Intersects confirma los que
+ * quedan.
+ */
 public interface SpringDataTourRepository extends JpaRepository<TourJpaEntity, UUID> {
 
     List<TourJpaEntity> findByAuthorIdOrderByCreatedAtDesc(UUID authorId, Limit limit);

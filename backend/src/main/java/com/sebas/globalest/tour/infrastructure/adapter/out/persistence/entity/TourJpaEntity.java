@@ -19,6 +19,14 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: la fotografía de una fila de la tabla tours.
+ *
+ * <p>Para qué sirve: le dice a Hibernate qué campo de Java va en qué columna.
+ *
+ * <p>Por dentro: @SqlResultSetMapping explica cómo leer la búsqueda por radio, que devuelve un tour
+ * más una columna extra con la distancia.
+ */
 @Entity
 @Table(
         name = "tours",
@@ -39,6 +47,8 @@ public class TourJpaEntity {
 
     @Version
     @Column(nullable = false)
+    // Número que sube en cada cambio. Si dos personas editan la misma fila a la vez, el segundo
+    // guardado falla en lugar de borrar lo que hizo el primero.
     private Long version;
 
     @Column(name = "author_id", nullable = false, updatable = false)

@@ -2,12 +2,21 @@ import React, { useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { uploadTourImage } from './api';
 
+/**
+ * Recuadro para subir fotos arrastrándolas o eligiéndolas. Las envía al backend y avisa al formulario
+ * con las direcciones resultantes (onChangeUrls). Solo funciona en el navegador; en el móvil muestra
+ * un aviso.
+ */
 export default function ImageDropBox({ token, imageUrls = [], onChangeUrls, onError, onInfo }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [metaByUrl, setMetaByUrl] = useState({});
 
+  /**
+   * Sube las fotos una a una. Si una falla se detiene y muestra el error; las que ya se habían subido
+   * en esa tanda no se añaden al formulario.
+   */
   async function processFiles(fileList) {
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
@@ -107,6 +116,7 @@ export default function ImageDropBox({ token, imageUrls = [], onChangeUrls, onEr
           style: { display: 'none' },
           onChange: (e) => {
             processFiles(e.target.files);
+            // Se vacía para poder elegir otra vez el mismo archivo.
             e.target.value = '';
           },
         }),

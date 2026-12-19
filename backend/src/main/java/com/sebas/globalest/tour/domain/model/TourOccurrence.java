@@ -6,6 +6,14 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 
+/**
+ * Qué es: un día y una hora concretos en que se hace un tour.
+ *
+ * <p>Para qué sirve: un mismo tour puede tener muchos horarios.
+ *
+ * <p>Por dentro: comprueba que termine después de empezar. Por eso no admite horarios que crucen la
+ * medianoche.
+ */
 public record TourOccurrence(
         UUID id,
         UUID tourId,

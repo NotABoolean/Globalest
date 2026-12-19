@@ -16,6 +16,15 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: la pieza que guarda y busca reseñas en PostgreSQL.
+ *
+ * <p>Para qué sirve: cumple lo que pide ReviewRepository, de modo que el dominio no sabe nada de la
+ * base de datos.
+ *
+ * <p>Por dentro: si alguien opina dos veces, PostgreSQL lo rechaza (uk_reviews_tour_user) y aquí se
+ * convierte en DuplicateReviewException.
+ */
 @Repository
 public class ReviewPostgresAdapter implements ReviewRepository {
 

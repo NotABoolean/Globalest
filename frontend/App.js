@@ -44,6 +44,13 @@ const RADIUS_PRESETS = [
   { label: '50 km', meters: '50000' },
 ];
 
+/**
+ * La aplicación entera: cabecera, pestañas y pantallas.
+ *
+ * <p>Cada useState guarda un dato de la pantalla. Cuando ese dato cambia, React vuelve a pintar lo
+ * necesario. Las funciones "handle..." responden a los botones: llaman al backend y actualizan esos
+ * datos.
+ */
 export default function App() {
   const [activeTab, setActiveTab] = useState('Explorar');
   const [feedback, setFeedback] = useState(null);
@@ -107,12 +114,18 @@ export default function App() {
   const [regPassword, setRegPassword] = useState('');
   const [regRole, setRegRole] = useState('TRAVELER');
 
+  // Token de la sesión actual, o null si eres invitado. La sesión vive solo en memoria: al recargar la
+  // página hay que volver a entrar.
   const token = session?.accessToken || null;
 
   function showSuccess(message) {
     setFeedback({ type: 'success', message, violations: [] });
   }
 
+  /**
+   * Muestra un error en la barra de avisos, con el código que envía el backend. Por aquí sale, por
+   * ejemplo, INVALID_CREDENTIALS si la contraseña no es correcta.
+   */
   function showError(err) {
     const code = err?.code ? ` · ${err.code}` : '';
     const status = err?.status ? `[${err.status}${code}] ` : '';
@@ -123,12 +136,21 @@ export default function App() {
     });
   }
 
+  /**
+   * Corrige el radio escrito: como máximo 100000 metros, y si no es un número o es menor que 1 usa 10
+   * km.
+   */
   function clampRadius(raw) {
     const parsed = Number(raw);
     if (!Number.isFinite(parsed) || parsed < 1) return 10000;
     return Math.min(100000, Math.round(parsed));
   }
 
+  /**
+   * Busca tours y carga el historial a la vez. Los parámetros "next..." existen porque un useState no
+   * cambia al instante: si acabas de pulsar "5 km", radiusMeters todavía tiene el valor anterior, así
+   * que el nuevo se pasa a mano.
+   */
   async function runExplore({
     mode = searchMode,
     nextLat = lat,
@@ -173,6 +195,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Al pulsar un nombre de usuario, salta a Explorar y busca sus tours.
+   */
   async function searchByAuthorUsername(username) {
     if (!username) return;
     const nextQ = `@${username}`;
@@ -187,6 +212,9 @@ export default function App() {
     });
   }
 
+  /**
+   * Abre la ficha de un tour: pide a la vez sus datos, horarios y reseñas.
+   */
   async function openTourDetail(tourId) {
     try {
       setDoubleClickIds(null);
@@ -204,6 +232,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Reserva plazas. Cada pulsación usa una clave nueva, o sea, un intento distinto.
+   */
   async function handleBookSingle() {
     if (!selectedTour) return;
     try {
@@ -219,6 +250,10 @@ export default function App() {
     }
   }
 
+  /**
+   * Demostración: envía la misma reserva dos veces con la misma clave. Las dos respuestas deben traer
+   * el mismo id, señal de que solo se reservó una vez.
+   */
   async function handleSimulateDoubleClick() {
     if (!selectedTour) return;
     try {
@@ -235,6 +270,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Añade un horario y vuelve a cargar la lista. El backend solo lo permite al autor del tour.
+   */
   async function handleAddOccurrence() {
     if (!selectedTour) return;
     try {
@@ -256,6 +294,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Publica una reseña y vuelve a cargar las opiniones.
+   */
   async function handleCreateReview() {
     if (!selectedTour) return;
     try {
@@ -280,6 +321,10 @@ export default function App() {
     setManualImageUrl('');
   }
 
+  /**
+   * Publica un tour. Convierte los textos del formulario en números y las categorías separadas por
+   * comas en una lista.
+   */
   async function handleCreateTour() {
     try {
       const categories = tourCategories
@@ -345,6 +390,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Inicia sesión: pide los tokens y, con ellos, los datos del usuario.
+   */
   async function handleLogin() {
     try {
       const tokens = await loginUser(loginIdentifier, loginPassword);
@@ -363,6 +411,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Crea una cuenta. Las reglas las comprueba el backend; si alguna falla, aquí se muestra su mensaje.
+   */
   async function handleRegister() {
     try {
       const created = await registerUser({
@@ -383,6 +434,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Renueva la sesión: guarda los tokens nuevos en lugar de los viejos.
+   */
   async function handleRefreshJwt() {
     if (!session?.refreshToken) return;
     try {
@@ -398,6 +452,9 @@ export default function App() {
     }
   }
 
+  /**
+   * Cierra la sesión. Aunque el servidor falle, se borra de este dispositivo.
+   */
   async function handleLogout() {
     try {
       if (session?.refreshToken) {
@@ -419,6 +476,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Al entrar en una pestaña, carga los datos que necesita.
     if (activeTab === 'Publicar' && token) {
       loadMyTours();
     } else if (activeTab === 'Reservas' && token) {
@@ -611,6 +669,8 @@ export default function App() {
               <Text style={styles.muted}>No se encontraron tours con los criterios actuales.</Text>
             ) : (
               exploreResults.map((item) => {
+                // La búsqueda por cercanía devuelve { tour, distanceMeters } y la global devuelve el
+                // tour directamente. Esta línea acepta las dos formas.
                 const tour = item.tour || item;
                 const distanceMeters = item.distanceMeters;
                 return (

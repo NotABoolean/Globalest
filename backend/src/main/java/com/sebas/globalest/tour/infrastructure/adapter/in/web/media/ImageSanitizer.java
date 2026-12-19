@@ -13,6 +13,15 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Iterator;
 
+/**
+ * Qué es: el limpiador de imágenes.
+ *
+ * <p>Para qué sirve: evita guardar archivos peligrosos disfrazados de foto.
+ *
+ * <p>Por dentro: no busca virus: reconstruye la imagen. Lee los píxeles, los pinta en un lienzo nuevo
+ * y guarda ese lienzo. Todo lo que no era dibujo (código escondido, ubicación GPS, etc.) se queda
+ * fuera.
+ */
 public final class ImageSanitizer {
 
     public static final int MAX_BYTES = 5 * 1024 * 1024;
@@ -44,6 +53,7 @@ public final class ImageSanitizer {
             throw new InvalidImageException("La imagen supera el tamaño máximo permitido de 5 MB.");
         }
 
+        // El tipo se mira en los primeros bytes del archivo. La extensión puede mentir.
         Format detected = detectFormatByMagicBytes(rawBytes);
 
         try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(rawBytes))) {
@@ -58,6 +68,8 @@ public final class ImageSanitizer {
             ImageReader reader = readers.next();
             try {
                 reader.setInput(iis, true, true);
+                // Se mira el tamaño antes de abrir la imagen: un archivo de pocos KB puede ocupar
+                // gigas al descomprimirse y tumbar el servidor.
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 if (width <= 0 || height <= 0
@@ -73,6 +85,7 @@ public final class ImageSanitizer {
                     throw new InvalidImageException("El archivo de imagen está corrupto o malformado.");
                 }
 
+                // Si puede tener transparencia se guarda como PNG; si no, como JPG, que ocupa menos.
                 boolean hasAlpha = (detected == Format.PNG)
                         || (detected == Format.WEBP && decoded.getColorModel().hasAlpha());
 
@@ -87,6 +100,7 @@ public final class ImageSanitizer {
                         g.setColor(Color.WHITE);
                         g.fillRect(0, 0, width, height);
                     }
+                    // Aquí está el truco: solo pasan los píxeles.
                     g.drawImage(decoded, 0, 0, null);
                 } finally {
                     g.dispose();
@@ -113,6 +127,9 @@ public final class ImageSanitizer {
         }
     }
 
+    /**
+     * Reconoce el formato por su "firma", los primeros bytes que todo PNG, JPEG o WebP debe tener.
+     */
     private static Format detectFormatByMagicBytes(byte[] raw) {
         if (isPng(raw)) {
             return Format.PNG;

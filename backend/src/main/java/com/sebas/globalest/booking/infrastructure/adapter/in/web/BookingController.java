@@ -25,6 +25,13 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: el controlador que atiende las peticiones sobre reservas (/api/v1/bookings).
+ *
+ * <p>Para qué sirve: traduce entre HTTP y los casos de uso. Todas sus rutas exigen sesión.
+ *
+ * <p>Por dentro: quién reserva sale siempre del JWT, nunca del JSON recibido.
+ */
 @RestController
 @RequestMapping("/api/v1/bookings")
 public class BookingController {
@@ -43,6 +50,10 @@ public class BookingController {
         this.getMyBookingsUseCase = getMyBookingsUseCase;
     }
 
+    /**
+     * Reserva plazas. La cabecera Idempotency-Key es opcional, pero conviene enviarla para que un
+     * doble clic no reserve dos veces.
+     */
     @PostMapping
     public ResponseEntity<BookingResponseDto> create(
             @AuthenticationPrincipal Jwt jwt,
@@ -58,6 +69,9 @@ public class BookingController {
                 .body(BookingResponseDto.from(booking));
     }
 
+    /**
+     * Las reservas de quien hace la petición.
+     */
     @GetMapping("/me")
     public ResponseEntity<List<BookingResponseDto>> getMyBookings(
             @RequestParam(defaultValue = "20") int limit,
@@ -70,6 +84,9 @@ public class BookingController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Cancela una reserva propia.
+     */
     @PostMapping("/{id}/cancel")
     public ResponseEntity<BookingResponseDto> cancel(
             @PathVariable UUID id,
@@ -80,6 +97,9 @@ public class BookingController {
         return ResponseEntity.ok(BookingResponseDto.from(cancelled));
     }
 
+    /**
+     * Saca el id del usuario del JWT. Si falta o no es válido, responde 401.
+     */
     private UUID extractUserId(Jwt jwt) {
         if (jwt == null || jwt.getSubject() == null) {
             throw new InvalidCredentialsException();

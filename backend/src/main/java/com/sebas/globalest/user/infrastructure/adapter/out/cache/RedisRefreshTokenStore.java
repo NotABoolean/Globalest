@@ -17,6 +17,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: el almacén de refresh tokens en Redis.
+ *
+ * <p>Para qué sirve: permite renovar la sesión y también anularla.
+ *
+ * <p>Por dentro: genera un token al azar, se lo entrega al cliente y guarda en Redis solo su huella
+ * SHA-256. Si alguien leyera Redis, no podría usar lo que encuentra. Redis borra cada token cuando
+ * caduca.
+ */
 @Component
 public class RedisRefreshTokenStore implements RefreshTokenStore {
 
@@ -55,6 +64,8 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
             return Optional.empty();
         }
         String key = KEY_PREFIX + sha256Hex(rawRefreshToken.strip());
+        // Una sola operación: aunque lleguen dos peticiones a la vez con el mismo token, solo una lo
+        // consigue.
         String userIdValue = redisTemplate.opsForValue().getAndDelete(key);
         if (userIdValue == null) {
             return Optional.empty();
@@ -72,6 +83,10 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         redisTemplate.delete(key);
     }
 
+    /**
+     * Calcula la huella SHA-256 de un texto. Aquí basta con SHA-256 y no hace falta Argon2 porque el
+     * token son 32 bytes al azar, imposibles de adivinar; una contraseña humana sí se puede adivinar.
+     */
     // sha256Hex, se nutre de String y MessageDigest (SHA-256) para enviar (String) a -> RedisRefreshTokenStore (createAndStore, consumeAndRevoke y revoke)
     private static String sha256Hex(String value) {
         try {

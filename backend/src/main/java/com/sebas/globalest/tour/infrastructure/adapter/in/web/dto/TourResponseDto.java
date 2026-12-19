@@ -8,6 +8,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: el JSON que devolvemos con los datos de un tour.
+ *
+ * <p>Para qué sirve: decide qué se enseña y con qué forma, sin atar la API a la tabla ni al dominio.
+ */
 public record TourResponseDto(
         UUID id,
         UUID authorId,

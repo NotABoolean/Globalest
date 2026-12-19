@@ -21,6 +21,15 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Qué es: el servicio que comprueba quién eres al iniciar sesión.
+ *
+ * <p>Para qué sirve: recibe usuario (o correo) y contraseña y, si son correctos, entrega dos tokens:
+ * uno corto para usar la API y otro largo para renovar la sesión.
+ *
+ * <p>Por dentro: busca al usuario, compara la contraseña con el hash guardado y emite los tokens.
+ * Siempre responde el mismo error, falle el usuario o la contraseña, para no dar pistas a un atacante.
+ */
 @Service
 @Transactional(readOnly = true)
 public class LoginService implements LoginUseCase {
@@ -30,6 +39,7 @@ public class LoginService implements LoginUseCase {
     private final AccessTokenIssuer accessTokenIssuer;
     private final RefreshTokenStore refreshTokenStore;
     private final Clock clock;
+    // Hash de mentira. Se usa cuando el usuario no existe; mira el porqué dentro de login.
     private final PasswordHash dummyHash;
 
     public LoginService(
@@ -55,11 +65,14 @@ public class LoginService implements LoginUseCase {
     public AuthTokens login(LoginCommand command) {
         Objects.requireNonNull(command, "El comando de login no puede ser nulo.");
 
+        // Calcular un hash cuesta trabajo. Cortamos aquí las contraseñas enormes para que no sirvan
+        // para saturar el servidor.
         if (command.rawPassword().length() > Password.MAX_LENGTH) {
             throw new InvalidCredentialsException();
         }
 
         Optional<User> userOpt;
+        // Si lleva "@" lo tratamos como correo; si no, como nombre de usuario.
         if (command.identifier().contains("@")) {
             userOpt = Email.isValid(command.identifier())
                     ? userRepository.findByEmail(new Email(command.identifier()))
@@ -69,6 +82,9 @@ public class LoginService implements LoginUseCase {
         }
 
         if (userOpt.isEmpty()) {
+            // El usuario no existe, pero comparamos igualmente con el hash de mentira. Así la
+            // respuesta tarda parecido en los dos casos y nadie puede averiguar qué cuentas existen
+            // midiendo el tiempo.
             passwordHasher.matches(command.rawPassword(), dummyHash);
             throw new InvalidCredentialsException();
         }
@@ -79,6 +95,7 @@ public class LoginService implements LoginUseCase {
         }
 
         Instant now = Instant.now(clock);
+        // Contraseña correcta: creamos el token corto (JWT) y el largo (guardado en Redis).
         IssuedToken accessToken = accessTokenIssuer.issueAccessToken(user, now);
         IssuedToken refreshToken = refreshTokenStore.createAndStore(user.getId(), now);
 

@@ -11,8 +11,17 @@ import org.locationtech.jts.geom.PrecisionModel;
 import java.math.BigDecimal;
 import java.time.Duration;
 
+/**
+ * Qué es: el traductor entre Tour (dominio) y TourJpaEntity (tabla).
+ *
+ * <p>Para qué sirve: mantiene separadas las reglas del negocio y la base de datos.
+ *
+ * <p>Por dentro: la parte delicada es la ubicación: las personas decimos "latitud, longitud", pero
+ * PostGIS espera primero la longitud. Si se cruzan, los tours aparecen en otro continente.
+ */
 public final class TourPersistenceMapper {
 
+    // 4326 es el código del sistema de coordenadas del GPS.
     private static final int WGS84_SRID = 4326;
     private static final GeometryFactory GEOMETRY_FACTORY =
             new GeometryFactory(new PrecisionModel(), WGS84_SRID);

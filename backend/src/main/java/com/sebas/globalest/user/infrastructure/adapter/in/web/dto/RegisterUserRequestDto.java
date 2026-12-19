@@ -7,6 +7,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Qué es: el JSON que envía el cliente para registrarse.
+ *
+ * <p>Para qué sirve: las anotaciones (@NotBlank, @Size...) hacen un primer filtro y dan mensajes
+ * claros por campo.
+ *
+ * <p>Por dentro: es solo el primer filtro. Las reglas de verdad están en User, que se aplican aunque
+ * el usuario no llegue por HTTP.
+ */
 public record RegisterUserRequestDto(
         @NotBlank(message = "El nombre de usuario es obligatorio.")
         @Size(min = 3, max = 50, message = "El nombre de usuario debe tener entre 3 y 50 caracteres.")
@@ -35,6 +44,10 @@ public record RegisterUserRequestDto(
         @NotNull(message = "El rol es obligatorio.")
         Role role
 ) {
+    /**
+     * Convierte el JSON en el objeto que entiende el servicio. Aquí los textos sueltos pasan a ser
+     * Email y Password.
+     */
     // toCommand, se nutre de RegisterUserRequestDto, Email y Password para enviar (RegisterUserCommand) a -> UserController
     public RegisterUserCommand toCommand() {
         return new RegisterUserCommand(

@@ -15,9 +15,20 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: la pieza que guarda y busca usuarios en PostgreSQL.
+ *
+ * <p>Para qué sirve: cumple lo que pide UserRepository, de modo que el dominio no sabe nada de la base
+ * de datos.
+ *
+ * <p>Por dentro: convierte entre User (dominio) y UserJpaEntity (tabla), y traduce los errores de
+ * PostgreSQL a excepciones que el resto del programa entiende.
+ */
 @Repository
 public class UserPostgresAdapter implements UserRepository {
 
+    // Nombres de las restricciones UNIQUE de la tabla users. Deben coincidir con los de las
+    // migraciones: por ellos sabemos qué dato estaba repetido.
     private static final String UK_USERS_EMAIL = "uk_users_email";
     private static final String UK_USERS_USERNAME = "uk_users_username";
 
@@ -52,6 +63,8 @@ public class UserPostgresAdapter implements UserRepository {
     @Override
     public User save(User user) {
         try {
+            // saveAndFlush manda el INSERT ahora mismo. Con save a secas, el error de "repetido"
+            // podría saltar más tarde, fuera de este try.
             var savedEntity = springDataUserRepository.saveAndFlush(UserPersistenceMapper.toEntity(user));
             return UserPersistenceMapper.toDomain(savedEntity);
         } catch (DataIntegrityViolationException ex) {
@@ -59,6 +72,11 @@ public class UserPostgresAdapter implements UserRepository {
         }
     }
 
+    /**
+     * Convierte el error técnico de PostgreSQL en uno con significado, como "ese correo ya existe".
+     * Busca el nombre de la restricción en la cadena de errores y, si no aparece, en el texto del
+     * mensaje. Si no lo reconoce, devuelve el error original sin ocultarlo.
+     */
     // translateConstraintViolation, se nutre de DataIntegrityViolationException (ConstraintViolationException), User y matchConstraint para enviar (RuntimeException) a -> UserPostgresAdapter.save
     private RuntimeException translateConstraintViolation(DataIntegrityViolationException ex, User user) {
         Throwable current = ex;
@@ -84,6 +102,10 @@ public class UserPostgresAdapter implements UserRepository {
         return ex;
     }
 
+    /**
+     * Mira qué restricción saltó y devuelve su excepción. Devuelve null si no es ninguna de las
+     * conocidas.
+     */
     // matchConstraint, se nutre de String, User y UK_USERS_EMAIL/UK_USERS_USERNAME para enviar (RuntimeException) a -> UserPostgresAdapter.translateConstraintViolation
     private RuntimeException matchConstraint(String text, User user) {
         String normalized = text.toLowerCase(Locale.ROOT);

@@ -3,6 +3,12 @@ package com.sebas.globalest.booking.infrastructure.adapter.out.persistence.mappe
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity.BookingJpaEntity;
 
+/**
+ * Qué es: el traductor entre Booking (dominio) y BookingJpaEntity (tabla).
+ *
+ * <p>Para qué sirve: mantiene separadas las reglas del negocio y la base de datos. Copia campo a
+ * campo.
+ */
 public final class BookingPersistenceMapper {
 
     private BookingPersistenceMapper() {

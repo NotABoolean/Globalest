@@ -15,6 +15,15 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
+/**
+ * Qué es: el servicio que crea una reserva.
+ *
+ * <p>Para qué sirve: garantiza dos cosas: que no se vendan más plazas de las que hay y que un doble
+ * clic no reserve dos veces.
+ *
+ * <p>Por dentro: bloquea el tour, mira si esta petición ya se había atendido, cuenta las plazas
+ * ocupadas y guarda. Todo ocurre en una sola transacción.
+ */
 @Service
 public class CreateBookingService implements CreateBookingUseCase {
 
@@ -37,9 +46,13 @@ public class CreateBookingService implements CreateBookingUseCase {
                 ? null
                 : command.idempotencyKey().strip();
 
+        // Cierra el tour con llave hasta que termine la transacción. Si dos personas quieren la última
+        // plaza, la segunda espera aquí y después ve las plazas ya actualizadas.
         TourBookingTarget target = bookingRepository.lockTourForBooking(command.tourId())
                 .orElseThrow(() -> new TourNotFoundException(command.tourId()));
 
+        // La clave de idempotencia identifica el intento. Si llega repetida con los mismos datos,
+        // devolvemos la reserva que ya existía; con datos distintos, es un error.
         if (normalizedKey != null) {
             Optional<Booking> existingOpt = bookingRepository.findByUserIdAndIdempotencyKey(
                     command.userId(),

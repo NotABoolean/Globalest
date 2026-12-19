@@ -5,6 +5,12 @@ import com.sebas.globalest.user.domain.port.in.LoginCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Qué es: el JSON que envía el cliente para iniciar sesión.
+ *
+ * <p>Para qué sirve: lleva usuario o correo y contraseña. @JsonAlias permite que el campo también se
+ * llame "email".
+ */
 public record LoginRequestDto(
         @JsonAlias("email")
         @NotBlank(message = "El usuario o correo electrónico es obligatorio.")

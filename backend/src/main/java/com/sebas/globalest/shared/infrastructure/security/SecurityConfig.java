@@ -40,11 +40,24 @@ import java.security.MessageDigest;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Qué es: el portero de la API.
+ *
+ * <p>Para qué sirve: decide qué rutas son públicas y cuáles exigen haber iniciado sesión.
+ *
+ * <p>Por dentro: hay dos listas de reglas. La primera (@Order(1)) solo mira /actuator, donde están las
+ * métricas. La segunda (@Order(2)) mira todo lo demás. Si una petición no encaja con ninguna regla
+ * pública, se exige sesión.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    /**
+     * Protege las métricas. El estado de salud es público; el resto solo lo lee quien traiga el token
+     * secreto que usa Prometheus.
+     */
     // actuatorSecurityFilterChain, se nutre de HttpSecurity, JsonMapper y scrapeToken para proteger /actuator/** con secreto en tiempo constante
     @Bean
     @Order(1)
@@ -81,6 +94,9 @@ public class SecurityConfig {
                                 && scrapeToken != null
                                 && !scrapeToken.isBlank()) {
                             String provided = header.substring("Bearer ".length());
+                            // isEqual tarda lo mismo acierte o falle. Un equals normal se para en la
+                            // primera letra distinta, y midiendo ese tiempo se podría ir adivinando el
+                            // token.
                             if (MessageDigest.isEqual(
                                     provided.getBytes(StandardCharsets.UTF_8),
                                     scrapeToken.getBytes(StandardCharsets.UTF_8)
@@ -99,6 +115,11 @@ public class SecurityConfig {
                 .build();
     }
 
+    /**
+     * Reglas de la API. STATELESS significa que el servidor no recuerda sesiones: cada petición trae
+     * su JWT. Como el navegador no envía ese token por su cuenta, se desactiva la protección CSRF.
+     * Importa el orden: /tours/mine va antes que /tours/** para que siga siendo privada.
+     */
     // securityFilterChain, se nutre de HttpSecurity y JsonMapper para enviar (SecurityFilterChain) a -> Spring Security (filtro HTTP global)
     @Bean
     @Order(2)
@@ -131,6 +152,10 @@ public class SecurityConfig {
                 .build();
     }
 
+    /**
+     * Dice qué páginas web pueden llamar a esta API desde un navegador. Ahora mismo solo las de tu
+     * propio ordenador; antes de publicar habrá que añadir el dominio real.
+     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -145,6 +170,9 @@ public class SecurityConfig {
         return source;
     }
 
+    /**
+     * Respuesta cuando no has iniciado sesión: 401.
+     */
     // authenticationEntryPoint, se nutre de JsonMapper y HttpServletRequest para enviar (AuthenticationEntryPoint) a -> SecurityConfig.securityFilterChain
     private AuthenticationEntryPoint authenticationEntryPoint(JsonMapper jsonMapper) {
         return (request, response, authException) -> writeProblemDetail(
@@ -158,6 +186,9 @@ public class SecurityConfig {
         );
     }
 
+    /**
+     * Respuesta cuando has iniciado sesión pero no tienes permiso: 403.
+     */
     // accessDeniedHandler, se nutre de JsonMapper y HttpServletRequest para enviar (AccessDeniedHandler) a -> SecurityConfig.securityFilterChain
     private AccessDeniedHandler accessDeniedHandler(JsonMapper jsonMapper) {
         return (request, response, accessDeniedException) -> writeProblemDetail(
@@ -171,6 +202,9 @@ public class SecurityConfig {
         );
     }
 
+    /**
+     * Lee el rol que viene dentro del JWT y se lo pasa a Spring como "ROLE_COMPANY" o "ROLE_TRAVELER".
+     */
     // jwtAuthenticationConverter, se nutre de Jwt (claim role) y SimpleGrantedAuthority para enviar (JwtAuthenticationConverter) a -> SecurityConfig.securityFilterChain
     private JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
@@ -184,6 +218,10 @@ public class SecurityConfig {
         return converter;
     }
 
+    /**
+     * Escribe el error a mano en JSON. Hace falta porque estos errores ocurren antes de llegar a los
+     * controladores, donde ProblemDetailExceptionHandler aún no actúa.
+     */
     // writeProblemDetail, se nutre de ProblemDetail y JsonMapper para enviar (void / JSON RFC 9457 en HttpServletResponse) a -> SecurityConfig (authenticationEntryPoint y accessDeniedHandler)
     private void writeProblemDetail(
             HttpServletResponse response,

@@ -11,6 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Qué es: la puerta de entrada para buscar tours.
+ *
+ * <p>Para qué sirve: define qué búsquedas existen, sin decir cómo se hacen.
+ *
+ * <p>Por dentro: la implementa FindToursByRegionService.
+ */
 public interface FindToursByRegionUseCase {
     List<TourWithDistance> findNearby(GeoRadiusQuery query, int limit);
     List<TourWithDistance> findNearby(GeoRadiusQuery query, TourSearchFilter filter, int limit);

@@ -26,9 +26,23 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: la pieza que guarda y busca tours en PostgreSQL.
+ *
+ * <p>Para qué sirve: cumple lo que pide TourRepository, de modo que el dominio no sabe nada de la base
+ * de datos.
+ *
+ * <p>Por dentro: un tour está repartido en varias tablas (tours, categorías e imágenes). Al guardar se
+ * escribe en todas y al leer se vuelve a juntar.
+ */
 @Repository
 public class TourPostgresAdapter implements TourRepository {
 
+    /**
+     * Busca tours a menos de X metros. "geography" hace que PostGIS mida metros reales sobre la
+     * Tierra, no grados. ST_DWithin puede usar el índice y por eso es rápido; ST_Distance solo calcula
+     * la cifra que se enseña. Los promocionados salen primero.
+     */
     private static final String FIND_WITHIN_RADIUS_SQL = """
             SELECT t.id, t.version, t.author_id, t.author_role, t.name, t.description,
                    t.price, t.duration_seconds, t.location, t.capacity, t.promoted,
@@ -61,6 +75,10 @@ public class TourPostgresAdapter implements TourRepository {
         this.entityManager = entityManager;
     }
 
+    /**
+     * Guarda el tour y después sus categorías e imágenes. Todo va en la transacción que abre el
+     * servicio: o se guarda entero o no se guarda nada.
+     */
     @Override
     public Tour save(Tour tour) {
         Objects.requireNonNull(tour, "El tour no puede ser nulo.");
@@ -94,6 +112,10 @@ public class TourPostgresAdapter implements TourRepository {
         return hydrateTours(springDataTourRepository.findByAuthorIdOrderByCreatedAtDesc(authorId, Limit.of(limit)));
     }
 
+    /**
+     * Cada fila trae dos cosas: el tour y su distancia. Después se completan los tours con sus
+     * categorías e imágenes.
+     */
     @Override
     public List<TourWithDistance> findWithinRadius(GeoRadiusQuery query, int limit) {
         Objects.requireNonNull(query, "La consulta por radio no puede ser nula.");
@@ -204,6 +226,10 @@ public class TourPostgresAdapter implements TourRepository {
                 .toList();
     }
 
+    /**
+     * Borra las categorías del tour y las vuelve a poner. ON CONFLICT DO NOTHING significa "si la
+     * categoría ya existe, úsala sin dar error".
+     */
     private void saveCategories(UUID tourId, List<String> categories) {
         entityManager.createNativeQuery("DELETE FROM tour_categories WHERE tour_id = :tourId")
                 .setParameter("tourId", tourId)
@@ -230,6 +256,9 @@ public class TourPostgresAdapter implements TourRepository {
         }
     }
 
+    /**
+     * Borra las imágenes del tour y las vuelve a poner. position conserva el orden elegido.
+     */
     private void saveImages(UUID tourId, List<String> imageUrls) {
         entityManager.createNativeQuery("DELETE FROM tour_images WHERE tour_id = :tourId")
                 .setParameter("tourId", tourId)
@@ -247,6 +276,10 @@ public class TourPostgresAdapter implements TourRepository {
         }
     }
 
+    /**
+     * Completa varios tours a la vez con solo dos consultas, una de categorías y otra de imágenes.
+     * Hacerlo tour a tour sería el problema "N+1": cien tours, doscientas consultas.
+     */
     private List<Tour> hydrateTours(List<TourJpaEntity> entities) {
         if (entities.isEmpty()) {
             return List.of();
@@ -306,6 +339,9 @@ public class TourPostgresAdapter implements TourRepository {
         return result;
     }
 
+    /**
+     * Monta un Tour completo a partir de la fila, sus categorías y sus imágenes.
+     */
     private Tour hydrateEntity(TourJpaEntity entity, List<String> categories, List<String> imageUrls) {
         return new Tour(
                 entity.getId(),

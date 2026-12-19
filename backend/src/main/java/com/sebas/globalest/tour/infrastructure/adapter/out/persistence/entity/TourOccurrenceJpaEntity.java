@@ -11,6 +11,12 @@ import java.time.LocalTime;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: la fotografía de una fila de la tabla tour_occurrences.
+ *
+ * <p>Para qué sirve: le dice a Hibernate cómo se guarda un horario, y sabe convertirse en
+ * TourOccurrence y al revés.
+ */
 @Entity
 @Table(name = "tour_occurrences")
 public class TourOccurrenceJpaEntity {

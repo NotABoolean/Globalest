@@ -14,6 +14,14 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: la fotografía de una fila de la tabla bookings.
+ *
+ * <p>Para qué sirve: le dice a Hibernate qué campo de Java va en qué columna.
+ *
+ * <p>Por dentro: las columnas con updatable = false no se pueden modificar después de crear la
+ * reserva.
+ */
 @Entity
 @Table(name = "bookings")
 public class BookingJpaEntity {
@@ -24,6 +32,8 @@ public class BookingJpaEntity {
 
     @Version
     @Column(nullable = false)
+    // Número que sube en cada cambio. Si dos personas editan la misma fila a la vez, el segundo
+    // guardado falla en lugar de borrar lo que hizo el primero.
     private Long version;
 
     @Column(name = "tour_id", nullable = false, updatable = false)
@@ -76,6 +86,9 @@ public class BookingJpaEntity {
         this.updatedAt = updatedAt;
     }
 
+    /**
+     * Única modificación permitida: el estado y la fecha del cambio.
+     */
     public void updateStatus(BookingStatus status, Instant updatedAt) {
         this.status = status;
         this.updatedAt = updatedAt;

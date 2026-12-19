@@ -4,6 +4,12 @@ import com.sebas.globalest.user.domain.model.AuthTokens;
 
 import java.time.Instant;
 
+/**
+ * Qué es: el JSON con los tokens que recibe el cliente al entrar o renovar.
+ *
+ * <p>Para qué sirve: "Bearer" indica que el access token se envía en la cabecera Authorization de cada
+ * petición.
+ */
 public record AuthTokensResponseDto(
         String tokenType,
         String accessToken,

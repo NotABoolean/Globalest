@@ -6,6 +6,12 @@ import com.sebas.globalest.user.domain.model.User;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Qué es: el JSON que devolvemos con los datos de un usuario.
+ *
+ * <p>Para qué sirve: elige qué se enseña. El hash de la contraseña no está en la lista, así que no
+ * puede escaparse.
+ */
 public record UserResponseDto(
         UUID id,
         String username,

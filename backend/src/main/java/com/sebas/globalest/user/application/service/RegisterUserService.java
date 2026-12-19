@@ -13,6 +13,16 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 
+/**
+ * Qué es: el servicio que da de alta a un usuario nuevo, sea viajero o empresa.
+ *
+ * <p>Para qué sirve: reúne los pasos del registro en un solo sitio, para que el controlador no tenga
+ * que conocerlos.
+ *
+ * <p>Por dentro: convierte la contraseña en un hash, crea el User (que valida sus propias reglas) y lo
+ * guarda. No pregunta antes "¿existe ya este correo?": entre la pregunta y el guardado se podría colar
+ * otro registro. Es la base de datos la que rechaza el repetido.
+ */
 @Service
 public class RegisterUserService implements RegisterUserUseCase {
 
@@ -34,6 +44,7 @@ public class RegisterUserService implements RegisterUserUseCase {
         Objects.requireNonNull(command.email(), "El correo electrónico no puede ser nulo.");
         Objects.requireNonNull(command.rawPassword(), "La contraseña no puede ser nula.");
 
+        // La contraseña real solo existe hasta aquí. A partir de esta línea usamos su hash.
         PasswordHash passwordHash = passwordHasher.hash(command.rawPassword());
         User user = User.register(
                 command.username(),
@@ -46,6 +57,7 @@ public class RegisterUserService implements RegisterUserUseCase {
                 Instant.now(clock)
         );
 
+        // Si el correo o el usuario ya existen, save lanza una excepción "Duplicate...".
         return userRepository.save(user);
     }
 }

@@ -21,10 +21,19 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: la pieza que guarda y busca reservas en PostgreSQL.
+ *
+ * <p>Para qué sirve: cumple lo que pide BookingRepository, de modo que el dominio no sabe nada de la
+ * base de datos.
+ *
+ * <p>Por dentro: incluye el bloqueo que impide vender de más y traduce el error de clave repetida.
+ */
 @Repository
 public class BookingPostgresAdapter implements BookingRepository {
 
     private static final String UK_BOOKINGS_USER_IDEMPOTENCY = "uk_bookings_user_idempotency";
+    // FOR UPDATE es la llave: otra transacción que quiera bloquear la misma fila tiene que esperar.
     private static final String LOCK_TOUR_FOR_BOOKING_SQL =
             "SELECT id, author_id, capacity, price FROM tours WHERE id = :tourId FOR UPDATE";
 
@@ -67,6 +76,10 @@ public class BookingPostgresAdapter implements BookingRepository {
         return springDataBookingRepository.sumSeatsByTourIdAndStatus(tourId, BookingStatus.CONFIRMED);
     }
 
+    /**
+     * Si la reserva ya existe solo actualiza su estado, que es lo único que puede cambiar. Si no, la
+     * crea.
+     */
     @Override
     public Booking save(Booking booking) {
         Objects.requireNonNull(booking, "La reserva no puede ser nula.");
@@ -115,6 +128,10 @@ public class BookingPostgresAdapter implements BookingRepository {
                 .toList();
     }
 
+    /**
+     * Si PostgreSQL rechaza la reserva por clave de idempotencia repetida, lo convierte en una
+     * excepción con significado. Cualquier otro error se devuelve tal cual.
+     */
     private RuntimeException translateConstraintViolation(DataIntegrityViolationException ex) {
         Throwable current = ex;
         while (current != null) {

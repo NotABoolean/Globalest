@@ -2,6 +2,14 @@ package com.sebas.globalest.tour.domain.model;
 
 import java.math.BigDecimal;
 
+/**
+ * Qué es: un recuadro del mapa, definido por dos esquinas.
+ *
+ * <p>Para qué sirve: representa la zona que el usuario ve en pantalla.
+ *
+ * <p>Por dentro: limitación conocida: no admite recuadros que crucen el meridiano 180 (por ejemplo, en
+ * pleno Pacífico).
+ */
 public record GeoBoundingBox(
         BigDecimal minLat,
         BigDecimal minLon,

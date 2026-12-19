@@ -10,6 +10,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio que busca los datos de un usuario por su id.
+ *
+ * <p>Para qué sirve: alimenta la pantalla "mi cuenta".
+ *
+ * <p>Por dentro: pide el usuario al repositorio y, si no está, lanza UserNotFoundException, que el
+ * cliente recibe como un 404.
+ */
 @Service
 @Transactional(readOnly = true)
 public class GetUserProfileService implements GetUserProfileUseCase {

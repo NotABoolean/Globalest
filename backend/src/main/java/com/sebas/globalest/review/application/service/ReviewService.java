@@ -14,6 +14,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio de reseñas.
+ *
+ * <p>Para qué sirve: publica opiniones y calcula la nota media de un tour.
+ *
+ * <p>Por dentro: comprueba que el tour exista y guarda. Que nadie opine dos veces del mismo tour lo
+ * garantiza la base de datos.
+ */
 @Service
 public class ReviewService implements ReviewUseCase {
 

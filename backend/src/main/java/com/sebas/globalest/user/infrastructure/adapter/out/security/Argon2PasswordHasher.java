@@ -9,6 +9,15 @@ import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 
+/**
+ * Qué es: la pieza que protege las contraseñas con el algoritmo Argon2.
+ *
+ * <p>Para qué sirve: si alguien robara la base de datos, no encontraría contraseñas, solo hashes.
+ *
+ * <p>Por dentro: un hash no se puede deshacer. Para comprobar una contraseña se repite el cálculo y se
+ * compara el resultado. Argon2 es lento y gasta memoria a propósito, para que probar millones de
+ * contraseñas salga caro.
+ */
 @Component
 public class Argon2PasswordHasher implements PasswordHasher {
 

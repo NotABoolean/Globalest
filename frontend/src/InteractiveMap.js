@@ -2,12 +2,18 @@ import React, { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 const LEAFLET_CSS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+// Las claves "SRI" son la huella del archivo. Si alguien lo cambiara en el servidor externo, el
+// navegador se negaría a usarlo.
 const LEAFLET_CSS_SRI = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
 const LEAFLET_JS_URL = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
 const LEAFLET_JS_SRI = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
 
 let leafletLoadPromise = null;
 
+/**
+ * Descarga Leaflet, la librería del mapa, la primera vez que hace falta. Guarda la promesa para que
+ * varias llamadas compartan una sola descarga.
+ */
 function ensureLeafletLoaded() {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return Promise.reject(new Error('Leaflet requiere navegador Web.'));
@@ -62,6 +68,11 @@ function ensureLeafletLoaded() {
   return leafletLoadPromise;
 }
 
+/**
+ * Mapa con un pin rojo (centro de la búsqueda), un círculo (radio) y un punto por cada tour. Leaflet
+ * dibuja por su cuenta, fuera de React, así que el mapa se guarda en "refs" y se actualiza a mano
+ * cuando cambian los datos. Solo funciona en el navegador.
+ */
 export default function InteractiveMap({
   lat,
   lon,
@@ -79,11 +90,14 @@ export default function InteractiveMap({
   const onChangePinRef = useRef(onChangePin);
   const onSelectTourRef = useRef(onSelectTour);
 
+  // El mapa se crea una sola vez, pero estas funciones cambian en cada pintado. Guardándolas aquí, el
+  // mapa usa siempre la última versión.
   onChangePinRef.current = onChangePin;
   onSelectTourRef.current = onSelectTour;
 
   const parsedLat = Number(lat);
   const parsedLon = Number(lon);
+  // Si lo escrito no es una coordenada válida, se usa el centro de Madrid.
   const validLat = Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : 40.416775;
   const validLon = Number.isFinite(parsedLon) && parsedLon >= -180 && parsedLon <= 180 ? parsedLon : -3.70379;
   const parsedRadius = Number(radiusMeters);
@@ -94,6 +108,7 @@ export default function InteractiveMap({
       return undefined;
     }
 
+    // Primer efecto: crea el mapa una sola vez y lo destruye al salir de la pantalla.
     let cancelled = false;
     ensureLeafletLoaded()
       .then((L) => {
@@ -171,6 +186,7 @@ export default function InteractiveMap({
     }
 
     const L = window.L;
+    // Segundo efecto: mueve el pin y el círculo cuando cambian el punto o el radio.
     pinMarkerRef.current.setLatLng([validLat, validLon]);
 
     if (validRadius > 0) {
@@ -201,6 +217,7 @@ export default function InteractiveMap({
 
     const L = window.L;
     const layer = toursLayerRef.current;
+    // Tercer efecto: borra los puntos anteriores y pinta los tours nuevos.
     layer.clearLayers();
 
     for (const item of tours || []) {

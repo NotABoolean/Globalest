@@ -8,6 +8,11 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Qué es: la configuración de la documentación de la API (Swagger).
+ *
+ * <p>Para qué sirve: añade a Swagger el botón para pegar el JWT y probar las rutas que exigen sesión.
+ */
 @Configuration
 public class OpenApiConfig {
 

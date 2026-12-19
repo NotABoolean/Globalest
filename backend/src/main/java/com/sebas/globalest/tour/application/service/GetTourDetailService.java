@@ -14,6 +14,15 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio que devuelve la ficha de un tour.
+ *
+ * <p>Para qué sirve: además de mostrarlo, apunta la visita para el historial de "vistos
+ * recientemente".
+ *
+ * <p>Por dentro: lee el tour de PostgreSQL y anota la visita en Redis. Si Redis está caído, la ficha
+ * se muestra igualmente.
+ */
 @Service
 @Transactional(readOnly = true)
 public class GetTourDetailService implements GetTourDetailUseCase {

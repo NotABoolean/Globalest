@@ -12,6 +12,13 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio que cancela una reserva.
+ *
+ * <p>Para qué sirve: libera las plazas sin borrar la reserva, para conservar el historial.
+ *
+ * <p>Por dentro: quién puede cancelar y cuándo lo decide Booking; aquí solo se busca y se guarda.
+ */
 @Service
 public class CancelBookingService implements CancelBookingUseCase {
 

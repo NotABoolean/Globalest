@@ -7,6 +7,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Qué es: el JSON que devolvemos con los datos de una reserva.
+ *
+ * <p>Para qué sirve: decide qué se enseña. La clave de idempotencia se queda dentro.
+ */
 public record BookingResponseDto(
         UUID id,
         UUID tourId,

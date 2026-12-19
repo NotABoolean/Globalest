@@ -15,6 +15,14 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Qué es: las dos herramientas para trabajar con JWT: una los firma y otra los comprueba.
+ *
+ * <p>Para qué sirve: la primera se usa al iniciar sesión y la segunda en cada petición con token.
+ *
+ * <p>Por dentro: las dos usan la misma clave secreta (HS256). La segunda revisa la firma, la caducidad
+ * y que el token lo haya emitido Globalest.
+ */
 @Configuration
 @EnableConfigurationProperties(JwtProperties.class)
 public class JwtCodecConfig {

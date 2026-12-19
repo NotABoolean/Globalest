@@ -5,6 +5,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
+/**
+ * Qué es: los ajustes de los tokens, leídos de application.properties.
+ *
+ * <p>Para qué sirve: reúne la clave secreta, el emisor y cuánto dura cada token.
+ *
+ * <p>Por dentro: si la clave es corta o falta un dato, la aplicación no arranca. Es mejor enterarse al
+ * arrancar que funcionar de forma insegura.
+ */
 @ConfigurationProperties(prefix = "globalest.security.jwt")
 public record JwtProperties(
         String secret,

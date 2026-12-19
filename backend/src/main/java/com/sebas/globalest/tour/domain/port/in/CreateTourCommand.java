@@ -8,6 +8,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: la "hoja de datos" que viaja del controlador al servicio para crear un tour.
+ *
+ * <p>Para qué sirve: el autor y su rol salen del JWT, no del formulario, para que nadie publique en
+ * nombre de otro.
+ */
 public record CreateTourCommand(
         UUID authorId,
         AuthorRole authorRole,

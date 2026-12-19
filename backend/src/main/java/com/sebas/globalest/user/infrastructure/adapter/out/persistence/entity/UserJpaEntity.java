@@ -14,6 +14,15 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: la fotografía de una fila de la tabla users.
+ *
+ * <p>Para qué sirve: le dice a Hibernate qué campo de Java va en qué columna.
+ *
+ * <p>Por dentro: está separada de User a propósito: si cambia la tabla, las reglas del negocio no se
+ * enteran. Las tablas las crean las migraciones de Flyway; Hibernate solo comprueba que columnas y
+ * campos encajen.
+ */
 @Entity
 @Table(
         name = "users",
@@ -30,6 +39,8 @@ public class UserJpaEntity {
 
     @Version
     @Column(nullable = false)
+    // Número que sube en cada cambio. Si dos personas editan la misma fila a la vez, el segundo
+    // guardado falla en lugar de borrar lo que hizo el primero.
     private Long version;
 
     @Column(nullable = false, length = 50)
@@ -60,6 +71,7 @@ public class UserJpaEntity {
     @Column(name = "updated_on", nullable = false)
     private Instant updatedOn;
 
+    // Hibernate necesita este constructor vacío para crear el objeto antes de rellenarlo.
     protected UserJpaEntity() {
     }
 

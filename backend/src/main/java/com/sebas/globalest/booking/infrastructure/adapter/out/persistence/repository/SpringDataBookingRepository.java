@@ -11,6 +11,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: las consultas a la tabla bookings.
+ *
+ * <p>Para qué sirve: Spring crea las sencillas a partir del nombre del método.
+ *
+ * <p>Por dentro: coalesce(sum(...), 0) devuelve 0 cuando aún no hay reservas; sin él devolvería null.
+ */
 public interface SpringDataBookingRepository extends JpaRepository<BookingJpaEntity, UUID> {
 
     @Query("select coalesce(sum(b.seats), 0) from BookingJpaEntity b where b.tourId = :tourId and b.status = :status")

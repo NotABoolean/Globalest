@@ -14,6 +14,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Qué es: el controlador de la sesión (/api/v1/auth).
+ *
+ * <p>Para qué sirve: ofrece tres acciones: entrar (login), renovar (refresh) y salir (logout).
+ *
+ * <p>Por dentro: cada método pasa los datos a su caso de uso y convierte el resultado en una respuesta
+ * HTTP.
+ */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {

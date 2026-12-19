@@ -11,6 +11,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 
+/**
+ * Qué es: el servicio que publica un tour nuevo.
+ *
+ * <p>Para qué sirve: une los datos del formulario con la fecha actual y guarda el resultado.
+ *
+ * <p>Por dentro: Tour.create valida todas las reglas; aquí solo se coordina el proceso.
+ */
 @Service
 public class CreateTourService implements CreateTourUseCase {
 

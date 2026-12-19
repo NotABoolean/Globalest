@@ -5,6 +5,12 @@ import com.sebas.globalest.shared.domain.UuidV7;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Qué es: una reseña: una nota del 1 al 5 y, si se quiere, un comentario.
+ *
+ * <p>Para qué sirve: garantiza que la nota es válida y que el comentario no pasa de 1000 caracteres.
+ * Un comentario en blanco se guarda como null.
+ */
 public record Review(
         UUID id,
         UUID tourId,

@@ -5,6 +5,13 @@ import com.sebas.globalest.review.domain.model.Review;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: lo que el dominio necesita para guardar y consultar reseñas.
+ *
+ * <p>Para qué sirve: el dominio no sabe que detrás hay PostgreSQL.
+ *
+ * <p>Por dentro: la implementa ReviewPostgresAdapter.
+ */
 public interface ReviewRepository {
     boolean tourExists(UUID tourId);
     Review save(Review review);

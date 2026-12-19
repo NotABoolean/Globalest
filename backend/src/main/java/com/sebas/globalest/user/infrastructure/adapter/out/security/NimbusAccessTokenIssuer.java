@@ -15,6 +15,16 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.Objects;
 
+/**
+ * Qué es: la pieza que fabrica los JWT de acceso.
+ *
+ * <p>Para qué sirve: con él, el cliente demuestra quién es sin que consultemos la base de datos en
+ * cada petición.
+ *
+ * <p>Por dentro: escribe los datos (id, correo, usuario, rol y caducidad) y los firma con la clave
+ * secreta. El contenido se puede leer, pero si alguien lo cambia la firma deja de encajar. Por eso
+ * nunca debe llevar datos secretos.
+ */
 @Component
 public class NimbusAccessTokenIssuer implements AccessTokenIssuer {
 

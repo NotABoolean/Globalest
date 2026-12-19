@@ -6,6 +6,15 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: un usuario de Globalest, con sus datos y sus reglas.
+ *
+ * <p>Para qué sirve: es imposible tener en memoria un usuario incorrecto: si falta algo obligatorio,
+ * el constructor lanza un error y el objeto no llega a existir.
+ *
+ * <p>Por dentro: es Java puro, sin Spring ni base de datos. Todo pasa por el mismo constructor, tanto
+ * al registrar a alguien como al leerlo de PostgreSQL, así que las reglas se aplican siempre.
+ */
 public class User {
     private final UUID id;
     private String username;
@@ -47,6 +56,10 @@ public class User {
         this.updatedOn = updatedOn;
     }
 
+    /**
+     * Crea un usuario nuevo: le pone un id y usa la misma fecha como creación y última modificación.
+     * El constructor se reserva para cuando el usuario ya existe y solo lo estamos leyendo.
+     */
     // register, se nutre de UuidV7, Email, PasswordHash, Role e Instant para enviar (User) a -> RegisterUserService
     public static User register(String username, String firstName,
                                 String lastName, String secondLastName,
@@ -106,11 +119,17 @@ public class User {
         return updatedOn;
     }
 
+    /**
+     * Cambia el correo. La validación la hace Email al crearse.
+     */
     // changeEmail, se nutre de String (rawEmail) y Email para enviar (void / muta this.email) a -> consumidores del dominio User (verificado en UserTest)
     public void changeEmail(String rawEmail) {
         this.email = new Email(rawEmail);
     }
 
+    /**
+     * Cambia la contraseña. Solo acepta un hash, así que aquí nunca entra la contraseña real.
+     */
     // changePassword, se nutre de PasswordHash para enviar (void / muta this.passwordHash) a -> consumidores del dominio User (método de actualización de contraseña)
     public void changePassword(PasswordHash passwordHash) {
         if (passwordHash == null) {
@@ -119,6 +138,9 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
+    /**
+     * Dos usuarios son el mismo si tienen el mismo id, aunque hayan cambiado de correo o de nombre.
+     */
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof User user)) return false;

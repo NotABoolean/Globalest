@@ -16,11 +16,22 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio de búsqueda de tours.
+ *
+ * <p>Para qué sirve: busca alrededor de un punto, dentro de un recuadro del mapa, en todo el mundo o
+ * por autor.
+ *
+ * <p>Por dentro: PostgreSQL resuelve la parte geográfica y Java aplica después el filtro de texto
+ * (palabras, categorías, autor).
+ */
 @Service
 @Transactional(readOnly = true)
 public class FindToursByRegionService implements FindToursByRegionUseCase {
 
     public static final int MAX_LIMIT = 100;
+    // Como mucho se revisan 200 tours por búsqueda con texto. Límite conocido: si hay más, alguno que
+    // encaje puede quedarse fuera.
     private static final int MAX_FILTER_CANDIDATES = 200;
 
     private final TourRepository tourRepository;
@@ -35,6 +46,11 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         return findNearby(query, TourSearchFilter.empty(), limit);
     }
 
+    /**
+     * Busca tours alrededor de un punto. Sin texto, devuelve lo que diga PostgreSQL. Con texto, pide
+     * más tours de los necesarios, porque el filtro descartará algunos, y se queda con los primeros
+     * que encajen.
+     */
     @Override
     public List<TourWithDistance> findNearby(GeoRadiusQuery query, TourSearchFilter filter, int limit) {
         Objects.requireNonNull(query, "La consulta geoespacial por radio es obligatoria.");
@@ -64,6 +80,9 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         return findInBoundingBox(box, TourSearchFilter.empty(), limit);
     }
 
+    /**
+     * Busca los tours que caen dentro del recuadro del mapa que se está viendo.
+     */
     @Override
     public List<Tour> findInBoundingBox(GeoBoundingBox box, TourSearchFilter filter, int limit) {
         Objects.requireNonNull(box, "El área del mapa (Bounding Box) es obligatoria.");
@@ -78,6 +97,9 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         return applyFilter(candidates, effectiveFilter, limit);
     }
 
+    /**
+     * Busca en todo el mundo, sin tener en cuenta la ubicación.
+     */
     @Override
     public List<Tour> searchGlobal(TourSearchFilter filter, int limit) {
         validateLimit(limit);
@@ -98,6 +120,10 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         return tourRepository.findByAuthorId(authorId, limit);
     }
 
+    /**
+     * Traduce ids de autor a nombres de usuario en una sola consulta. Pedirlos uno a uno haría una
+     * consulta por cada tour.
+     */
     @Override
     public Map<UUID, String> resolveAuthorUsernames(Collection<UUID> authorIds) {
         if (authorIds == null || authorIds.isEmpty()) {
@@ -113,6 +139,9 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         return tourRepository.findAuthorUsernamesByIds(distinctIds);
     }
 
+    /**
+     * Se queda con los tours que cumplen el filtro de texto, hasta llegar al límite.
+     */
     private List<Tour> applyFilter(List<Tour> candidates, TourSearchFilter filter, int limit) {
         if (candidates.isEmpty()) {
             return List.of();
@@ -126,6 +155,10 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
                 .toList();
     }
 
+    /**
+     * Cuántos tours traer antes de filtrar: cuatro veces los pedidos, con un mínimo de 100 y un máximo
+     * de 200.
+     */
     private static int computeCandidateLimit(int limit) {
         return Math.min(MAX_FILTER_CANDIDATES, Math.max(limit * 4, 100));
     }

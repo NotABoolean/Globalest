@@ -15,6 +15,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio que gestiona los horarios de un tour.
+ *
+ * <p>Para qué sirve: permite añadir horarios y consultarlos.
+ *
+ * <p>Por dentro: para añadir comprueba que quien lo pide sea el autor del tour. Consultar está abierto
+ * a todos.
+ */
 @Service
 public class ManageTourOccurrencesService implements ManageTourOccurrencesUseCase {
 

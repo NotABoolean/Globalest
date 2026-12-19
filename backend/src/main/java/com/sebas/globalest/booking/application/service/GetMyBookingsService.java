@@ -10,6 +10,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: el servicio que lista las reservas de un usuario.
+ *
+ * <p>Para qué sirve: alimenta la pestaña "Reservas", de la más nueva a la más antigua y con un máximo
+ * de 50.
+ */
 @Service
 @Transactional(readOnly = true)
 public class GetMyBookingsService implements GetMyBookingsUseCase {

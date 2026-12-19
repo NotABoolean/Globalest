@@ -15,6 +15,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: el JSON que envía el cliente para publicar un tour.
+ *
+ * <p>Para qué sirve: las anotaciones hacen un primer filtro con mensajes claros por campo. Las reglas
+ * de verdad están en Tour.
+ */
 public record TourRequestDto(
         @NotBlank(message = "El nombre del tour es obligatorio.")
         @Size(max = 150, message = "El nombre no puede superar los 150 caracteres.")

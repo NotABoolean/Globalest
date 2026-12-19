@@ -14,6 +14,14 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Qué es: la fotografía de una fila de la tabla reviews.
+ *
+ * <p>Para qué sirve: le dice a Hibernate qué campo de Java va en qué columna.
+ *
+ * <p>Por dentro: el id lo ponemos nosotros, así que Spring no puede saber si la reseña es nueva. isNew
+ * se lo aclara y ahorra una consulta previa.
+ */
 @Entity
 @Table(name = "reviews")
 public class ReviewJpaEntity implements Persistable<UUID> {

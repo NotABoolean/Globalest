@@ -13,6 +13,14 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: el ayudante que averigua quién está mirando.
+ *
+ * <p>Para qué sirve: da una identidad anónima a los visitantes sin cuenta.
+ *
+ * <p>Por dentro: con JWT usa el id del usuario. Sin él, usa el id de una cookie que dura 30 días, y si
+ * no hay cookie la crea.
+ */
 final class GuestViewerSupport {
 
     static final String GUEST_COOKIE_NAME = "globalest_guest_id";
@@ -21,6 +29,9 @@ final class GuestViewerSupport {
     private GuestViewerSupport() {
     }
 
+    /**
+     * Devuelve siempre una identidad: la del usuario, la de la cookie o una nueva.
+     */
     // resolveOrCreateViewer, se nutre de Jwt, UuidV7, HttpServletRequest y HttpServletResponse para enviar (ViewerId) a -> TourController y GuestViewerSupport
     static ViewerId resolveOrCreateViewer(
             Jwt jwt,
@@ -39,6 +50,9 @@ final class GuestViewerSupport {
         return new ViewerId.GuestViewer(guestId);
     }
 
+    /**
+     * Igual que la anterior, pero si el invitado es nuevo devuelve vacío: no puede tener historial.
+     */
     // resolveExistingOrInitGuestCookie, se nutre de Jwt, UuidV7, HttpServletRequest y HttpServletResponse para enviar (Optional<ViewerId>) a -> TourController
     static Optional<ViewerId> resolveExistingOrInitGuestCookie(
             Jwt jwt,
@@ -73,6 +87,10 @@ final class GuestViewerSupport {
         }
     }
 
+    /**
+     * Escribe la cookie. httpOnly impide que el JavaScript de la página la lea, y secure la limita a
+     * HTTPS cuando la web ya usa HTTPS.
+     */
     // writeGuestCookie, se nutre de UUID, ResponseCookie, HttpServletRequest y HttpServletResponse para enviar (void) a -> GuestViewerSupport (cabecera Set-Cookie en HttpServletResponse)
     private static void writeGuestCookie(UUID guestId, HttpServletRequest request, HttpServletResponse response) {
         ResponseCookie cookie = ResponseCookie.from(GUEST_COOKIE_NAME, guestId.toString())

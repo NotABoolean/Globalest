@@ -15,6 +15,13 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Qué es: el servicio de "vistos recientemente".
+ *
+ * <p>Para qué sirve: devuelve los últimos tours que ha abierto una persona, con o sin cuenta.
+ *
+ * <p>Por dentro: Redis guarda el orden (solo ids) y PostgreSQL los datos de cada tour.
+ */
 @Service
 @Transactional(readOnly = true)
 public class GetTourHistoryService implements GetTourHistoryUseCase {
@@ -45,6 +52,8 @@ public class GetTourHistoryService implements GetTourHistoryUseCase {
         Map<UUID, Tour> toursById = tourRepository.findAllByIds(recentIds).stream()
                 .collect(Collectors.toMap(Tour::getId, Function.identity()));
 
+        // PostgreSQL devuelve los tours en cualquier orden, así que recorremos los ids de Redis para
+        // recuperar el orden de visita. Los tours que ya no existen se saltan.
         return recentIds.stream()
                 .map(toursById::get)
                 .filter(Objects::nonNull)

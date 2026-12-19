@@ -4,6 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Qué es: lo que el usuario escribió en el buscador, ya separado por tipos.
+ *
+ * <p>Para qué sirve: permite buscar al estilo de Google. Ejemplo: tapas "casco antiguo" -caro gastro*
+ * cat:cultura user:ana.
+ *
+ * <p>Por dentro: parse trocea el texto y lo reparte en listas; matches comprueba si un tour las cumple
+ * todas. No se usan expresiones regulares hechas con el texto del usuario a propósito: un texto
+ * malicioso podría dejar el servidor bloqueado calculando.
+ */
 public record TourSearchFilter(
         List<String> requiredTerms,
         List<String> requiredPhrases,
@@ -34,6 +44,10 @@ public record TourSearchFilter(
         return EMPTY;
     }
 
+    /**
+     * Convierte el texto del buscador en un filtro. Suma también la categoría y el autor si llegan en
+     * campos aparte.
+     */
     // parse, se nutre de SearchTextNormalizer para enviar (TourSearchFilter) a -> TourController y FindToursByRegionService
     public static TourSearchFilter parse(String rawQuery, String rawCategory, String rawAuthor) {
         if (rawQuery != null && rawQuery.length() > MAX_QUERY_LENGTH) {
@@ -100,6 +114,10 @@ public record TourSearchFilter(
                 && authorFilters.isEmpty();
     }
 
+    /**
+     * Responde si un tour cumple el filtro. En cuanto una condición falla devuelve false y deja de
+     * mirar.
+     */
     // matches, se nutre de Tour, authorUsername y SearchTextNormalizer para enviar (boolean) a -> FindToursByRegionService
     public boolean matches(Tour tour, String authorUsername) {
         Objects.requireNonNull(tour, "El tour no puede ser nulo.");
@@ -154,6 +172,10 @@ public record TourSearchFilter(
         return true;
     }
 
+    /**
+     * Recorre el texto de izquierda a derecha. Lo que va entre comillas se toma como frase exacta; el
+     * resto se corta por espacios. Si falta la comilla de cierre, la frase llega hasta el final.
+     */
     private static void parseQueryTokens(
             String rawQuery,
             List<String> requiredTerms,
@@ -212,6 +234,12 @@ public record TourSearchFilter(
         }
     }
 
+    /**
+     * Decide qué significa cada palabra según cómo empieza:
+     *
+     * <p>una arroba o user: busca por autor; cat:cultura, por categoría; -caro descarta los que la
+     * contengan; gastro* usa el asterisco como comodín; cualquier otra palabra tiene que aparecer.
+     */
     private static void classifyToken(
             String token,
             List<String> requiredTerms,
@@ -270,6 +298,9 @@ public record TourSearchFilter(
         }
     }
 
+    /**
+     * Parte la palabra por los asteriscos: "cas*anti*" se convierte en "cas" y "anti".
+     */
     private static List<String> splitWildcardSegments(String token) {
         List<String> segments = new ArrayList<>();
         int start = 0;
@@ -290,6 +321,10 @@ public record TourSearchFilter(
         }
     }
 
+    /**
+     * Comprueba que los trozos aparecen en ese orden. Cada uno se busca a partir de donde terminó el
+     * anterior.
+     */
     private static boolean matchesWildcardSegments(String searchableText, List<String> segments) {
         int fromIndex = 0;
         for (String segment : segments) {
@@ -302,6 +337,9 @@ public record TourSearchFilter(
         return true;
     }
 
+    /**
+     * Junta nombre, descripción, categorías y autor en un solo texto donde buscar.
+     */
     private static String buildSearchableText(Tour tour, String normalizedAuthor) {
         var sb = new StringBuilder();
         sb.append(SearchTextNormalizer.normalize(tour.getName()));

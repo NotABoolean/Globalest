@@ -9,6 +9,12 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Qué es: las consultas a la tabla reviews.
+ *
+ * <p>Para qué sirve: Spring crea las sencillas a partir del nombre del método; la nota media lleva su
+ * propia consulta.
+ */
 public interface SpringDataReviewRepository extends JpaRepository<ReviewJpaEntity, UUID> {
 
     List<ReviewJpaEntity> findByTourIdOrderByCreatedAtDesc(UUID tourId, Limit limit);

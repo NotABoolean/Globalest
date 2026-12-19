@@ -42,6 +42,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Qué es: el controlador que atiende las peticiones sobre tours (/api/v1/tours).
+ *
+ * <p>Para qué sirve: traduce entre HTTP y los casos de uso: publicar, buscar, ver la ficha, historial
+ * y horarios.
+ *
+ * <p>Por dentro: buscar y ver está abierto a todos; publicar exige sesión. A los invitados se les da
+ * una cookie para poder recordar su historial.
+ */
 @RestController
 @RequestMapping("/api/v1/tours")
 public class TourController {
@@ -66,6 +75,9 @@ public class TourController {
         this.manageTourOccurrencesUseCase = manageTourOccurrencesUseCase;
     }
 
+    /**
+     * Publica un tour. El autor y su rol se leen del JWT, nunca del JSON recibido.
+     */
     // create, se nutre de Jwt, TourRequestDto, CreateTourUseCase y TourResponseDto para enviar (ResponseEntity<TourResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/tours)
     @PostMapping
     public ResponseEntity<TourResponseDto> create(
@@ -90,6 +102,9 @@ public class TourController {
                 .body(TourResponseDto.from(created));
     }
 
+    /**
+     * Tours alrededor de un punto, con su distancia. "q" es el texto del buscador.
+     */
     // findNearby, se nutre de GuestViewerSupport, GeoRadiusQuery, FindToursByRegionUseCase y NearbyTourResponseDto para enviar (ResponseEntity<List<NearbyTourResponseDto>>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/nearby)
     @GetMapping("/nearby")
     public ResponseEntity<List<NearbyTourResponseDto>> findNearby(
@@ -119,6 +134,9 @@ public class TourController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Tours dentro del recuadro visible del mapa.
+     */
     // findInBoundingBox, se nutre de GuestViewerSupport, GeoBoundingBox, FindToursByRegionUseCase y TourResponseDto para enviar (ResponseEntity<List<TourResponseDto>>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/bbox)
     @GetMapping("/bbox")
     public ResponseEntity<List<TourResponseDto>> findInBoundingBox(
@@ -141,6 +159,9 @@ public class TourController {
         return ResponseEntity.ok(toTourResponses(tours));
     }
 
+    /**
+     * Tours de todo el mundo que encajen con el texto, la categoría o el autor.
+     */
     @GetMapping("/search")
     public ResponseEntity<List<TourResponseDto>> search(
             @RequestParam(required = false) String q,
@@ -158,6 +179,9 @@ public class TourController {
         return ResponseEntity.ok(toTourResponses(tours));
     }
 
+    /**
+     * Los tours publicados por quien hace la petición.
+     */
     @GetMapping("/mine")
     public ResponseEntity<List<TourResponseDto>> findMine(
             @RequestParam(defaultValue = "50") int limit,
@@ -168,6 +192,9 @@ public class TourController {
         return ResponseEntity.ok(toTourResponses(tours));
     }
 
+    /**
+     * Los últimos tours vistos. Un invitado nuevo recibe su cookie y una lista vacía.
+     */
     // getHistory, se nutre de GuestViewerSupport, GetTourHistoryUseCase y TourResponseDto para enviar (ResponseEntity<List<TourResponseDto>>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/history)
     @GetMapping("/history")
     public ResponseEntity<List<TourResponseDto>> getHistory(
@@ -190,6 +217,9 @@ public class TourController {
         return ResponseEntity.ok(toTourResponses(tours));
     }
 
+    /**
+     * La ficha de un tour. Al pedirla, la visita queda apuntada en el historial.
+     */
     // getById, se nutre de GuestViewerSupport, GetTourDetailUseCase y TourResponseDto para enviar (ResponseEntity<TourResponseDto>) a -> Clientes HTTP / Frontend (GET /api/v1/tours/{id})
     @GetMapping("/{id}")
     public ResponseEntity<TourResponseDto> getById(
@@ -206,6 +236,9 @@ public class TourController {
         return ResponseEntity.ok(TourResponseDto.from(tour, authorUsername));
     }
 
+    /**
+     * Añade un horario. Solo puede hacerlo el autor del tour.
+     */
     @PostMapping("/{id}/occurrences")
     public ResponseEntity<OccurrenceResponseDto> addOccurrence(
             @PathVariable UUID id,
@@ -234,6 +267,9 @@ public class TourController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Convierte los tours en JSON y les añade el nombre de su autor.
+     */
     private List<TourResponseDto> toTourResponses(List<Tour> tours) {
         if (tours.isEmpty()) {
             return List.of();
@@ -246,6 +282,9 @@ public class TourController {
                 .toList();
     }
 
+    /**
+     * Saca el id del usuario del JWT. Si falta o no es válido, responde 401.
+     */
     private UUID extractUserId(Jwt jwt) {
         if (jwt == null || jwt.getSubject() == null) {
             throw new InvalidCredentialsException();

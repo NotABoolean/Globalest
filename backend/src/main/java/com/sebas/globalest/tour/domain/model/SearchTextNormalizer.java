@@ -3,6 +3,14 @@ package com.sebas.globalest.tour.domain.model;
 import java.text.Normalizer;
 import java.util.Locale;
 
+/**
+ * Qué es: el limpiador de texto para búsquedas.
+ *
+ * <p>Para qué sirve: hace que "Málaga", "malaga" y "MALAGA" encajen entre sí.
+ *
+ * <p>Por dentro: separa cada letra de su tilde, quita las tildes y pasa a minúsculas. Nota: también
+ * convierte la ñ en n.
+ */
 public final class SearchTextNormalizer {
 
     private SearchTextNormalizer() {

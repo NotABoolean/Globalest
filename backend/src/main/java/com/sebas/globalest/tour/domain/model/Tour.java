@@ -13,6 +13,15 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Qué es: un tour publicado, con sus datos y sus reglas.
+ *
+ * <p>Para qué sirve: es imposible tener en memoria un tour incorrecto: sin nombre, con precio
+ * negativo, sin plazas...
+ *
+ * <p>Por dentro: es Java puro. El constructor revisa cada regla y, si alguna falla, lanza un error y
+ * el objeto no llega a existir.
+ */
 public class Tour {
 
     public static final int MAX_NAME_LENGTH = 150;
@@ -109,6 +118,7 @@ public class Tour {
         if (capacity <= 0) {
             throw new IllegalArgumentException("La capacidad del tour debe ser mayor que cero.");
         }
+        // Regla de negocio: un viajero puede publicar tours, pero no promocionarlos.
         if (promoted && authorRole != AuthorRole.COMPANY) {
             throw new TourPromotionNotAllowedException();
         }
@@ -180,6 +190,10 @@ public class Tour {
         );
     }
 
+    /**
+     * Limpia las categorías: sin tildes, en minúsculas y sin repetidas. Así "Gastronomía" y
+     * "gastronomia" son la misma. Se usa LinkedHashSet porque quita repetidos y conserva el orden.
+     */
     private static List<String> normalizeCategories(List<String> rawCategories) {
         if (rawCategories == null || rawCategories.isEmpty()) {
             return List.of();
@@ -207,6 +221,10 @@ public class Tour {
         return List.copyOf(normalized);
     }
 
+    /**
+     * Revisa las direcciones de las imágenes. Solo acepta http y https, lo que deja fuera direcciones
+     * peligrosas como las que empiezan por "javascript:".
+     */
     private static List<String> normalizeImageUrls(List<String> rawImageUrls) {
         if (rawImageUrls == null || rawImageUrls.isEmpty()) {
             return List.of();
@@ -287,6 +305,9 @@ public class Tour {
         return updatedAt;
     }
 
+    /**
+     * Dos tours son el mismo si tienen el mismo id, aunque cambie su contenido.
+     */
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof Tour tour)) return false;

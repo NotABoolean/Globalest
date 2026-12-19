@@ -21,6 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URI;
 import java.util.UUID;
 
+/**
+ * Qué es: el controlador de las reseñas de un tour (/api/v1/tours/{tourId}/reviews).
+ *
+ * <p>Para qué sirve: leer reseñas es público; publicarlas exige sesión.
+ *
+ * <p>Por dentro: el autor de la reseña sale del JWT, nunca del JSON recibido.
+ */
 @RestController
 @RequestMapping("/api/v1/tours/{tourId}/reviews")
 public class ReviewController {
@@ -52,6 +59,9 @@ public class ReviewController {
         return ResponseEntity.ok(TourReviewsResponseDto.from(reviewUseCase.listByTour(tourId, limit)));
     }
 
+    /**
+     * Saca el id del usuario del JWT. Si falta o no es válido, responde 401.
+     */
     private UUID extractUserId(Jwt jwt) {
         if (jwt == null || jwt.getSubject() == null) {
             throw new InvalidCredentialsException();

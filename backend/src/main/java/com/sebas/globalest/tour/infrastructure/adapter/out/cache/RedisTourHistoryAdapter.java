@@ -16,6 +16,15 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Qué es: el historial de tours vistos, guardado en Redis.
+ *
+ * <p>Para qué sirve: recuerda los últimos 50 tours de cada persona.
+ *
+ * <p>Por dentro: usa una lista ordenada de Redis (ZSET) donde la nota de cada tour es la hora de la
+ * visita. Si vuelves a ver un tour no se repite: solo sube al principio. Caduca a los 90 días, o a los
+ * 30 si es un invitado.
+ */
 @Component
 public class RedisTourHistoryAdapter implements TourHistoryPort {
 
@@ -42,9 +51,12 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
         try {
             String key = keyFor(viewer);
             redisTemplate.opsForZSet().add(key, tourId.toString(), (double) viewedAt.toEpochMilli());
+            // Borra los más antiguos y deja solo los 50 últimos.
             redisTemplate.opsForZSet().removeRange(key, 0, -(MAX_HISTORY_ENTRIES + 1));
             redisTemplate.expire(key, ttlFor(viewer));
         } catch (RedisConnectionFailureException | QueryTimeoutException ex) {
+            // El historial es un extra. Si Redis falla se anota en el log, pero el usuario ve su tour
+            // igualmente.
             log.warn("Redis unavailable while recording tour view for viewer {} and tour {}", viewer.id(), tourId, ex);
         }
     }

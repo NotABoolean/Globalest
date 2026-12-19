@@ -1,5 +1,10 @@
 package com.sebas.globalest.tour.domain.model;
 
+/**
+ * Qué es: una búsqueda del tipo "a menos de X metros de aquí".
+ *
+ * <p>Para qué sirve: limita el radio a 100 km para que nadie pida medio planeta en una consulta.
+ */
 public record GeoRadiusQuery(GeoLocation center, double radiusMeters) {
 
     public static final double MAX_RADIUS_METERS = 100_000.0;

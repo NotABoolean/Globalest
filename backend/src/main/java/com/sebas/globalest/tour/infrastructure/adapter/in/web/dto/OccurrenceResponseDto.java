@@ -6,6 +6,11 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 
+/**
+ * Qué es: el JSON que devolvemos con un horario.
+ *
+ * <p>Para qué sirve: es una copia del horario pensada para el cliente.
+ */
 public record OccurrenceResponseDto(
         UUID id,
         UUID tourId,
