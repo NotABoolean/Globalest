@@ -32,6 +32,7 @@ public final class UserPersistenceMapper {
                 user.getEmail().value(),
                 user.getPasswordHash().value(),
                 user.getRole(),
+                user.getCompanyName(),
                 user.getCreatedOn(),
                 user.getUpdatedOn()
         );
@@ -51,6 +52,7 @@ public final class UserPersistenceMapper {
                 new Email(entity.getEmail()),
                 new PasswordHash(entity.getPasswordHash()),
                 entity.getRole(),
+                entity.getCompanyName(),
                 entity.getCreatedOn(),
                 entity.getUpdatedOn()
         );

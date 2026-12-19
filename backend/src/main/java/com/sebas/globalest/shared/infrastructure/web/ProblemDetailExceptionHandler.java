@@ -9,6 +9,7 @@ import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.tour.domain.exception.InvalidImageException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
+import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUserDataException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
@@ -53,14 +54,16 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     private static final String ERROR_TYPE_BASE = "https://api.globalest.com/errors/";
 
     /**
-     * Datos repetidos al registrarse: responde 409 e indica cuál era el repetido (correo o usuario).
+     * Datos repetidos al registrarse: responde 409 e indica cuál era el repetido (correo, usuario o
+     * empresa).
      */
-    // handleDuplicateUserData, se nutre de DuplicateUserDataException (DuplicateEmailException/DuplicateUsernameException) y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de RegisterUserService y UserPostgresAdapter vía UserController)
+    // handleDuplicateUserData, se nutre de DuplicateUserDataException (DuplicateEmailException/DuplicateUsernameException/DuplicateCompanyNameException) y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de RegisterUserService y UserPostgresAdapter vía UserController)
     @ExceptionHandler(DuplicateUserDataException.class)
     public ProblemDetail handleDuplicateUserData(DuplicateUserDataException ex) {
         String errorCode = switch (ex) {
             case DuplicateEmailException _ -> "DUPLICATE_EMAIL";
             case DuplicateUsernameException _ -> "DUPLICATE_USERNAME";
+            case DuplicateCompanyNameException _ -> "DUPLICATE_COMPANY_NAME";
             default -> "DUPLICATE_USER_DATA";
         };
         return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), errorCode);
@@ -163,7 +166,7 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     }
 
     /**
-     * Una regla del dominio no se cumple, por ejemplo un radio de búsqueda negativo: responde 400.
+     * Una regla del dominio no se cumple, por ejemplo una empresa sin nombre: responde 400.
      */
     // handleIllegalArgument, se nutre de IllegalArgumentException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de validación de dominio/servicios en UserController, AuthController y TourController)
     @ExceptionHandler(IllegalArgumentException.class)

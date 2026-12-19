@@ -160,6 +160,7 @@ class TourPostgresAdapterIntegrationTest {
                 new Email(email),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
                 role,
+                role == Role.COMPANY ? "Test Company " + username : null,
                 Instant.parse("2026-12-17T11:00:00Z")
         );
         return userRepository.save(user);

@@ -7,7 +7,8 @@ import com.sebas.globalest.user.domain.model.Role;
 /**
  * Qué es: la "hoja de datos" que viaja del controlador al servicio de registro.
  *
- * <p>Para qué sirve: agrupa todo lo necesario para crear un usuario.
+ * <p>Para qué sirve: agrupa todo lo necesario para crear un usuario. companyName llega tal como se
+ * escribió; lo limpia User.
  */
 public record RegisterUserCommand(
         String username,
@@ -16,5 +17,6 @@ public record RegisterUserCommand(
         String secondLastName,
         Email email,
         Password rawPassword,
-        Role role
+        Role role,
+        String companyName
 ) {}

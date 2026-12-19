@@ -168,6 +168,10 @@ class TourIntegrationTest {
         return jsonMapper.readTree(response.body()).get("id").asString();
     }
 
+    private static String companyNameJson(String role, String username) {
+        return "COMPANY".equals(role) ? "\"Test Company " + username + "\"" : "null";
+    }
+
     private String registerAndLogin(HttpClient client, String username, String email, String role) throws Exception {
         HttpResponse<String> registerResponse = postJson(client, "/api/v1/users/register", """
                 {
@@ -176,9 +180,10 @@ class TourIntegrationTest {
                   "lastName": "User",
                   "email": "%s",
                   "password": "Globalest2026!",
-                  "role": "%s"
+                  "role": "%s",
+                  "companyName": %s
                 }
-                """.formatted(username, email, role), null);
+                """.formatted(username, email, role, companyNameJson(role, username)), null);
         assertThat(registerResponse.statusCode()).isEqualTo(201);
 
         HttpResponse<String> loginResponse = postJson(client, "/api/v1/auth/login", """

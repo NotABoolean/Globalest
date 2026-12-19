@@ -30,6 +30,7 @@ class UserPersistenceMapperTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
                 Role.TRAVELER,
+                null,
                 createdOn,
                 updatedOn
         );
@@ -49,12 +50,13 @@ class UserPersistenceMapperTest {
         assertThat(mapped.getEmail()).isEqualTo(original.getEmail());
         assertThat(mapped.getPasswordHash()).isEqualTo(original.getPasswordHash());
         assertThat(mapped.getRole()).isEqualTo(original.getRole());
+        assertThat(mapped.getCompanyName()).isNull();
         assertThat(mapped.getCreatedOn()).isEqualTo(original.getCreatedOn());
         assertThat(mapped.getUpdatedOn()).isEqualTo(original.getUpdatedOn());
     }
 
     @Test
-    @DisplayName("Ida y vuelta debe conservar secondLastName nulo")
+    @DisplayName("Ida y vuelta debe conservar secondLastName nulo y companyName de una cuenta COMPANY")
     void shouldPreserveNullOptionalFieldsOnRoundTrip() {
         Instant now = Instant.parse("2026-12-17T09:00:00Z");
         var original = new User(
@@ -66,6 +68,7 @@ class UserPersistenceMapperTest {
                 new Email("agency@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$otherhash"),
                 Role.COMPANY,
+                "Global Tours S.L.",
                 now,
                 now
         );
@@ -76,6 +79,8 @@ class UserPersistenceMapperTest {
         assertThat(mapped).isNotNull();
         assertThat(mapped.getSecondLastName()).isNull();
         assertThat(mapped.getRole()).isEqualTo(Role.COMPANY);
+        assertThat(entity.getCompanyName()).isEqualTo("global tours s.l.");
+        assertThat(mapped.getCompanyName()).isEqualTo("global tours s.l.");
     }
 
     @Test

@@ -130,6 +130,57 @@ class UserRegistrationConcurrencyTest {
     }
 
     @Test
+    @DisplayName("Dos empresas simultáneas llamadas \"Llama\" y \"  LLAMA \" deben devolver un 201 y un 409 DUPLICATE_COMPANY_NAME")
+    void shouldHandleConcurrentDuplicateCompanyNameRegistration() {
+        var url = URI.create("http://localhost:" + port + "/api/v1/users/register");
+        var payload1 = """
+                {
+                  "username": "llama_one",
+                  "firstName": "Llama",
+                  "lastName": "Uno",
+                  "email": "llama1@globalest.com",
+                  "password": "Globalest2026!",
+                  "role": "COMPANY",
+                  "companyName": "Llama"
+                }
+                """;
+        var payload2 = """
+                {
+                  "username": "llama_two",
+                  "firstName": "Llama",
+                  "lastName": "Dos",
+                  "email": "llama2@globalest.com",
+                  "password": "Globalest2026!",
+                  "role": "COMPANY",
+                  "companyName": "  LLAMA "
+                }
+                """;
+
+        var client = HttpClient.newHttpClient();
+        var barrier = new CyclicBarrier(2);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var req1 = CompletableFuture.supplyAsync(() -> sendAtBarrier(client, url, payload1, barrier), executor);
+            var req2 = CompletableFuture.supplyAsync(() -> sendAtBarrier(client, url, payload2, barrier), executor);
+
+            List<HttpResponse<String>> responses = List.of(req1.join(), req2.join());
+
+            assertThat(responses).extracting(HttpResponse::statusCode)
+                    .containsExactlyInAnyOrder(201, 409);
+
+            HttpResponse<String> conflictResponse = responses.stream()
+                    .filter(r -> r.statusCode() == 409)
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(conflictResponse.body()).contains("DUPLICATE_COMPANY_NAME");
+            assertThat(springDataUserRepository.findAll().stream()
+                    .filter(u -> "llama".equals(u.getCompanyName())))
+                    .hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("Payload de registro inválido debe devolver 400 VALIDATION_ERROR con violations en ProblemDetail")
     void shouldReturn400ProblemDetailOnInvalidRegistrationPayload() throws Exception {
         var url = URI.create("http://localhost:" + port + "/api/v1/users/register");

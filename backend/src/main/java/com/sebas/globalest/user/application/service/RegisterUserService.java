@@ -20,8 +20,8 @@ import java.util.Objects;
  * que conocerlos.
  *
  * <p>Por dentro: convierte la contraseña en un hash, crea el User (que valida sus propias reglas) y lo
- * guarda. No pregunta antes "¿existe ya este correo?": entre la pregunta y el guardado se podría colar
- * otro registro. Es la base de datos la que rechaza el repetido.
+ * guarda. No pregunta antes "¿existe ya este correo o esta empresa?": entre la pregunta y el guardado
+ * se podría colar otro registro. Es la base de datos la que rechaza el repetido.
  */
 @Service
 public class RegisterUserService implements RegisterUserUseCase {
@@ -54,10 +54,11 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.email(),
                 passwordHash,
                 command.role(),
+                command.companyName(),
                 Instant.now(clock)
         );
 
-        // Si el correo o el usuario ya existen, save lanza una excepción "Duplicate...".
+        // Si el correo, el usuario o la empresa ya existen, save lanza una excepción "Duplicate...".
         return userRepository.save(user);
     }
 }

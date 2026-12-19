@@ -42,7 +42,11 @@ public record RegisterUserRequestDto(
         String password,
 
         @NotNull(message = "El rol es obligatorio.")
-        Role role
+        Role role,
+
+        // Obligatorio solo cuando role = COMPANY; la invariante vive en el dominio (User).
+        @Size(max = 150, message = "El nombre de la empresa no puede superar 150 caracteres.")
+        String companyName
 ) {
     /**
      * Convierte el JSON en el objeto que entiende el servicio. Aquí los textos sueltos pasan a ser
@@ -57,7 +61,8 @@ public record RegisterUserRequestDto(
                 secondLastName,
                 new com.sebas.globalest.user.domain.model.Email(email),
                 new Password(password),
-                role
+                role,
+                companyName
         );
     }
 }

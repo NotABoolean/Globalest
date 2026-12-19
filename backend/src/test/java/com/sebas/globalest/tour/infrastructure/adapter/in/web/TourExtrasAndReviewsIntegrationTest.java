@@ -117,6 +117,10 @@ class TourExtrasAndReviewsIntegrationTest {
         assertThat(reviewsJson.get("averageRating").asDouble()).isEqualTo(5.0);
     }
 
+    private static String companyNameJson(String role, String username) {
+        return "COMPANY".equals(role) ? "\"Test Company " + username + "\"" : "null";
+    }
+
     private String registerAndLogin(String username, String email, String role) throws Exception {
         HttpResponse<String> reg = postJson("/api/v1/users/register", """
                 {
@@ -125,9 +129,10 @@ class TourExtrasAndReviewsIntegrationTest {
                   "lastName": "User",
                   "email": "%s",
                   "password": "Globalest2026!",
-                  "role": "%s"
+                  "role": "%s",
+                  "companyName": %s
                 }
-                """.formatted(username, email, role), null);
+                """.formatted(username, email, role, companyNameJson(role, username)), null);
         assertThat(reg.statusCode()).isEqualTo(201);
 
         HttpResponse<String> login = postJson("/api/v1/auth/login", """

@@ -1,5 +1,6 @@
 package com.sebas.globalest.user.infrastructure.adapter.out.persistence;
 
+import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
 import com.sebas.globalest.user.domain.model.Email;
@@ -31,6 +32,7 @@ public class UserPostgresAdapter implements UserRepository {
     // migraciones: por ellos sabemos qué dato estaba repetido.
     private static final String UK_USERS_EMAIL = "uk_users_email";
     private static final String UK_USERS_USERNAME = "uk_users_username";
+    private static final String UK_USERS_COMPANY_NAME = "uk_users_company_name";
 
     private final SpringDataUserRepository springDataUserRepository;
 
@@ -106,7 +108,7 @@ public class UserPostgresAdapter implements UserRepository {
      * Mira qué restricción saltó y devuelve su excepción. Devuelve null si no es ninguna de las
      * conocidas.
      */
-    // matchConstraint, se nutre de String, User y UK_USERS_EMAIL/UK_USERS_USERNAME para enviar (RuntimeException) a -> UserPostgresAdapter.translateConstraintViolation
+    // matchConstraint, se nutre de String, User y UK_USERS_EMAIL/UK_USERS_USERNAME/UK_USERS_COMPANY_NAME para enviar (RuntimeException) a -> UserPostgresAdapter.translateConstraintViolation
     private RuntimeException matchConstraint(String text, User user) {
         String normalized = text.toLowerCase(Locale.ROOT);
         if (normalized.contains(UK_USERS_EMAIL)) {
@@ -117,6 +119,11 @@ public class UserPostgresAdapter implements UserRepository {
         if (normalized.contains(UK_USERS_USERNAME)) {
             return new DuplicateUsernameException(
                     "Ya existe un usuario registrado con el nombre de usuario: " + user.getUsername()
+            );
+        }
+        if (normalized.contains(UK_USERS_COMPANY_NAME)) {
+            return new DuplicateCompanyNameException(
+                    "Ya existe una empresa registrada con el nombre: " + user.getCompanyName()
             );
         }
         return null;

@@ -113,6 +113,7 @@ export default function App() {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regRole, setRegRole] = useState('TRAVELER');
+  const [regCompanyName, setRegCompanyName] = useState('');
 
   // Token de la sesión actual, o null si eres invitado. La sesión vive solo en memoria: al recargar la
   // página hay que volver a entrar.
@@ -124,7 +125,7 @@ export default function App() {
 
   /**
    * Muestra un error en la barra de avisos, con el código que envía el backend. Por aquí sale, por
-   * ejemplo, INVALID_CREDENTIALS si la contraseña no es correcta.
+   * ejemplo, DUPLICATE_COMPANY_NAME al registrar una empresa repetida.
    */
   function showError(err) {
     const code = err?.code ? ` · ${err.code}` : '';
@@ -412,9 +413,16 @@ export default function App() {
   }
 
   /**
-   * Crea una cuenta. Las reglas las comprueba el backend; si alguna falla, aquí se muestra su mensaje.
+   * Crea una cuenta. Aquí solo se comprueba que una empresa lleve nombre. Que no esté repetido lo
+   * decide el backend, que es el único que conoce todas las empresas.
    */
   async function handleRegister() {
+    const isCompany = regRole === 'COMPANY';
+    const companyName = regCompanyName.trim();
+    if (isCompany && !companyName) {
+      showError(new Error('El nombre de la empresa es obligatorio para cuentas COMPANY.'));
+      return;
+    }
     try {
       const created = await registerUser({
         username: regUsername,
@@ -424,6 +432,7 @@ export default function App() {
         email: regEmail,
         password: regPassword,
         role: regRole,
+        companyName: isCompany ? companyName : null,
       });
       setLoginIdentifier(created.username || created.email);
       setRegPassword('');
@@ -1181,6 +1190,15 @@ export default function App() {
                     </Pressable>
                   ))}
                 </View>
+                {regRole === 'COMPANY' && (
+                  <TextInput
+                    style={styles.input}
+                    value={regCompanyName}
+                    onChangeText={setRegCompanyName}
+                    placeholder="Nombre de la empresa"
+                    maxLength={150}
+                  />
+                )}
                 <Pressable style={styles.primaryBtn} onPress={handleRegister}>
                   <Text style={styles.primaryBtnText}>Crear cuenta</Text>
                 </Pressable>

@@ -19,8 +19,8 @@ public interface UserRepository {
     Optional<User> findByUsernameIgnoreCase(String username);
     Optional<User> findById(UUID id);
     /**
-     * Guarda el usuario. Lanza DuplicateEmailException o DuplicateUsernameException si ese dato ya
-     * pertenece a otra cuenta.
+     * Guarda el usuario. Lanza DuplicateEmailException, DuplicateUsernameException o
+     * DuplicateCompanyNameException si ese dato ya pertenece a otra cuenta.
      */
     User save(User user);
 }

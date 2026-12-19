@@ -192,6 +192,10 @@ class BookingConcurrencyIntegrationTest {
         assertThat(response.body()).contains("SELF_BOOKING_NOT_ALLOWED");
     }
 
+    private static String companyNameJson(String role, String username) {
+        return "COMPANY".equals(role) ? "\"Test Company " + username + "\"" : "null";
+    }
+
     private String registerAndLogin(String username, String email, String role) throws Exception {
         HttpResponse<String> reg = postJson("/api/v1/users/register", """
                 {
@@ -200,9 +204,10 @@ class BookingConcurrencyIntegrationTest {
                   "lastName": "User",
                   "email": "%s",
                   "password": "Globalest2026!",
-                  "role": "%s"
+                  "role": "%s",
+                  "companyName": %s
                 }
-                """.formatted(username, email, role), null, null);
+                """.formatted(username, email, role, companyNameJson(role, username)), null, null);
         assertThat(reg.statusCode()).isEqualTo(201);
 
         HttpResponse<String> login = postJson("/api/v1/auth/login", """

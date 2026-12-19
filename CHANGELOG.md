@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-19 — Rama `docs/simple-code-comments`
+
+### Comentarios en lenguaje sencillo en backend y frontend
+- **Archivos:** todas las clases de `backend/src/main/java/com/sebas/globalest` (módulos `user`, `tour`, `booking`, `review` y `shared`), `frontend/App.js`, `frontend/src/api.js`, `frontend/src/ImageDropBox.js`, `frontend/src/InteractiveMap.js`
+- **Por qué:** Poder entender el proyecto leyendo el código: cada clase explica qué es, para qué sirve y, cuando aporta, cómo funciona por dentro; los pasos delicados (bloqueo de plazas, idempotencia, hash de contraseñas, saneado de imágenes, búsquedas PostGIS) llevan su propia explicación. Solo se añaden comentarios: no cambia ninguna instrucción. Las migraciones V1 a V7 no se comentan porque Flyway detecta cualquier cambio en las ya aplicadas.
+
+## 2026-12-19 — Rama `feat/unique-company-name`
+
+### Nombre de empresa obligatorio en las cuentas COMPANY
+- **Archivos:** `V7__add_users_company_name.sql`, `User.java`, `RegisterUserCommand.java`, `RegisterUserService.java`, `RegisterUserRequestDto.java`, `UserResponseDto.java`, `UserJpaEntity.java`, `UserPersistenceMapper.java`, `UserTestDataBuilder.java`, `frontend/App.js`
+- **Por qué:** Guardar el nombre comercial de cada empresa: es obligatorio para `COMPANY` y no se permite en `TRAVELER`, tanto en el dominio como en PostgreSQL.
+
+### Nombre de empresa único, sin distinguir mayúsculas ni espacios
+- **Archivos:** `V8__unique_users_company_name.sql`, `User.java`, `DuplicateCompanyNameException.java`, `DuplicateUserDataException.java`, `UserJpaEntity.java`, `UserPostgresAdapter.java`, `ProblemDetailExceptionHandler.java`
+- **Por qué:** Impedir dos empresas con el mismo nombre. `User` quita caracteres invisibles y espacios sobrantes y pasa el nombre a minúsculas ("Llama" y "  LLAMA " se guardan como `llama`), y la restricción `uk_users_company_name` de PostgreSQL rechaza el repetido aunque lleguen dos registros a la vez (`409 DUPLICATE_COMPANY_NAME`). Las tildes sí distinguen nombres. Si ya hay empresas repetidas, la V8 falla a propósito para que una persona decida cuál conserva el nombre.
+
+### Pruebas del nombre de empresa único
+- **Archivos:** `UserTest.java`, `RegisterUserServiceTest.java`, `UserControllerTest.java`, `UserPersistenceMapperTest.java`, `UserRegistrationConcurrencyTest.java`, `BookingConcurrencyIntegrationTest.java`, `BookingPostgresAdapterIntegrationTest.java`, `TourExtrasAndReviewsIntegrationTest.java`, `TourIntegrationTest.java`, `TourPostgresAdapterIntegrationTest.java`
+- **Por qué:** Cubrir las variantes de un mismo nombre, el error 409 y dos registros simultáneos, y dar un nombre de empresa distinto a cada cuenta de prueba, porque antes compartían "Test Company". Las pruebas de integración con Docker están pendientes de ejecutar.
+
 ## 2026-12-17 — Rama `feat/private-grafana-observability`
 
 ### Métricas de Redis en Prometheus y Grafana (`redis_exporter`)

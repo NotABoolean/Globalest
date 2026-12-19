@@ -28,7 +28,8 @@ import java.util.UUID;
         name = "users",
         uniqueConstraints = {
                 @UniqueConstraint(name = "uk_users_email", columnNames = "email"),
-                @UniqueConstraint(name = "uk_users_username", columnNames = "username")
+                @UniqueConstraint(name = "uk_users_username", columnNames = "username"),
+                @UniqueConstraint(name = "uk_users_company_name", columnNames = "company_name")
         }
 )
 public class UserJpaEntity {
@@ -65,6 +66,9 @@ public class UserJpaEntity {
     @Column(nullable = false, length = 32)
     private Role role;
 
+    @Column(name = "company_name", length = 150)
+    private String companyName;
+
     @Column(name = "created_on", nullable = false, updatable = false)
     private Instant createdOn;
 
@@ -84,6 +88,7 @@ public class UserJpaEntity {
             String email,
             String passwordHash,
             Role role,
+            String companyName,
             Instant createdOn,
             Instant updatedOn
     ) {
@@ -95,6 +100,7 @@ public class UserJpaEntity {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.companyName = companyName;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
     }
@@ -133,6 +139,10 @@ public class UserJpaEntity {
 
     public Role getRole() {
         return role;
+    }
+
+    public String getCompanyName() {
+        return companyName;
     }
 
     public Instant getCreatedOn() {

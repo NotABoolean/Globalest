@@ -5,6 +5,7 @@ import com.sebas.globalest.shared.infrastructure.security.JwtCodecConfig;
 import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
 import com.sebas.globalest.shared.infrastructure.security.SecurityConfig;
 import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
+import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
 import com.sebas.globalest.user.domain.model.Email;
@@ -37,6 +38,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -79,6 +82,7 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
+                null,
                 createdOn,
                 createdOn
         );
@@ -108,6 +112,101 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.role").value("TRAVELER"))
                 .andExpect(jsonPath("$.password").doesNotExist())
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/users/register COMPANY debe propagar companyName al caso de uso y devolverlo en la respuesta")
+    void shouldRegisterCompanyPropagatingCompanyName() throws Exception {
+        UUID id = UuidV7.generate();
+        Instant createdOn = Instant.parse("2026-12-17T10:00:00Z");
+        User registeredCompany = new User(
+                id,
+                "explora_madrid",
+                "Explora",
+                "Madrid",
+                null,
+                new Email("hola@exploramadrid.es"),
+                new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
+                Role.COMPANY,
+                "Explora Madrid S.L.",
+                createdOn,
+                createdOn
+        );
+
+        when(registerUserUseCase.register(any())).thenReturn(registeredCompany);
+
+        String requestBody = """
+                {
+                  "username": "explora_madrid",
+                  "firstName": "Explora",
+                  "lastName": "Madrid",
+                  "email": "hola@exploramadrid.es",
+                  "password": "Globalest2026!",
+                  "role": "COMPANY",
+                  "companyName": "Explora Madrid S.L."
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("COMPANY"))
+                .andExpect(jsonPath("$.companyName").value("explora madrid s.l."));
+
+        verify(registerUserUseCase).register(argThat(command ->
+                command.role() == Role.COMPANY && "Explora Madrid S.L.".equals(command.companyName())));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/users/register con nombre de empresa ya usado debe devolver 409 DUPLICATE_COMPANY_NAME")
+    void shouldReturn409WhenCompanyNameIsDuplicated() throws Exception {
+        when(registerUserUseCase.register(any()))
+                .thenThrow(new DuplicateCompanyNameException("Ya existe una empresa registrada con el nombre: llama"));
+
+        String requestBody = """
+                {
+                  "username": "llama_tours",
+                  "firstName": "Llama",
+                  "lastName": "Tours",
+                  "email": "hola@llama.pe",
+                  "password": "Globalest2026!",
+                  "role": "COMPANY",
+                  "companyName": "Llama"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("DUPLICATE_COMPANY_NAME"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/users/register COMPANY sin companyName debe devolver 400 INVALID_ARGUMENT")
+    void shouldReturn400WhenCompanyHasNoCompanyName() throws Exception {
+        when(registerUserUseCase.register(any()))
+                .thenThrow(new IllegalArgumentException("El nombre de la empresa es obligatorio para cuentas de tipo COMPANY."));
+
+        String requestBody = """
+                {
+                  "username": "explora_madrid",
+                  "firstName": "Explora",
+                  "lastName": "Madrid",
+                  "email": "hola@exploramadrid.es",
+                  "password": "Globalest2026!",
+                  "role": "COMPANY"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"));
     }
 
     @Test
@@ -328,6 +427,7 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
+                null,
                 createdOn,
                 createdOn
         );
@@ -374,6 +474,7 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
+                null,
                 createdOn,
                 createdOn
         );

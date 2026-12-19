@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -57,7 +58,8 @@ class RegisterUserServiceTest {
                 "García",
                 new Email("Sebas@Globalest.com"),
                 new Password("Globalest2026!"),
-                Role.TRAVELER
+                Role.TRAVELER,
+                null
         );
         var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
 
@@ -90,7 +92,8 @@ class RegisterUserServiceTest {
                 null,
                 new Email("sebas@globalest.com"),
                 new Password("Globalest2026!"),
-                Role.TRAVELER
+                Role.TRAVELER,
+                null
         );
         var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
 
@@ -113,7 +116,8 @@ class RegisterUserServiceTest {
                 null,
                 new Email("sebas@globalest.com"),
                 new Password("Globalest2026!"),
-                Role.TRAVELER
+                Role.TRAVELER,
+                null
         );
         var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
 
@@ -124,5 +128,51 @@ class RegisterUserServiceTest {
         assertThatThrownBy(() -> registerUserService.register(command))
                 .isInstanceOf(DuplicateUsernameException.class)
                 .hasMessageContaining("sebas_travel");
+    }
+
+    @Test
+    @DisplayName("Debe registrar una cuenta COMPANY con el nombre de la empresa saneado y en minúsculas")
+    void shouldRegisterCompanyWithCompanyName() {
+        var command = new RegisterUserCommand(
+                "explora_madrid",
+                "Explora",
+                "Madrid",
+                null,
+                new Email("hola@exploramadrid.es"),
+                new Password("Globalest2026!"),
+                Role.COMPANY,
+                "  Explora Madrid S.L. "
+        );
+        var expectedHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue");
+
+        when(passwordHasher.hash(command.rawPassword())).thenReturn(expectedHash);
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        User result = registerUserService.register(command);
+
+        assertThat(result.getRole()).isEqualTo(Role.COMPANY);
+        assertThat(result.getCompanyName()).isEqualTo("explora madrid s.l.");
+    }
+
+    @Test
+    @DisplayName("Debe rechazar una cuenta COMPANY sin nombre de empresa y no persistir nada")
+    void shouldRejectCompanyWithoutCompanyName() {
+        var command = new RegisterUserCommand(
+                "explora_madrid",
+                "Explora",
+                "Madrid",
+                null,
+                new Email("hola@exploramadrid.es"),
+                new Password("Globalest2026!"),
+                Role.COMPANY,
+                null
+        );
+        when(passwordHasher.hash(command.rawPassword()))
+                .thenReturn(new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue"));
+
+        assertThatThrownBy(() -> registerUserService.register(command))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nombre de la empresa");
+        verify(userRepository, never()).save(any(User.class));
     }
 }

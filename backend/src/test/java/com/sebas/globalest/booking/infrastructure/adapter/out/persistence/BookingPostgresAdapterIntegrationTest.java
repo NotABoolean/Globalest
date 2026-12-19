@@ -120,6 +120,7 @@ class BookingPostgresAdapterIntegrationTest {
                 new Email(email),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
                 role,
+                role == Role.COMPANY ? "Test Company " + username : null,
                 BASE_NOW
         ));
     }

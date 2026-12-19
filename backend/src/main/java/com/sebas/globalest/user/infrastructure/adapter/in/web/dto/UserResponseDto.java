@@ -20,6 +20,7 @@ public record UserResponseDto(
         String secondLastName,
         String email,
         Role role,
+        String companyName,
         Instant createdOn
 ) {
     // from, se nutre de User para enviar (UserResponseDto) a -> UserController
@@ -32,6 +33,7 @@ public record UserResponseDto(
                 user.getSecondLastName(),
                 user.getEmail().value(),
                 user.getRole(),
+                user.getCompanyName(),
                 user.getCreatedOn()
         );
     }
