@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 — Rama `perf/concurrency-and-k6-load-tests`
+
+### Virtual Threads (Java 25) y ajuste de HikariCP / Tomcat
+- **Archivos:** `backend/src/main/resources/application.properties`, `backend/src/test/resources/application.properties`
+- **Por qué:** Activa `spring.threads.virtual.enabled=true` para que las peticiones HTTP concurrentes no bloqueen hilos del sistema operativo en I/O. Además, acota el pool HikariCP (`30` conexiones por defecto, configurable por `DB_POOL_MAX_SIZE`) para no saturar PostgreSQL/PostGIS y fija límites explícitos en Tomcat (`max-connections=10000`, `accept-count=1000`).
+
+### Suite reproducible de pruebas de carga con Grafana k6
+- **Archivos:** `infra/load-tests/README.md`, `infra/load-tests/smoke.js`, `infra/load-tests/load.js`, `infra/load-tests/stress.js`
+- **Por qué:** Permite medir el techo real de una instancia (RPS sostenidos, `p95`/`p99`, tasa de errores y presión en HikariCP/JVM desde Grafana) con tres escenarios: smoke (5 VUs), carga mixta realista (hasta 100 VUs con login opcional) y estrés escalonado (50 → 200 → 500 → 1000 VUs).
+
 ## 2026-12-20 — Rama `security/frontend-hardening`
 
 ### WebView y puente de mensajes del mapa endurecidos
