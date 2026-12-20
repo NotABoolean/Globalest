@@ -25,6 +25,8 @@ public record TourSearchFilter(
 ) {
 
     public static final int MAX_QUERY_LENGTH = 200;
+    public static final int MAX_CATEGORY_LENGTH = 60;
+    public static final int MAX_AUTHOR_LENGTH = 80;
 
     private static final TourSearchFilter EMPTY = new TourSearchFilter(
             List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()
@@ -52,6 +54,12 @@ public record TourSearchFilter(
     public static TourSearchFilter parse(String rawQuery, String rawCategory, String rawAuthor) {
         if (rawQuery != null && rawQuery.length() > MAX_QUERY_LENGTH) {
             throw new IllegalArgumentException("La búsqueda no puede superar los 200 caracteres.");
+        }
+        if (rawCategory != null && rawCategory.length() > MAX_CATEGORY_LENGTH) {
+            throw new IllegalArgumentException("El filtro de categoría no puede superar los 60 caracteres.");
+        }
+        if (rawAuthor != null && rawAuthor.length() > MAX_AUTHOR_LENGTH) {
+            throw new IllegalArgumentException("El filtro de autor no puede superar los 80 caracteres.");
         }
 
         List<String> requiredTerms = new ArrayList<>();

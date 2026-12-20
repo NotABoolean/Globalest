@@ -5,6 +5,7 @@ import com.sebas.globalest.shared.infrastructure.security.JwtCodecConfig;
 import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
 import com.sebas.globalest.shared.infrastructure.security.SecurityConfig;
 import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
+import com.sebas.globalest.tour.infrastructure.adapter.out.storage.LocalDiskMediaStorageAdapter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TourMediaController.class)
-@Import({SecurityConfig.class, JwtCodecConfig.class, ProblemDetailExceptionHandler.class})
+@Import({SecurityConfig.class, JwtCodecConfig.class, ProblemDetailExceptionHandler.class, LocalDiskMediaStorageAdapter.class})
 class TourMediaControllerTest {
 
     @TempDir

@@ -3,6 +3,7 @@ package com.sebas.globalest.user.infrastructure.adapter.out.cache;
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
 import com.sebas.globalest.user.domain.model.IssuedToken;
+import com.sebas.globalest.user.domain.port.out.RefreshTokenStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -52,46 +54,66 @@ class RedisRefreshTokenStoreTest {
     }
 
     @Test
-    @DisplayName("createAndStore debe guardar el digest SHA-256 en Redis con TTL sin exponer el token en claro")
-    void shouldStoreHashedRefreshTokenWithTtl() throws Exception {
+    @DisplayName("createAndStore debe guardar el digest SHA-256 con su familia en Redis y TTL sin exponer el token en claro")
+    void shouldStoreHashedRefreshTokenWithFamilyAndTtl() throws Exception {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         UUID userId = UuidV7.generate();
         Instant now = Instant.parse("2026-12-17T12:00:00Z");
 
-        IssuedToken token = store.createAndStore(userId, now);
+        IssuedToken token = store.createAndStore(userId, "family-123", now);
 
-        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
-        verify(valueOperations).set(keyCaptor.capture(), eq(userId.toString()), eq(REFRESH_TTL));
+        String expectedHash = sha256Hex(token.value());
+        ArgumentCaptor<String> valueCaptor = ArgumentCaptor.forClass(String.class);
+        verify(valueOperations).set(eq("globalest:auth:refresh:" + expectedHash), valueCaptor.capture(), eq(REFRESH_TTL));
+        verify(valueOperations).set("globalest:auth:family:family-123", expectedHash, REFRESH_TTL);
 
-        String storedKey = keyCaptor.getValue();
-        assertThat(storedKey).startsWith("globalest:auth:refresh:");
-        assertThat(storedKey).doesNotContain(token.value());
-        assertThat(storedKey.substring("globalest:auth:refresh:".length())).matches("^[0-9a-f]{64}$");
-        assertThat(storedKey).isEqualTo("globalest:auth:refresh:" + sha256Hex(token.value()));
+        assertThat(valueCaptor.getValue()).isEqualTo(userId + "|family-123");
+        assertThat(expectedHash).matches("^[0-9a-f]{64}$");
         assertThat(token.expiresAt()).isEqualTo(now.plus(REFRESH_TTL));
     }
 
     @Test
-    @DisplayName("consumeAndRevoke debe calcular el hash y ejecutar getAndDelete devolviendo el UUID")
-    void shouldConsumeAndRevokeAtomically() throws Exception {
+    @DisplayName("consumeWithFamily debe consumir atómicamente, marcar el hash como usado y devolver usuario y familia")
+    void shouldConsumeAndMarkHashAsUsed() throws Exception {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         UUID userId = UuidV7.generate();
         String rawToken = "raw-refresh-token-sample";
-        String expectedKey = "globalest:auth:refresh:" + sha256Hex(rawToken);
+        String expectedHash = sha256Hex(rawToken);
+        String expectedKey = "globalest:auth:refresh:" + expectedHash;
 
-        when(valueOperations.getAndDelete(expectedKey)).thenReturn(userId.toString());
+        when(valueOperations.getAndDelete(expectedKey)).thenReturn(userId + "|family-abc");
 
-        Optional<UUID> result = store.consumeAndRevoke("  " + rawToken + "  ");
+        Optional<RefreshTokenStore.ConsumedRefreshToken> result = store.consumeWithFamily("  " + rawToken + "  ");
 
-        assertThat(result).contains(userId);
+        assertThat(result).contains(new RefreshTokenStore.ConsumedRefreshToken(userId, "family-abc"));
         verify(valueOperations).getAndDelete(expectedKey);
+        verify(valueOperations).set("globalest:auth:refresh:used:" + expectedHash, "family-abc", REFRESH_TTL);
+    }
+
+    @Test
+    @DisplayName("consumeWithFamily debe revocar toda la familia si se reutiliza un token ya rotado")
+    void shouldRevokeFamilyWhenReusedTokenIsPresented() throws Exception {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        String oldRawToken = "already-rotated-token";
+        String oldHash = sha256Hex(oldRawToken);
+        String activeHash = "active-hash-in-family";
+
+        when(valueOperations.getAndDelete("globalest:auth:refresh:" + oldHash)).thenReturn(null);
+        when(valueOperations.get("globalest:auth:refresh:used:" + oldHash)).thenReturn("compromised-family");
+        when(valueOperations.getAndDelete("globalest:auth:family:compromised-family")).thenReturn(activeHash);
+
+        Optional<RefreshTokenStore.ConsumedRefreshToken> result = store.consumeWithFamily(oldRawToken);
+
+        assertThat(result).isEmpty();
+        verify(redisTemplate).delete("globalest:auth:refresh:" + activeHash);
     }
 
     @Test
     @DisplayName("consumeAndRevoke debe devolver Optional.empty() si no existe o si la entrada está en blanco")
     void shouldReturnEmptyOnMissOrBlankInput() {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.getAndDelete(org.mockito.ArgumentMatchers.anyString())).thenReturn(null);
+        when(valueOperations.getAndDelete(anyString())).thenReturn(null);
+        when(valueOperations.get(anyString())).thenReturn(null);
 
         assertThat(store.consumeAndRevoke("missing-token")).isEmpty();
         assertThat(store.consumeAndRevoke(null)).isEmpty();
@@ -99,17 +121,20 @@ class RedisRefreshTokenStoreTest {
     }
 
     @Test
-    @DisplayName("revoke debe borrar la clave hasheada en Redis e ignorar entradas en blanco")
+    @DisplayName("revoke debe borrar la clave hasheada y su familia en Redis e ignorar entradas en blanco")
     void shouldRevokeHashedKeyAndIgnoreBlank() throws Exception {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         String rawToken = "token-to-revoke";
         String expectedKey = "globalest:auth:refresh:" + sha256Hex(rawToken);
+        UUID userId = UuidV7.generate();
+        when(valueOperations.getAndDelete(expectedKey)).thenReturn(userId + "|family-logout");
 
         store.revoke(rawToken);
-        verify(redisTemplate).delete(expectedKey);
+        verify(valueOperations).getAndDelete(expectedKey);
+        verify(redisTemplate).delete("globalest:auth:family:family-logout");
 
         store.revoke("   ");
         store.revoke(null);
-        verifyNoInteractions(valueOperations);
     }
 
     private static String sha256Hex(String value) throws Exception {

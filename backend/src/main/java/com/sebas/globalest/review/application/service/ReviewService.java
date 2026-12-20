@@ -1,5 +1,6 @@
 package com.sebas.globalest.review.application.service;
 
+import com.sebas.globalest.review.domain.exception.SelfReviewNotAllowedException;
 import com.sebas.globalest.review.domain.model.Review;
 import com.sebas.globalest.review.domain.model.TourReviewsSummary;
 import com.sebas.globalest.review.domain.port.in.ReviewUseCase;
@@ -41,8 +42,10 @@ public class ReviewService implements ReviewUseCase {
         Objects.requireNonNull(tourId, "El identificador del tour es obligatorio.");
         Objects.requireNonNull(userId, "El identificador del usuario es obligatorio.");
 
-        if (!reviewRepository.tourExists(tourId)) {
-            throw new TourNotFoundException(tourId);
+        UUID authorId = reviewRepository.findTourAuthorId(tourId)
+                .orElseThrow(() -> new TourNotFoundException(tourId));
+        if (authorId.equals(userId)) {
+            throw new SelfReviewNotAllowedException();
         }
 
         Review review = Review.create(tourId, userId, rating, comment, Instant.now(clock));

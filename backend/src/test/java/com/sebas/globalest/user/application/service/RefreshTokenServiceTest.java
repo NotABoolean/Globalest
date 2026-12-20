@@ -65,22 +65,24 @@ class RefreshTokenServiceTest {
         var newAccessToken = new IssuedToken("new-jwt", FIXED_NOW.plusSeconds(900));
         var newRefreshToken = new IssuedToken("new-refresh-token", FIXED_NOW.plusSeconds(604800));
 
-        when(refreshTokenStore.consumeAndRevoke(rawRefreshToken)).thenReturn(Optional.of(user.getId()));
+        when(refreshTokenStore.consumeWithFamily(rawRefreshToken))
+                .thenReturn(Optional.of(new RefreshTokenStore.ConsumedRefreshToken(user.getId(), "family-1")));
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(accessTokenIssuer.issueAccessToken(user, FIXED_NOW)).thenReturn(newAccessToken);
-        when(refreshTokenStore.createAndStore(user.getId(), FIXED_NOW)).thenReturn(newRefreshToken);
+        when(refreshTokenStore.createAndStore(user.getId(), "family-1", FIXED_NOW)).thenReturn(newRefreshToken);
 
         AuthTokens result = refreshTokenService.refresh(rawRefreshToken);
 
         assertThat(result.accessToken()).isEqualTo(newAccessToken);
         assertThat(result.refreshToken()).isEqualTo(newRefreshToken);
-        verify(refreshTokenStore).consumeAndRevoke(rawRefreshToken);
+        verify(refreshTokenStore).consumeWithFamily(rawRefreshToken);
+        verify(refreshTokenStore).createAndStore(user.getId(), "family-1", FIXED_NOW);
     }
 
     @Test
     @DisplayName("Refresh token inexistente, expirado o revocado debe lanzar InvalidRefreshTokenException")
     void shouldThrowWhenRefreshTokenCannotBeConsumed() {
-        when(refreshTokenStore.consumeAndRevoke("expired-or-revoked")).thenReturn(Optional.empty());
+        when(refreshTokenStore.consumeWithFamily("expired-or-revoked")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> refreshTokenService.refresh("expired-or-revoked"))
                 .isInstanceOf(InvalidRefreshTokenException.class);
@@ -92,7 +94,8 @@ class RefreshTokenServiceTest {
     @DisplayName("Usuario eliminado tras emisión del refresh token debe lanzar InvalidRefreshTokenException")
     void shouldThrowWhenUserNoLongerExists() {
         UUID deletedUserId = UuidV7.generate();
-        when(refreshTokenStore.consumeAndRevoke("orphan-token")).thenReturn(Optional.of(deletedUserId));
+        when(refreshTokenStore.consumeWithFamily("orphan-token"))
+                .thenReturn(Optional.of(new RefreshTokenStore.ConsumedRefreshToken(deletedUserId, "family-2")));
         when(userRepository.findById(deletedUserId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> refreshTokenService.refresh("orphan-token"))

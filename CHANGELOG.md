@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 — Rama `security/backend-session-media-hardening`
+
+### Detección de reutilización de refresh tokens (revocación por familia)
+- **Archivos:** `RefreshTokenStore.java`, `RedisRefreshTokenStore.java`, `RefreshTokenService.java`, `RedisRefreshTokenStoreTest.java`, `RefreshTokenServiceTest.java`
+- **Por qué:** Si un atacante robaba y rotaba un refresh token, antes la sesión del atacante seguía viva hasta 7 días. Ahora cada inicio de sesión abre una familia (`familyId`), cada token consumido se marca como usado (`globalest:auth:refresh:used:<hash>`) y, si vuelve a presentarse, se revoca inmediatamente el token activo de toda esa familia.
+
+### Almacenamiento hexagonal de imágenes, semáforo y streaming
+- **Archivos:** `MediaStoragePort.java`, `LocalDiskMediaStorageAdapter.java`, `TourMediaController.java`, `TourMediaControllerTest.java`
+- **Por qué:** Desacopla el disco local detrás de un puerto hexagonal (listo para añadir Cloudflare R2 / S3 / MinIO sin tocar el controlador). Además, limita a 4 las recodificaciones simultáneas con un semáforo (evita picos de RAM/OOM con imágenes de 12 MP) y sirve los archivos en streaming (`InputStreamResource`) en lugar de cargarlos enteros en memoria.
+
+### Límites superiores de validación y bloqueo de auto-reseñas
+- **Archivos:** `TourRequestDto.java`, `TourSearchFilter.java`, `SelfReviewNotAllowedException.java`, `ReviewRepository.java`, `ReviewPostgresAdapter.java`, `ReviewService.java`, `ProblemDetailExceptionHandler.java`, `ReviewServiceTest.java`
+- **Por qué:** Añade cotas superiores a precio (`100.000`), duración (`43.200` min = 30 días) y capacidad (`10.000`), limita la longitud de `category` (`60`) y `author` (`80`), e impide que el autor de un tour se deje reseñas a sí mismo (`422 SELF_REVIEW_NOT_ALLOWED`).
+
 ## 2026-12-20 — Rama `security/infra-secrets-rate-limit`
 
 ### Secretos fail-closed, Redis con contraseña y puertos locales

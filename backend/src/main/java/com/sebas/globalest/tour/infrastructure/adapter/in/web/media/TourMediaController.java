@@ -2,9 +2,13 @@ package com.sebas.globalest.tour.infrastructure.adapter.in.web.media;
 
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.tour.domain.exception.InvalidImageException;
-import org.springframework.beans.factory.annotation.Value;
+import com.sebas.globalest.tour.domain.port.out.MediaStoragePort;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,11 +20,11 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
+import java.util.Optional;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -28,8 +32,9 @@ import java.util.regex.Pattern;
  *
  * <p>Para qué sirve: subir exige sesión; ver las fotos es público.
  *
- * <p>Por dentro: nunca guarda el archivo original, sino la copia limpia que hace ImageSanitizer, con
- * un nombre inventado por el servidor.
+ * <p>Por dentro: delega el almacenamiento en {@link MediaStoragePort}, limita las recodificaciones
+ * simultáneas con un semáforo (para evitar picos de RAM/OOM con imágenes grandes) y sirve cada archivo
+ * en streaming.
  */
 @RestController
 @RequestMapping("/api/v1/media/tours")
@@ -39,19 +44,22 @@ public class TourMediaController {
     private static final Pattern SAFE_FILENAME = Pattern.compile(
             "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|jpg)$"
     );
+    private static final int MAX_CONCURRENT_SANITIZATIONS = 4;
+    private static final long SANITIZE_ACQUIRE_TIMEOUT_SECONDS = 2L;
 
-    private final Path uploadRoot;
+    private final MediaStoragePort mediaStoragePort;
+    private final Semaphore sanitizeSlots = new Semaphore(MAX_CONCURRENT_SANITIZATIONS);
 
-    public TourMediaController(@Value("${globalest.media.upload-dir:uploads/tour-images}") String uploadDir) {
-        this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
+    public TourMediaController(MediaStoragePort mediaStoragePort) {
+        this.mediaStoragePort = mediaStoragePort;
     }
 
     /**
      * Recibe una imagen, la limpia, la guarda y devuelve su dirección.
      */
-    // upload, se nutre de MultipartFile e ImageSanitizer para enviar (ResponseEntity<UploadedImageResponseDto>) a -> Clientes HTTP / Frontend (POST /api/v1/media/tours)
+    // upload, se nutre de MultipartFile, Semaphore, ImageSanitizer y MediaStoragePort para enviar (ResponseEntity<?>) a -> Clientes HTTP / Frontend (POST /api/v1/media/tours)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<UploadedImageResponseDto> upload(
+    public ResponseEntity<?> upload(
             @RequestParam(value = "file", required = false) MultipartFile file
     ) {
         if (file == null || file.isEmpty()) {
@@ -65,21 +73,26 @@ public class TourMediaController {
             throw new InvalidImageException("No se pudo leer el archivo de imagen subido.");
         }
 
-        ImageSanitizer.SanitizedImage sanitized = ImageSanitizer.sanitize(rawBytes);
-        String filename = UuidV7.generate() + "." + sanitized.extension();
-
+        boolean acquired;
         try {
-            Files.createDirectories(uploadRoot);
-            Path target = uploadRoot.resolve(filename).normalize();
-            if (!target.startsWith(uploadRoot)) {
-                throw new InvalidImageException("Ruta de destino no válida.");
-            }
-            Files.write(target, sanitized.bytes(), StandardOpenOption.CREATE_NEW);
-        } catch (InvalidImageException ex) {
-            throw ex;
-        } catch (IOException ex) {
-            throw new IllegalStateException("No se pudo almacenar la imagen saneada.", ex);
+            acquired = sanitizeSlots.tryAcquire(SANITIZE_ACQUIRE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return processingBusyResponse();
         }
+        if (!acquired) {
+            return processingBusyResponse();
+        }
+
+        ImageSanitizer.SanitizedImage sanitized;
+        try {
+            sanitized = ImageSanitizer.sanitize(rawBytes);
+        } finally {
+            sanitizeSlots.release();
+        }
+
+        String filename = UuidV7.generate() + "." + sanitized.extension();
+        mediaStoragePort.save(filename, sanitized.bytes());
 
         String url = ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/api/v1/media/tours/")
@@ -99,26 +112,19 @@ public class TourMediaController {
     }
 
     /**
-     * Devuelve una foto guardada. "nosniff" prohíbe al navegador tratarla como otra cosa, por ejemplo
-     * una página web. La caché dura un año porque una foto nunca cambia: si se sube otra, tendrá otro
-     * nombre.
+     * Devuelve una foto guardada en streaming. "nosniff" prohíbe al navegador tratarla como otra cosa,
+     * por ejemplo una página web. La caché dura un año porque una foto nunca cambia: si se sube otra,
+     * tendrá otro nombre.
      */
-    // serve, se nutre de SAFE_FILENAME y uploadRoot para enviar (ResponseEntity<byte[]>) a -> Clientes HTTP / Frontend (GET /api/v1/media/tours/{filename})
+    // serve, se nutre de SAFE_FILENAME y MediaStoragePort para enviar (ResponseEntity<Resource>) a -> Clientes HTTP / Frontend (GET /api/v1/media/tours/{filename})
     @GetMapping("/{filename:.+}")
-    public ResponseEntity<byte[]> serve(@PathVariable String filename) {
+    public ResponseEntity<Resource> serve(@PathVariable String filename) {
         if (filename == null || !SAFE_FILENAME.matcher(filename).matches()) {
             return ResponseEntity.notFound().build();
         }
 
-        Path target = uploadRoot.resolve(filename).normalize();
-        if (!target.startsWith(uploadRoot) || !Files.isRegularFile(target)) {
-            return ResponseEntity.notFound().build();
-        }
-
-        byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(target);
-        } catch (IOException ex) {
+        Optional<InputStream> streamOpt = mediaStoragePort.openStream(filename);
+        if (streamOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
@@ -128,6 +134,20 @@ public class TourMediaController {
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "default-src 'none'")
                 .header(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable")
-                .body(bytes);
+                .body(new InputStreamResource(streamOpt.get()));
+    }
+
+    private static ResponseEntity<ProblemDetail> processingBusyResponse() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "El procesamiento de imágenes está saturado. Inténtalo de nuevo en unos segundos."
+        );
+        problem.setType(URI.create("https://api.globalest.com/errors/media_processing_busy"));
+        problem.setTitle("Service Unavailable");
+        problem.setProperty("errorCode", "MEDIA_PROCESSING_BUSY");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "2")
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 }

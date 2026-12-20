@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -48,6 +49,18 @@ public class ReviewPostgresAdapter implements ReviewRepository {
                 .setParameter("tourId", tourId)
                 .getResultList()
                 .isEmpty();
+    }
+
+    @Override
+    public Optional<UUID> findTourAuthorId(UUID tourId) {
+        Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
+        List<?> rows = entityManager.createNativeQuery("SELECT author_id FROM tours WHERE id = :tourId")
+                .setParameter("tourId", tourId)
+                .getResultList();
+        if (rows.isEmpty() || rows.getFirst() == null) {
+            return Optional.empty();
+        }
+        return Optional.of((UUID) rows.getFirst());
     }
 
     @Override

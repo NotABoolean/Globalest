@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.UUID;
 
 /**
  * Qué es: el servicio que renueva la sesión sin volver a pedir la contraseña.
@@ -52,16 +51,19 @@ public class RefreshTokenService implements RefreshTokenUseCase {
             throw new InvalidRefreshTokenException();
         }
 
-        // Leer y borrar a la vez. A partir de aquí el token viejo ya no sirve.
-        UUID userId = refreshTokenStore.consumeAndRevoke(rawRefreshToken)
+        // Leer y borrar a la vez. A partir de aquí el token viejo ya no sirve; conservamos su
+        // familia para revocar toda la cadena si alguien intenta reutilizarlo.
+        RefreshTokenStore.ConsumedRefreshToken consumed = refreshTokenStore.consumeWithFamily(rawRefreshToken)
                 .orElseThrow(InvalidRefreshTokenException::new);
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findById(consumed.userId())
                 .orElseThrow(InvalidRefreshTokenException::new);
 
         Instant now = Instant.now(clock);
         IssuedToken accessToken = accessTokenIssuer.issueAccessToken(user, now);
-        IssuedToken refreshToken = refreshTokenStore.createAndStore(user.getId(), now);
+        IssuedToken refreshToken = consumed.familyId() == null
+                ? refreshTokenStore.createAndStore(user.getId(), now)
+                : refreshTokenStore.createAndStore(user.getId(), consumed.familyId(), now);
 
         return new AuthTokens(accessToken, refreshToken);
     }

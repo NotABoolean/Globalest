@@ -6,6 +6,7 @@ import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,10 +34,12 @@ public record TourRequestDto(
 
         @NotNull(message = "El precio es obligatorio.")
         @DecimalMin(value = "0.0", message = "El precio no puede ser negativo.")
+        @DecimalMax(value = "100000.0", message = "El precio no puede superar los 100.000.")
         BigDecimal price,
 
         @NotNull(message = "La duración en minutos es obligatoria.")
         @Min(value = 1, message = "La duración debe ser de al menos 1 minuto.")
+        @Max(value = 43200, message = "La duración no puede superar los 30 días (43.200 minutos).")
         Long durationMinutes,
 
         @NotNull(message = "La latitud es obligatoria.")
@@ -51,6 +54,7 @@ public record TourRequestDto(
 
         @NotNull(message = "La capacidad es obligatoria.")
         @Min(value = 1, message = "La capacidad debe ser mayor que cero.")
+        @Max(value = 10000, message = "La capacidad no puede superar las 10.000 plazas.")
         Integer capacity,
 
         boolean promoted,

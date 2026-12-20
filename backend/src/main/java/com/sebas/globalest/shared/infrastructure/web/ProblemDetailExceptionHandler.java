@@ -9,6 +9,7 @@ import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedExcepti
 import com.sebas.globalest.place.domain.exception.PlaceNotFoundException;
 import com.sebas.globalest.place.domain.exception.PlaceSearchUnavailableException;
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
+import com.sebas.globalest.review.domain.exception.SelfReviewNotAllowedException;
 import com.sebas.globalest.tour.domain.exception.InvalidImageException;
 import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
@@ -160,6 +161,16 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     @ExceptionHandler(DuplicateReviewException.class)
     public ProblemDetail handleDuplicateReview(DuplicateReviewException ex) {
         return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DUPLICATE_REVIEW");
+    }
+
+    @ExceptionHandler(SelfReviewNotAllowedException.class)
+    public ProblemDetail handleSelfReviewNotAllowed(SelfReviewNotAllowedException ex) {
+        return createProblemDetail(
+                HttpStatus.valueOf(422),
+                "Unprocessable Content",
+                ex.getMessage(),
+                "SELF_REVIEW_NOT_ALLOWED"
+        );
     }
 
     @ExceptionHandler(InvalidImageException.class)

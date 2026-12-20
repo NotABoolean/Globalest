@@ -13,7 +13,20 @@ import java.util.UUID;
  * <p>Por dentro: la implementa RedisRefreshTokenStore.
  */
 public interface RefreshTokenStore {
+    record ConsumedRefreshToken(UUID userId, String familyId) {
+    }
+
     IssuedToken createAndStore(UUID userId, Instant now);
+
+    default IssuedToken createAndStore(UUID userId, String familyId, Instant now) {
+        return createAndStore(userId, now);
+    }
+
     Optional<UUID> consumeAndRevoke(String rawRefreshToken);
+
+    default Optional<ConsumedRefreshToken> consumeWithFamily(String rawRefreshToken) {
+        return consumeAndRevoke(rawRefreshToken).map(userId -> new ConsumedRefreshToken(userId, null));
+    }
+
     void revoke(String rawRefreshToken);
 }
