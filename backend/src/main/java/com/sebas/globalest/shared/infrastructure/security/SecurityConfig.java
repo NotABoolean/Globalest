@@ -4,7 +4,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -27,6 +29,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -64,7 +67,7 @@ public class SecurityConfig {
     public SecurityFilterChain actuatorSecurityFilterChain(
             HttpSecurity http,
             JsonMapper jsonMapper,
-            @Value("${globalest.security.metrics.scrape-token:globalest-local-prometheus-scrape-secret-change-in-prod}") String scrapeToken
+            @Value("${globalest.security.metrics.scrape-token:}") String scrapeToken
     ) throws Exception {
         AuthenticationEntryPoint entryPoint = authenticationEntryPoint(jsonMapper);
         AccessDeniedHandler deniedHandler = accessDeniedHandler(jsonMapper);
@@ -122,29 +125,53 @@ public class SecurityConfig {
      */
     // securityFilterChain, se nutre de HttpSecurity y JsonMapper para enviar (SecurityFilterChain) a -> Spring Security (filtro HTTP global)
     @Bean
+    public RateLimitFilter rateLimitFilter(
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider,
+            JsonMapper jsonMapper,
+            @Value("${globalest.security.rate-limit.enabled:true}") boolean enabled
+    ) {
+        return new RateLimitFilter(redisTemplateProvider, jsonMapper, enabled);
+    }
+
+    @Bean
     @Order(2)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JsonMapper jsonMapper) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JsonMapper jsonMapper,
+            RateLimitFilter rateLimitFilter,
+            @Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerEnabled
+    ) throws Exception {
         AuthenticationEntryPoint entryPoint = authenticationEntryPoint(jsonMapper);
         AccessDeniedHandler deniedHandler = accessDeniedHandler(jsonMapper);
 
         return http
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/users/register").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/tours/mine").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/tours", "/api/v1/tours/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/media/tours/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/places").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .anyRequest().authenticated()
+                .headers(headers -> headers
+                        .referrerPolicy(referrer -> referrer
+                                .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .httpStrictTransportSecurity(hsts -> hsts
+                                .includeSubDomains(true)
+                                .maxAgeInSeconds(31536000))
                 )
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/users/register").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/tours/mine").authenticated();
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/tours", "/api/v1/tours/**").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/media/tours/**").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/places").permitAll();
+                    if (swaggerEnabled) {
+                        auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                    }
+                    auth.anyRequest().authenticated();
+                })
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(deniedHandler)
                 )
+                .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(deniedHandler)
@@ -154,13 +181,16 @@ public class SecurityConfig {
     }
 
     /**
-     * Dice qué páginas web pueden llamar a esta API desde un navegador. Ahora mismo solo las de tu
-     * propio ordenador; antes de publicar habrá que añadir el dominio real.
+     * Dice qué páginas web pueden llamar a esta API desde un navegador. Los orígenes se configuran en
+     * globalest.security.cors.allowed-origin-patterns para no dejarlos fijos en el código.
      */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${globalest.security.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*}")
+            List<String> allowedOriginPatterns
+    ) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        config.setAllowedOriginPatterns(allowedOriginPatterns);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Globalest-Client"));
         config.setExposedHeaders(List.of("Location"));
@@ -236,7 +266,13 @@ public class SecurityConfig {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create("https://api.globalest.com/errors/" + errorCode.toLowerCase(Locale.ROOT)));
         problem.setTitle(title);
-        problem.setInstance(URI.create(requestUri));
+        URI instance;
+        try {
+            instance = URI.create(requestUri);
+        } catch (IllegalArgumentException | NullPointerException _) {
+            instance = URI.create("/");
+        }
+        problem.setInstance(instance);
         problem.setProperty("errorCode", errorCode);
 
         response.setStatus(status.value());

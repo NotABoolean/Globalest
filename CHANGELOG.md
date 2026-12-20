@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 — Rama `security/infra-secrets-rate-limit`
+
+### Secretos fail-closed, Redis con contraseña y puertos locales
+- **Archivos:** `backend/src/main/resources/application.properties`, `backend/src/main/resources/application-dev.properties` (local, gitignored), `backend/src/test/resources/application.properties`, `docker-compose.yml`, `infra/observability/prometheus/prometheus.yml`, `.env.example`, `backend/pom.xml`
+- **Por qué:** Antes `JWT_SECRET` y `METRICS_SCRAPE_TOKEN` tenían valores por defecto escritos en el código (si faltaban en producción, la app arrancaba con claves públicas del repositorio). Ahora fallan cerrados, el token de Prometheus se inyecta por archivo en tiempo de ejecución, Redis exige contraseña (`--requirepass`) con límite de memoria (`256mb`, `allkeys-lru`), PostgreSQL y Redis solo escuchan en `127.0.0.1` en local, Grafana exige `GRAFANA_ADMIN_PASSWORD` y `spring-boot-devtools` queda marcado como `<optional>true</optional>`.
+
+### Rate limiting en Redis y endurecimiento HTTP
+- **Archivos:** `RateLimitFilter.java`, `SecurityConfig.java`, `RateLimitFilterTest.java`, `ActuatorSecurityTest.java`
+- **Por qué:** Protege los endpoints costosos o sensibles (`login`, `register`, `refresh`, `places` y subida de imágenes) con un contador atómico Lua en Redis y respuesta `429 ProblemDetail` + `Retry-After`. Además, Swagger/OpenAPI solo se expone en perfil `dev`, los orígenes CORS salen de configuración, se activa `server.forward-headers-strategy=framework` (para cookies `Secure` y HSTS detrás de proxy), se añaden `Referrer-Policy` y HSTS explícitos, y `writeProblemDetail` protege `URI.create()` frente a rutas malformadas.
+
 ## 2026-12-20 — Rama `feat/place-search`
 
 ### La búsqueda de lugares pasa por el backend

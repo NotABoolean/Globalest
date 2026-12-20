@@ -111,6 +111,22 @@ class ActuatorSecurityTest {
                 .andExpect(content().string(containsString("jvm_threads_live_threads")));
     }
 
+    @Test
+    @DisplayName("Las respuestas de la API deben incluir la cabecera Referrer-Policy estricta")
+    void shouldIncludeReferrerPolicyHeaderOnApiResponses() throws Exception {
+        mockMvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Referrer-Policy", "strict-origin-when-cross-origin"));
+    }
+
+    @Test
+    @DisplayName("Con swagger desactivado por defecto, /v3/api-docs no debe ser público")
+    void shouldRequireAuthForSwaggerWhenDisabled() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isUnauthorized());
+    }
+
     private String encodeUserJwt(UUID userId) {
         Instant now = Instant.now();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
