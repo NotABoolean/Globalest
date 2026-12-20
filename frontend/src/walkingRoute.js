@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { formatDistance, formatMinutes } from './format';
+
 /**
  * Calcula el camino a pie entre varios puntos, siguiendo calles y senderos reales.
  *
@@ -15,7 +18,7 @@ const MAX_SNAP_METERS = 1000;
  * { path, distance (metros), duration (segundos) }. Lanza un error si no encuentra camino.
  */
 export async function fetchWalkingRoute(points, signal) {
-  // El servicio espera primero la longitud, al revés que Leaflet.
+  // El servicio espera primero la longitud, al revés que el mapa.
   const coords = points.map(([lat, lon]) => `${lon},${lat}`).join(';');
   const res = await fetch(`${ROUTING_URL}${coords}?overview=false&steps=true&geometries=geojson`, {
     signal,
@@ -36,12 +39,50 @@ export async function fetchWalkingRoute(points, signal) {
 
 /** Escribe un tramo de forma legible, por ejemplo "1,8 km · 24 min". */
 export function formatLeg({ distance, duration }) {
-  const length =
-    distance < 1000
-      ? `${Math.round(distance)} m`
-      : `${(distance / 1000).toFixed(1).replace('.', ',')} km`;
-  const minutes = Math.max(1, Math.round(duration / 60));
-  const hours = Math.floor(minutes / 60);
-  const time = [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');
-  return `${length} · ${time}`;
+  return `${formatDistance(distance)} · ${formatMinutes(duration / 60)}`;
+}
+
+/** Suma todos los tramos. */
+export function totalLeg(legs) {
+  return legs.reduce(
+    (sum, leg) => ({ distance: sum.distance + leg.distance, duration: sum.duration + leg.duration }),
+    { distance: 0, duration: 0 }
+  );
+}
+
+/**
+ * Mantiene la ruta al día con las paradas. Devuelve { legs, error, loading }.
+ *
+ * Espera "delay" milisegundos desde el último cambio antes de preguntar, porque al arrastrar una
+ * parada hay muchos cambios seguidos y el servidor solo admite una petición por segundo.
+ */
+export function useWalkingRoute(stops, delay = 0) {
+  const [answer, setAnswer] = useState(null); // { key, legs } o { key, error }
+  // Solo cambia si se mueven los puntos: escribir el nombre de una parada no recalcula la ruta.
+  const key = stops.map((s) => `${s.latitude},${s.longitude}`).join(';');
+
+  useEffect(() => {
+    const points = key.split(';').map((pair) => pair.split(',').map(Number));
+    if (points.length < 2) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchWalkingRoute(points, controller.signal)
+        .then((legs) => setAnswer({ key, legs }))
+        .catch((err) => {
+          if (!controller.signal.aborted) setAnswer({ key, error: err.message });
+        });
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [key, delay]);
+
+  // La respuesta de una ruta anterior no sirve para los puntos de ahora.
+  const current = answer?.key === key ? answer : null;
+  return {
+    legs: current?.legs ?? null,
+    error: current?.error ?? null,
+    loading: stops.length > 1 && !current,
+  };
 }

@@ -1,61 +1,141 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
 // Este archivo reúne todas las llamadas al backend. Las pantallas no hacen fetch por su cuenta: usan
-// estas funciones. API_URL es la dirección del backend; si no se configura otra, la de tu ordenador.
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8080';
+// estas funciones. API_URL es la dirección del backend.
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || defaultApiUrl();
+
+/**
+ * En el navegador el backend está en "localhost". En un móvil, "localhost" es el propio móvil, así que
+ * se usa la dirección del ordenador que está sirviendo la aplicación.
+ */
+function defaultApiUrl() {
+  const devHost = Constants.expoConfig?.hostUri?.split(':')[0];
+  return Platform.OS !== 'web' && devHost ? `http://${devHost}:8080` : 'http://localhost:8080';
+}
+
+/**
+ * El backend guarda cada foto subida con la dirección que usó quien la subió, que desde un ordenador es
+ * "localhost" y desde un móvil otra. Esta función la cambia por la del backend actual, para que se vea
+ * en todos los dispositivos. Las fotos de otras webs no se tocan.
+ */
+export function imageUrl(url) {
+  return url?.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/media\/tours\/)/, API_URL);
+}
+
+// --- Tokens de la sesión ---
+// El token de acceso dura 15 minutos. El de renovación sirve para pedir otro sin volver a entrar.
+let tokens = null; // { accessToken, refreshToken } o null si eres invitado
+let refreshing = null; // renovación en marcha, para no lanzar dos a la vez
+let onTokensChange = () => {};
+
+export function setTokens(next) {
+  tokens = next;
+}
+
+/** session.js se apunta aquí para guardar los tokens nuevos o cerrar la sesión si caducan. */
+export function listenTokens(listener) {
+  onTokensChange = listener;
+}
+
+/**
+ * Cambia el token de renovación por una pareja nueva; el viejo deja de servir. Si varias peticiones
+ * lo necesitan a la vez, todas esperan a la misma renovación.
+ */
+export function refreshTokens(refreshToken = tokens?.refreshToken) {
+  refreshing ??= call('/api/v1/auth/refresh', { method: 'POST', body: { refreshToken } })
+    .then((next) => {
+      tokens = { accessToken: next.accessToken, refreshToken: next.refreshToken };
+      onTokensChange(tokens);
+      return tokens;
+    })
+    .catch((err) => {
+      // Un 4xx significa que el servidor ya no acepta la sesión. Si es un fallo de red, se conserva.
+      if (err.status >= 400 && err.status < 500) {
+        tokens = null;
+        onTokensChange(null);
+      }
+      throw err;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
 
 /**
  * Lee la respuesta del backend. Si todo fue bien devuelve los datos. Si hubo un error, lanza un Error
- * con el código (code), el texto (detail) y los campos incorrectos (violations) para poder enseñarlos.
+ * con el código (code), el texto (message) y los campos incorrectos (violations) para enseñarlos.
  */
-async function parseResponseBody(res) {
-  if (res.status === 204) {
-    return null;
-  }
+async function readResponse(res) {
+  if (res.status === 204) return null;
 
   const text = await res.text();
   let data = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = null;
-    }
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // No era JSON: se trata como una respuesta vacía.
   }
 
   if (!res.ok) {
-    const err = new Error(data?.detail || data?.title || 'Error en la petición');
+    const err = new Error(data?.detail || data?.title || 'Algo ha fallado en el servidor. Inténtalo otra vez.');
     err.status = res.status;
     err.code = data?.errorCode || `HTTP_${res.status}`;
-    err.detail = data?.detail || data?.title || 'Error en la petición';
     err.violations = Array.isArray(data?.violations) ? data.violations : [];
     throw err;
   }
-
   return data;
 }
 
-/**
- * Hace una petición al backend. Todas las funciones de abajo pasan por aquí, salvo la subida de
- * imágenes. "credentials: include" envía la cookie de invitado, y el token, si lo hay, demuestra quién
- * eres.
- */
-async function request(path, { method = 'GET', body, token, headers = {} } = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
-    method,
-    credentials: 'include',
-    headers: {
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  return parseResponseBody(res);
+/** Hace una petición. "credentials: include" envía la cookie de invitado. */
+async function call(path, { method = 'GET', body, headers = {}, credentials = 'include' } = {}) {
+  const isForm = body instanceof FormData;
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method,
+      credentials,
+      headers: {
+        ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+      },
+      body: body === undefined || isForm ? body : JSON.stringify(body),
+    });
+  } catch {
+    const err = new Error('No hay conexión con Globalest. Comprueba que el backend está en marcha.');
+    err.code = 'NETWORK';
+    throw err;
+  }
+  return readResponse(res);
 }
 
 /**
- * Crea una clave única por cada intento de reserva. Si la misma clave llega dos veces, el backend
- * entiende que es el mismo intento y no reserva de nuevo.
+ * Como call(), pero demostrando quién eres. Si el token de acceso ha caducado (401), lo renueva y
+ * repite la petición una vez. Si ya no se puede renovar, la repite como invitado.
  */
+async function request(path, options = {}) {
+  const send = () =>
+    call(path, {
+      ...options,
+      headers: {
+        ...options.headers,
+        ...(tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
+      },
+    });
+  try {
+    return await send();
+  } catch (err) {
+    if (err.status !== 401 || !tokens) throw err;
+    await refreshTokens().catch((refreshErr) => {
+      if (tokens) throw refreshErr;
+    });
+    return send();
+  }
+}
+
+/** Crea una clave única por cada intento de reserva. Si la misma clave llega dos veces, el backend
+ * entiende que es el mismo intento y no reserva de nuevo. */
 export function newIdempotencyKey() {
   return (
     globalThis.crypto?.randomUUID?.() ||
@@ -63,159 +143,62 @@ export function newIdempotencyKey() {
   );
 }
 
-// --- Cuenta y sesión ---
-export function registerUser(payload) {
-  return request('/api/v1/users/register', { method: 'POST', body: payload });
+/** Convierte { q: 'tapas', category: '' } en "?q=tapas": los campos vacíos no se envían. */
+function query(params) {
+  const filled = Object.entries(params).filter(([, v]) => v !== undefined && String(v).trim() !== '');
+  return `?${new URLSearchParams(filled.map(([k, v]) => [k, String(v).trim()]))}`;
 }
 
-export function loginUser(identifier, password) {
-  return request('/api/v1/auth/login', {
-    method: 'POST',
-    body: { identifier, password },
-  });
+// --- Cuenta ---
+export const registerUser = (payload) => call('/api/v1/users/register', { method: 'POST', body: payload });
+export const loginUser = (identifier, password) =>
+  call('/api/v1/auth/login', { method: 'POST', body: { identifier, password } });
+export const logoutUser = (refreshToken) =>
+  call('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } });
+export const getMe = () => request('/api/v1/users/me');
+
+// --- Tours ---
+/** Tours alrededor de un punto. Devuelve cada tour con su distancia dentro (distanceMeters). */
+export async function getNearbyTours({ lat, lon, radiusMeters, q, category }) {
+  const radius = Math.min(100000, Math.max(1, Math.round(radiusMeters)));
+  const items = await request(
+    `/api/v1/tours/nearby${query({ lat, lon, radiusMeters: radius, limit: 50, q, category })}`
+  );
+  return items.map(({ tour, distanceMeters }) => ({ ...tour, distanceMeters }));
 }
 
-// Cambia el refresh token por una pareja de tokens nueva. El viejo deja de servir.
-export function refreshTokens(refreshToken) {
-  return request('/api/v1/auth/refresh', {
-    method: 'POST',
-    body: { refreshToken },
-  });
-}
+/** Tours de todo el mundo por texto o categoría. */
+export const searchTours = ({ q, category }) =>
+  request(`/api/v1/tours/search${query({ limit: 50, q, category })}`);
 
-export function logoutUser(refreshToken) {
-  return request('/api/v1/auth/logout', {
-    method: 'POST',
-    body: { refreshToken },
-  });
-}
+export const getTour = (id) => request(`/api/v1/tours/${id}`);
 
-export function getMe(token) {
-  return request('/api/v1/users/me', { token });
-}
+/** La ficha sin enviar quién eres. Así, leer el nombre de un tour no lo apunta en tu historial. */
+export const getTourQuietly = (id) => call(`/api/v1/tours/${id}`, { credentials: 'omit' });
 
-/**
- * Busca tours alrededor de un punto. Solo añade el texto y la categoría si se han escrito.
- */
-export function getNearbyTours({ lat, lon, radiusMeters = 10000, category, q, token } = {}) {
-  const params = new URLSearchParams({
-    lat: String(lat),
-    lon: String(lon),
-    radiusMeters: String(radiusMeters),
-  });
-  if (q && q.trim()) {
-    params.set('q', q.trim());
-  }
-  if (category && category.trim()) {
-    params.set('category', category.trim());
-  }
-  return request(`/api/v1/tours/nearby?${params.toString()}`, { token });
-}
+export const getTourHistory = () => request('/api/v1/tours/history');
+export const getMyTours = () => request('/api/v1/tours/mine');
+export const createTour = (payload) => request('/api/v1/tours', { method: 'POST', body: payload });
 
-/**
- * Busca tours en todo el mundo por texto, categoría o autor.
- */
-export function searchToursGlobal({ q, category, author, limit = 20, token } = {}) {
-  const params = new URLSearchParams({ limit: String(limit) });
-  if (q && q.trim()) {
-    params.set('q', q.trim());
-  }
-  if (category && category.trim()) {
-    params.set('category', category.trim());
-  }
-  if (author && author.trim()) {
-    params.set('author', author.trim());
-  }
-  return request(`/api/v1/tours/search?${params.toString()}`, { token });
-}
-
-/**
- * Sube una foto. Comprueba antes el tipo y el tamaño para avisar rápido, pero la revisión que cuenta
- * es la del servidor. No usa request() porque un archivo se envía como formulario y no como JSON.
- */
-export async function uploadTourImage(file, token) {
-  const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
-  if (!file || !allowedTypes.includes(file.type)) {
-    const err = new Error('Solo se permiten imágenes PNG, JPEG o WebP.');
-    err.code = 'INVALID_FILE_TYPE';
-    err.detail = 'Solo se permiten imágenes PNG, JPEG o WebP.';
-    throw err;
-  }
-  if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
-    const err = new Error('La imagen no puede superar los 5 MB.');
-    err.code = 'FILE_TOO_LARGE';
-    err.detail = 'La imagen no puede superar los 5 MB.';
-    throw err;
-  }
-
-  const formData = new FormData();
-  formData.append('file', file);
-
-  const res = await fetch(`${API_URL}/api/v1/media/tours`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: formData,
-  });
-  return parseResponseBody(res);
-}
-
-// --- Tours, horarios y reseñas ---
-export function getTourDetail(id, token) {
-  return request(`/api/v1/tours/${id}`, { token });
-}
-
-export function getTourHistory(token) {
-  return request('/api/v1/tours/history', { token });
-}
-
-export function getMyTours(token) {
-  return request('/api/v1/tours/mine', { token });
-}
-
-export function createTour(payload, token) {
-  return request('/api/v1/tours', { method: 'POST', body: payload, token });
-}
-
-export function getOccurrences(tourId) {
-  return request(`/api/v1/tours/${tourId}/occurrences`);
-}
-
-export function addOccurrence(tourId, payload, token) {
-  return request(`/api/v1/tours/${tourId}/occurrences`, {
-    method: 'POST',
-    body: payload,
-    token,
-  });
-}
-
-export function getReviews(tourId) {
-  return request(`/api/v1/tours/${tourId}/reviews`);
-}
-
-export function createReview(tourId, payload, token) {
-  return request(`/api/v1/tours/${tourId}/reviews`, {
-    method: 'POST',
-    body: payload,
-    token,
-  });
-}
+// --- Horarios y reseñas ---
+export const getOccurrences = (tourId) => request(`/api/v1/tours/${tourId}/occurrences`);
+export const addOccurrence = (tourId, payload) =>
+  request(`/api/v1/tours/${tourId}/occurrences`, { method: 'POST', body: payload });
+export const getReviews = (tourId) => request(`/api/v1/tours/${tourId}/reviews`);
+export const createReview = (tourId, payload) =>
+  request(`/api/v1/tours/${tourId}/reviews`, { method: 'POST', body: payload });
 
 // --- Reservas ---
 // La clave de idempotencia viaja en una cabecera, no dentro de los datos.
-export function createBooking(payload, idempotencyKey, token) {
-  return request('/api/v1/bookings', {
+export const createBooking = (payload, idempotencyKey) =>
+  request('/api/v1/bookings', {
     method: 'POST',
     body: payload,
-    token,
-    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+    headers: { 'Idempotency-Key': idempotencyKey },
   });
-}
+export const getMyBookings = () => request('/api/v1/bookings/me');
+export const cancelBooking = (id) => request(`/api/v1/bookings/${id}/cancel`, { method: 'POST' });
 
-export function getMyBookings(token) {
-  return request('/api/v1/bookings/me', { token });
-}
-
-export function cancelBooking(id, token) {
-  return request(`/api/v1/bookings/${id}/cancel`, { method: 'POST', token });
-}
+// --- Fotos ---
+export const uploadImage = (formData) =>
+  request('/api/v1/media/tours', { method: 'POST', body: formData });

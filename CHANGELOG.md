@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-20 — Rama `feat/frontend-redesign`
+
+### Frontend nuevo para web, Android e iPhone
+- **Archivos:** `frontend/src/app/` (una pantalla por archivo), `frontend/src/components/`, `frontend/src/theme.js`, `frontend/app.json`, `frontend/package.json`. Se eliminan `frontend/App.js` e `frontend/index.js`.
+- **Por qué:** Tener un diseño limpio y fluido, con el buscador en la cabecera, tarjetas, mapa siempre a la vista y tarjeta de reserva fija, como en las webs de viajes. El archivo único de 1600 líneas pasa a pantallas pequeñas con Expo Router, que además da a cada tour su propia dirección (`/tour/<id>`). Los colores y tamaños están en un solo archivo, `theme.js`. El menú va arriba en pantallas anchas y abajo en el móvil.
+
+### Un solo mapa para todas las plataformas
+- **Archivos:** `frontend/src/map/`. Se eliminan `InteractiveMap.js` y `RouteMap.js`.
+- **Por qué:** Antes el mapa solo funcionaba en el navegador. Ahora la misma página de Leaflet se muestra en un iframe en la web y en un WebView en el móvil, sin claves de pago. Va aislada del resto de la aplicación y escribe los nombres como texto, así que un nombre de tour con código dentro ya no se ejecuta.
+
+### La ruta como protagonista
+- **Archivos:** `frontend/src/components/RouteSketch.js`, `frontend/src/tour/RouteSection.js`, `frontend/src/publish/RouteEditor.js`, `frontend/src/walkingRoute.js`
+- **Por qué:** Cada tarjeta dibuja la forma real de su ruta, y ese dibujo es la portada si no hay fotos. En la ficha, "Recorrer" lleva el mapa de parada en parada. Publicar se hace en tres pasos: ruta, descripción, y precio y fotos.
+
+### Búsqueda por lugar y por zona del mapa
+- **Archivos:** `frontend/src/places.js`, `frontend/src/app/(tabs)/index.js`
+- **Por qué:** Se escribe una ciudad en lugar de latitud y longitud, o se mueve el mapa y se pulsa "Buscar en esta zona". Los lugares se buscan en Nominatim (OpenStreetMap), gratuito y limitado a una petición por segundo: recibe el texto escrito en "Dónde".
+
+### Sesión, reservas y fotos más fiables
+- **Archivos:** `frontend/src/api.js`, `frontend/src/session.js`, `frontend/src/tokenStore.js`, `frontend/src/tokenStore.web.js`, `frontend/src/photos.js`, `frontend/src/tour/BookingPanel.js`
+- **Por qué:** El token caducado se renueva solo. La sesión aguanta al recargar: en el móvil se guarda cifrada y en la web dura hasta cerrar la pestaña. Pulsar dos veces "Reservar" hace una sola reserva. Las fotos se reducen y se giran antes de subirlas, de modo que las de 12 megapíxeles ya no se rechazan. El precio admite coma decimal. Se quitan los botones de demostración "Refrescar JWT" y "Simular doble clic".
+
+### Revisión automática del código del frontend
+- **Archivos:** `frontend/eslint.config.js`
+- **Por qué:** `npx expo lint` avisa de errores antes de ejecutar la aplicación.
+
 ## 2026-12-19 — Rama `feat/route-map-ui`
 
 ### Mapa de ruta a pie con paradas numeradas (interfaz temporal)

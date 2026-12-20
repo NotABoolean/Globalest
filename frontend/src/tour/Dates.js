@@ -1,0 +1,154 @@
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { addOccurrence, getOccurrences } from '../api';
+import { Skeleton } from '../components/Skeleton';
+import { Button, Stepper, T, Touch } from '../components/ui';
+import { dateParts, plural, toClock, toIsoDate } from '../format';
+import { colors, radius } from '../theme';
+import { useToast } from '../toast';
+
+const DAY = 24 * 60; // minutos que tiene un día
+const DAYS_AHEAD = 60;
+
+/** Las próximas fechas del tour. Su autor, además, puede añadir más. */
+export default function Dates({ tour, dates, isAuthor, onChange }) {
+  const [adding, setAdding] = useState(false);
+  const today = toIsoDate(new Date());
+  const next = dates
+    ?.filter((d) => d.date >= today)
+    .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+
+  return (
+    <View style={{ gap: 18 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <T variant="heading">Próximas fechas</T>
+        {isAuthor && !adding && <Button small kind="quiet" icon="plus" title="Añadir" onPress={() => setAdding(true)} />}
+      </View>
+
+      {adding && (
+        <NewDate
+          tour={tour}
+          onClose={() => setAdding(false)}
+          onAdded={(list) => {
+            onChange(list);
+            setAdding(false);
+          }}
+        />
+      )}
+
+      {!next && <Skeleton style={{ height: 96 }} />}
+      {next?.length === 0 && (
+        <T color="soft">
+          {isAuthor ? 'Todavía no hay fechas. Añade la primera para que se sepa cuándo sales.' : 'Su autor aún no ha publicado fechas.'}
+        </T>
+      )}
+      {next?.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          {next.map((d) => (
+            <View key={d.id} style={styles.date}>
+              <DayLabel iso={d.date} />
+              <T variant="small">{d.startTime.slice(0, 5)} – {d.endTime.slice(0, 5)}</T>
+              <T variant="small" color="soft">{plural(d.capacity, 'plaza')}</T>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+/** "mar / 22 / dic", como una hoja de calendario. */
+function DayLabel({ iso, color = 'ink' }) {
+  const { weekday, day, month } = dateParts(iso);
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <T variant="small" color={color} style={{ lineHeight: 18 }}>{weekday}</T>
+      <T variant="heading" color={color} style={{ lineHeight: 28 }}>{day}</T>
+      <T variant="small" color={color} style={{ lineHeight: 18 }}>{month}</T>
+    </View>
+  );
+}
+
+/**
+ * Formulario para una fecha nueva. Se elige todo con toques: así funciona igual en cualquier
+ * dispositivo y no se puede escribir un día que no existe. La hora de fin sale de la duración.
+ */
+function NewDate({ tour, onAdded, onClose }) {
+  const toast = useToast();
+  const days = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: DAYS_AHEAD }, (_, i) =>
+      toIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1))
+    );
+  }, []);
+  // El backend exige empezar y acabar el mismo día, así que un tour muy largo acaba a las 23:59.
+  const latest = Math.max(0, Math.floor((DAY - 1 - tour.durationMinutes) / 30) * 30);
+  const [day, setDay] = useState(days[0]);
+  const [start, setStart] = useState(Math.min(600, latest));
+  const [capacity, setCapacity] = useState(tour.capacity);
+  const [saving, setSaving] = useState(false);
+  const end = Math.min(DAY - 1, start + tour.durationMinutes);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await addOccurrence(tour.id, {
+        date: day,
+        startTime: `${toClock(start)}:00`,
+        endTime: `${toClock(end)}:00`,
+        capacity,
+      });
+      toast('Fecha añadida.');
+      onAdded(await getOccurrences(tour.id));
+    } catch (err) {
+      setSaving(false);
+      toast(err);
+    }
+  }
+
+  return (
+    <Animated.View entering={FadeInDown.duration(220)} style={styles.form}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {days.map((iso) => (
+          <Touch
+            key={iso}
+            onPress={() => setDay(iso)}
+            aria-pressed={iso === day}
+            style={[styles.day, iso === day && { backgroundColor: colors.sea, borderColor: colors.sea }]}
+          >
+            <DayLabel iso={iso} color={iso === day ? 'white' : 'ink'} />
+          </Touch>
+        ))}
+      </ScrollView>
+      <Stepper label="Empieza" hint={`Acaba a las ${toClock(end)}`} value={start} min={0} max={latest} step={30} format={toClock} onChange={setStart} />
+      <Stepper label="Plazas" value={capacity} max={Math.max(999, tour.capacity)} onChange={setCapacity} />
+      <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
+        <Button small kind="white" title="Cancelar" onPress={onClose} />
+        <Button small title="Añadir fecha" loading={saving} onPress={save} />
+      </View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  date: {
+    minWidth: 112,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  form: { gap: 18, padding: 18, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
+  day: {
+    width: 62,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+  },
+});
