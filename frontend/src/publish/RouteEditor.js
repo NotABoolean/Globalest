@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { findPlace } from '../api';
 import { Button, Field, IconButton, T } from '../components/ui';
 import MapView from '../map/MapView';
-import { findPlace } from '../places';
 import { colors, radius, useLayout } from '../theme';
 import { useToast } from '../toast';
 import { formatLeg, totalLeg, useWalkingRoute } from '../walkingRoute';

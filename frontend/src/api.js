@@ -187,6 +187,16 @@ export const getTourHistory = () => request('/api/v1/tours/history');
 export const getMyTours = () => request('/api/v1/tours/mine');
 export const createTour = (payload) => request('/api/v1/tours', { method: 'POST', body: payload });
 
+/**
+ * Busca un lugar por su nombre. Devuelve { name, lat, lon, radiusMeters }, o null si no existe. Solo se
+ * llama al pulsar "Buscar", nunca mientras se escribe.
+ */
+export const findPlace = (text) =>
+  call(`/api/v1/places${query({ q: text })}`).catch((err) => {
+    if (err.code === 'PLACE_NOT_FOUND') return null;
+    throw err;
+  });
+
 // --- Horarios y reseñas ---
 export const getOccurrences = (tourId) => request(`/api/v1/tours/${tourId}/occurrences`);
 export const addOccurrence = (tourId, payload) =>

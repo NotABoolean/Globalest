@@ -6,6 +6,8 @@ import com.sebas.globalest.booking.domain.exception.DepartureAlreadyStartedExcep
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
+import com.sebas.globalest.place.domain.exception.PlaceNotFoundException;
+import com.sebas.globalest.place.domain.exception.PlaceSearchUnavailableException;
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.tour.domain.exception.InvalidImageException;
 import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
@@ -102,6 +104,22 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     @ExceptionHandler(DepartureAlreadyStartedException.class)
     public ProblemDetail handleDepartureAlreadyStarted(DepartureAlreadyStartedException ex) {
         return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DEPARTURE_ALREADY_STARTED");
+    }
+
+    @ExceptionHandler(PlaceNotFoundException.class)
+    public ProblemDetail handlePlaceNotFound(PlaceNotFoundException ex) {
+        return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "PLACE_NOT_FOUND");
+    }
+
+    @ExceptionHandler(PlaceSearchUnavailableException.class)
+    public ProblemDetail handlePlaceSearchUnavailable(PlaceSearchUnavailableException ex) {
+        log.warn("Place search unavailable", ex);
+        return createProblemDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                ex.getMessage(),
+                "PLACE_SEARCH_UNAVAILABLE"
+        );
     }
 
     @ExceptionHandler(BookingNotFoundException.class)

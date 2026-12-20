@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 — Rama `feat/place-search`
+
+### La búsqueda de lugares pasa por el backend
+- **Archivos:** módulo `place` (`Place.java`, `FindPlaceService.java`, `NominatimPlaceProvider.java`, `PlaceController.java`), `SecurityConfig.java`, `frontend/src/api.js`. Se elimina `frontend/src/places.js`.
+- **Por qué:** Antes el navegador de cada persona llamaba directamente a Nominatim. Ahora pregunta a `GET /api/v1/places?q=`, y Nominatim ya no ve quién busca. Cambiar de servicio es escribir otro adaptador.
+
+### Memoria y turnos en Redis
+- **Archivos:** `RedisPlaceCache.java`, `RedisPlaceSearchTurn.java`
+- **Por qué:** Nominatim admite una petición por segundo entre todos los usuarios. Los lugares encontrados se recuerdan 30 días y los que no existen, uno. Lo nuevo espera su turno, como mucho 5 segundos; después se avisa de que pruebe más tarde.
+
+### Nombre con el que nos identificamos
+- **Archivos:** `application.properties`, `.env.example`
+- **Por qué:** Nominatim exige que cada aplicación se identifique. Por defecto se envía un nombre genérico; antes de publicar hay que poner uno propio en `PLACES_USER_AGENT`.
+
 ## 2026-12-20 — Rama `feat/session-cookie`
 
 ### La web guarda el refresh token en una cookie HttpOnly
