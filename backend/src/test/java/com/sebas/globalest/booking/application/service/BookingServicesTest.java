@@ -1,5 +1,6 @@
 package com.sebas.globalest.booking.application.service;
 
+import com.sebas.globalest.booking.BookingTestData;
 import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
 import com.sebas.globalest.booking.domain.model.Booking;
@@ -8,7 +9,7 @@ import com.sebas.globalest.booking.domain.model.TourBookingTarget;
 import com.sebas.globalest.booking.domain.port.in.CreateBookingCommand;
 import com.sebas.globalest.booking.domain.port.out.BookingRepository;
 import com.sebas.globalest.shared.domain.UuidV7;
-import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,19 +56,20 @@ class BookingServicesTest {
     }
 
     @Test
-    @DisplayName("CreateBookingService debe bloquear tour, contar plazas confirmadas y guardar la reserva")
+    @DisplayName("CreateBookingService debe bloquear la salida, contar plazas confirmadas y guardar la reserva")
     void shouldCreateBookingSuccessfully() {
         UUID tourId = UuidV7.generate();
         UUID authorId = UuidV7.generate();
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(tourId, authorId, 10, new BigDecimal("25.00"));
+        var target = BookingTestData.target(tourId, authorId, 10, new BigDecimal("25.00"));
+        UUID occurrenceId = target.departure().occurrenceId();
 
-        when(bookingRepository.lockTourForBooking(tourId)).thenReturn(Optional.of(target));
+        when(bookingRepository.lockOccurrenceForBooking(occurrenceId)).thenReturn(Optional.of(target));
         when(bookingRepository.findByUserIdAndIdempotencyKey(userId, "idem-1")).thenReturn(Optional.empty());
-        when(bookingRepository.countConfirmedSeatsByTourId(tourId)).thenReturn(3);
+        when(bookingRepository.countConfirmedSeatsByOccurrenceId(occurrenceId)).thenReturn(3);
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Booking created = createBookingService.create(new CreateBookingCommand(tourId, userId, 2, "  idem-1  "));
+        Booking created = createBookingService.create(new CreateBookingCommand(occurrenceId, userId, 2, "  idem-1  "));
 
         assertThat(created.getTourId()).isEqualTo(tourId);
         assertThat(created.getUserId()).isEqualTo(userId);
@@ -84,53 +86,56 @@ class BookingServicesTest {
         UUID tourId = UuidV7.generate();
         UUID authorId = UuidV7.generate();
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(tourId, authorId, 10, new BigDecimal("25.00"));
+        var target = BookingTestData.target(tourId, authorId, 10, new BigDecimal("25.00"));
+        UUID occurrenceId = target.departure().occurrenceId();
         Booking existing = Booking.create(target, userId, 2, 0, "idem-replay", FIXED_NOW.minusSeconds(5));
 
-        when(bookingRepository.lockTourForBooking(tourId)).thenReturn(Optional.of(target));
+        when(bookingRepository.lockOccurrenceForBooking(occurrenceId)).thenReturn(Optional.of(target));
         when(bookingRepository.findByUserIdAndIdempotencyKey(userId, "idem-replay"))
                 .thenReturn(Optional.of(existing));
 
-        Booking replayed = createBookingService.create(new CreateBookingCommand(tourId, userId, 2, "idem-replay"));
+        Booking replayed = createBookingService.create(new CreateBookingCommand(occurrenceId, userId, 2, "idem-replay"));
 
         assertThat(replayed).isSameAs(existing);
-        verify(bookingRepository, never()).countConfirmedSeatsByTourId(any());
+        verify(bookingRepository, never()).countConfirmedSeatsByOccurrenceId(any());
         verify(bookingRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Reutilizar Idempotency-Key con distintos seats o tourId debe lanzar IdempotencyConflictException")
+    @DisplayName("Reutilizar Idempotency-Key con distintos seats o salida debe lanzar IdempotencyConflictException")
     void shouldThrowIdempotencyConflictWhenKeyReusedWithDifferentPayload() {
         UUID tourId = UuidV7.generate();
-        UUID otherTourId = UuidV7.generate();
         UUID authorId = UuidV7.generate();
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(tourId, authorId, 10, BigDecimal.TEN);
-        var otherTarget = new TourBookingTarget(otherTourId, authorId, 10, BigDecimal.TEN);
+        var target = BookingTestData.target(tourId, authorId, 10, BigDecimal.TEN);
+        UUID occurrenceId = target.departure().occurrenceId();
+        // Otra salida del mismo tour: también es una reserva diferente.
+        var otherTarget = BookingTestData.target(tourId, authorId, 10, BigDecimal.TEN);
+        UUID otherOccurrenceId = otherTarget.departure().occurrenceId();
         Booking existing = Booking.create(target, userId, 2, 0, "shared-key", FIXED_NOW);
 
-        when(bookingRepository.lockTourForBooking(tourId)).thenReturn(Optional.of(target));
-        when(bookingRepository.lockTourForBooking(otherTourId)).thenReturn(Optional.of(otherTarget));
+        when(bookingRepository.lockOccurrenceForBooking(occurrenceId)).thenReturn(Optional.of(target));
+        when(bookingRepository.lockOccurrenceForBooking(otherOccurrenceId)).thenReturn(Optional.of(otherTarget));
         when(bookingRepository.findByUserIdAndIdempotencyKey(userId, "shared-key"))
                 .thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> createBookingService.create(new CreateBookingCommand(tourId, userId, 4, "shared-key")))
+        assertThatThrownBy(() -> createBookingService.create(new CreateBookingCommand(occurrenceId, userId, 4, "shared-key")))
                 .isInstanceOf(IdempotencyConflictException.class);
-        assertThatThrownBy(() -> createBookingService.create(new CreateBookingCommand(otherTourId, userId, 2, "shared-key")))
+        assertThatThrownBy(() -> createBookingService.create(new CreateBookingCommand(otherOccurrenceId, userId, 2, "shared-key")))
                 .isInstanceOf(IdempotencyConflictException.class);
 
         verify(bookingRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("CreateBookingService debe lanzar TourNotFoundException si el tour no existe")
+    @DisplayName("CreateBookingService debe lanzar OccurrenceNotFoundException si la salida no existe")
     void shouldThrowTourNotFoundWhenTourDoesNotExist() {
-        UUID tourId = UuidV7.generate();
-        when(bookingRepository.lockTourForBooking(tourId)).thenReturn(Optional.empty());
+        UUID occurrenceId = UuidV7.generate();
+        when(bookingRepository.lockOccurrenceForBooking(occurrenceId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> createBookingService.create(
-                new CreateBookingCommand(tourId, UuidV7.generate(), 1, null)
-        )).isInstanceOf(TourNotFoundException.class);
+                new CreateBookingCommand(occurrenceId, UuidV7.generate(), 1, null)
+        )).isInstanceOf(OccurrenceNotFoundException.class);
 
         verify(bookingRepository, never()).save(any());
     }
@@ -139,7 +144,7 @@ class BookingServicesTest {
     @DisplayName("CancelBookingService debe cancelar reserva existente y propagar BookingNotFoundException si falta")
     void shouldCancelBookingAndThrowWhenMissing() {
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        var target = BookingTestData.target(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
         Booking booking = Booking.create(target, userId, 2, 0, FIXED_NOW.minusSeconds(60));
 
         when(bookingRepository.findById(booking.getId())).thenReturn(Optional.of(booking));
@@ -161,7 +166,7 @@ class BookingServicesTest {
     @DisplayName("GetMyBookingsService debe devolver reservas con límite válido y rechazar límites inválidos")
     void shouldReturnUserBookingsAndRejectInvalidLimits() {
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        var target = BookingTestData.target(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
         Booking booking = Booking.create(target, userId, 1, 0, FIXED_NOW);
         when(bookingRepository.findByUserIdOrderByCreatedAtDesc(userId, 20)).thenReturn(List.of(booking));
 

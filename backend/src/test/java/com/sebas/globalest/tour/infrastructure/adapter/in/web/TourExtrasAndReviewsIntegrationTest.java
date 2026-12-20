@@ -91,12 +91,12 @@ class TourExtrasAndReviewsIntegrationTest {
 
         String occBody = """
                 {
-                  "date": "2026-12-22",
+                  "date": "%s",
                   "startTime": "18:00:00",
                   "endTime": "20:30:00",
                   "capacity": 16
                 }
-                """;
+                """.formatted(java.time.LocalDate.now().plusDays(30));
         HttpResponse<String> createOccCompany = postJson("/api/v1/tours/" + tourId + "/occurrences", occBody, companyJwt);
         assertThat(createOccCompany.statusCode()).isEqualTo(201);
 

@@ -260,6 +260,25 @@ public class TourPostgresAdapter implements TourRepository {
                 .toList();
     }
 
+    @Override
+    public Map<UUID, Integer> countReservedSeatsByOccurrence(UUID tourId) {
+        Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery("""
+                        SELECT occurrence_id, SUM(seats)
+                        FROM bookings
+                        WHERE tour_id = :tourId AND status = 'CONFIRMED'
+                        GROUP BY occurrence_id
+                        """)
+                .setParameter("tourId", tourId)
+                .getResultList();
+        Map<UUID, Integer> result = new HashMap<>(rows.size());
+        for (Object[] row : rows) {
+            result.put((UUID) row[0], ((Number) row[1]).intValue());
+        }
+        return result;
+    }
+
     /**
      * Borra las categorías del tour y las vuelve a poner. ON CONFLICT DO NOTHING significa "si la
      * categoría ya existe, úsala sin dar error".

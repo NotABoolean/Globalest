@@ -62,7 +62,7 @@ public class BookingController {
     ) {
         UUID userId = extractUserId(jwt);
         Booking booking = createBookingUseCase.create(
-                new CreateBookingCommand(request.tourId(), userId, request.seats(), idempotencyKey)
+                new CreateBookingCommand(request.occurrenceId(), userId, request.seats(), idempotencyKey)
         );
         return ResponseEntity
                 .created(URI.create("/api/v1/bookings/" + booking.getId()))

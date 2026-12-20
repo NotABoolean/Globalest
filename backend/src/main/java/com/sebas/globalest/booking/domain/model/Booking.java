@@ -1,17 +1,19 @@
 package com.sebas.globalest.booking.domain.model;
 
 import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowedException;
+import com.sebas.globalest.booking.domain.exception.DepartureAlreadyStartedException;
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
 import com.sebas.globalest.shared.domain.UuidV7;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Qué es: una reserva de plazas en un tour.
+ * Qué es: una reserva de plazas en una salida de un tour.
  *
  * <p>Para qué sirve: reúne las reglas: cuántas plazas se pueden pedir, cuánto cuesta y quién puede
  * cancelar.
@@ -22,9 +24,13 @@ import java.util.UUID;
 public class Booking {
 
     public static final int MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+    /** Antelación mínima para cancelar: deja al autor un día para volver a vender la plaza. */
+    public static final Duration CANCELLATION_NOTICE = Duration.ofHours(24);
 
     private final UUID id;
     private final UUID tourId;
+    // Es null solo en las reservas canceladas de cuando aún no se elegía fecha.
+    private final Departure departure;
     private final UUID userId;
     private final int seats;
     private final BigDecimal totalPrice;
@@ -36,6 +42,7 @@ public class Booking {
     public Booking(
             UUID id,
             UUID tourId,
+            Departure departure,
             UUID userId,
             int seats,
             BigDecimal totalPrice,
@@ -48,6 +55,9 @@ public class Booking {
                 || status == null || createdAt == null || updatedAt == null) {
             throw new IllegalArgumentException("Los campos obligatorios de la reserva no pueden ser nulos.");
         }
+        if (departure == null && status != BookingStatus.CANCELLED) {
+            throw new IllegalArgumentException("Una reserva activa tiene que ser de una salida concreta.");
+        }
         if (seats <= 0) {
             throw new IllegalArgumentException("El número de plazas debe ser mayor que cero.");
         }
@@ -59,6 +69,7 @@ public class Booking {
 
         this.id = id;
         this.tourId = tourId;
+        this.departure = departure;
         this.userId = userId;
         this.seats = seats;
         this.totalPrice = totalPrice;
@@ -99,10 +110,13 @@ public class Booking {
         if (target.authorId().equals(userId)) {
             throw new SelfBookingNotAllowedException();
         }
+        if (!target.departure().startsAt().isAfter(now)) {
+            throw new DepartureAlreadyStartedException();
+        }
 
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
 
-        // Este cálculo solo es fiable porque el servicio bloqueó antes el tour.
+        // Este cálculo solo es fiable porque el servicio bloqueó antes la salida.
         int available = target.capacity() - alreadyReservedSeats;
         if (seats > available) {
             throw new InsufficientCapacityException(target.tourId(), Math.max(0, available), seats);
@@ -114,6 +128,7 @@ public class Booking {
         return new Booking(
                 UuidV7.generate(),
                 target.tourId(),
+                target.departure(),
                 userId,
                 seats,
                 totalPrice,
@@ -139,7 +154,8 @@ public class Booking {
     }
 
     /**
-     * Cancela la reserva. Solo puede hacerlo su titular, y una sola vez.
+     * Cancela la reserva. Solo puede hacerlo su titular, una sola vez y hasta 24 horas antes de la
+     * salida.
      */
     public void cancel(UUID requesterId, Instant now) {
         if (requesterId == null || now == null) {
@@ -151,8 +167,20 @@ public class Booking {
         if (status == BookingStatus.CANCELLED) {
             throw new BookingCancellationNotAllowedException("La reserva ya se encuentra cancelada.");
         }
+        if (now.isAfter(cancellableUntil())) {
+            throw new BookingCancellationNotAllowedException(
+                    "Solo se puede cancelar hasta 24 horas antes de la salida."
+            );
+        }
         this.status = BookingStatus.CANCELLED;
         this.updatedAt = now;
+    }
+
+    /**
+     * Último momento en que se puede cancelar, o null si la reserva no tiene salida.
+     */
+    public Instant cancellableUntil() {
+        return departure == null ? null : departure.startsAt().minus(CANCELLATION_NOTICE);
     }
 
     public UUID getId() {
@@ -161,6 +189,10 @@ public class Booking {
 
     public UUID getTourId() {
         return tourId;
+    }
+
+    public Departure getDeparture() {
+        return departure;
     }
 
     public UUID getUserId() {

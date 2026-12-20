@@ -16,11 +16,11 @@ import java.util.UUID;
  */
 public interface BookingRepository {
     /**
-     * Busca el tour y lo bloquea hasta que acabe la transacción. Hay que llamarlo antes de contar
+     * Busca la salida y la bloquea hasta que acabe la transacción. Hay que llamarlo antes de contar
      * plazas.
      */
-    Optional<TourBookingTarget> lockTourForBooking(UUID tourId);
-    int countConfirmedSeatsByTourId(UUID tourId);
+    Optional<TourBookingTarget> lockOccurrenceForBooking(UUID occurrenceId);
+    int countConfirmedSeatsByOccurrenceId(UUID occurrenceId);
     Booking save(Booking booking);
     Optional<Booking> findById(UUID bookingId);
     Optional<Booking> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);

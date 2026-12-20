@@ -1,5 +1,6 @@
 package com.sebas.globalest.booking.infrastructure.adapter.in.web;
 
+import com.sebas.globalest.booking.BookingTestData;
 import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowedException;
 import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
@@ -76,16 +77,16 @@ class BookingControllerTest {
     void shouldCreateBookingWithJwtAndIdempotencyKey() throws Exception {
         UUID userId = UuidV7.generate();
         UUID tourId = UuidV7.generate();
-        var target = new TourBookingTarget(tourId, UuidV7.generate(), 10, new BigDecimal("20.00"));
+        var target = BookingTestData.target(tourId, UuidV7.generate(), 10, new BigDecimal("20.00"));
         Booking booking = Booking.create(target, userId, 2, 0, "idem-web-1", Instant.parse("2026-12-17T14:30:00Z"));
         when(createBookingUseCase.create(any())).thenReturn(booking);
 
         String body = """
                 {
-                  "tourId": "%s",
+                  "occurrenceId": "%s",
                   "seats": 2
                 }
-                """.formatted(tourId);
+                """.formatted(target.departure().occurrenceId());
 
         mockMvc.perform(post("/api/v1/bookings")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(userId))
@@ -98,9 +99,13 @@ class BookingControllerTest {
                 .andExpect(jsonPath("$.tourId").value(tourId.toString()))
                 .andExpect(jsonPath("$.seats").value(2))
                 .andExpect(jsonPath("$.totalPrice").value(40.0))
-                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.departure.date").value("2027-06-01"))
+                .andExpect(jsonPath("$.departure.timeZone").value("Europe/Madrid"))
+                .andExpect(jsonPath("$.departure.startsAt").value("2027-06-01T08:00:00Z"))
+                .andExpect(jsonPath("$.cancellableUntil").value("2027-05-31T08:00:00Z"));
 
-        verify(createBookingUseCase).create(new CreateBookingCommand(tourId, userId, 2, "idem-web-1"));
+        verify(createBookingUseCase).create(new CreateBookingCommand(target.departure().occurrenceId(), userId, 2, "idem-web-1"));
     }
 
     @Test
@@ -121,7 +126,7 @@ class BookingControllerTest {
     void shouldReturn400WhenCreateBookingDtoIsInvalid() throws Exception {
         String invalidBody = """
                 {
-                  "tourId": null,
+                  "occurrenceId": null,
                   "seats": 0
                 }
                 """;
@@ -147,7 +152,7 @@ class BookingControllerTest {
         mockMvc.perform(post("/api/v1/bookings")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(UuidV7.generate()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tourId\":\"%s\",\"seats\":3}".formatted(tourId)))
+                        .content("{\"occurrenceId\":\"%s\",\"seats\":3}".formatted(tourId)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("INSUFFICIENT_CAPACITY"));
@@ -164,7 +169,7 @@ class BookingControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(UuidV7.generate()))
                         .header("Idempotency-Key", "dup-key")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tourId\":\"%s\",\"seats\":2}".formatted(tourId)))
+                        .content("{\"occurrenceId\":\"%s\",\"seats\":2}".formatted(tourId)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("IDEMPOTENCY_CONFLICT"));
@@ -179,7 +184,7 @@ class BookingControllerTest {
         mockMvc.perform(post("/api/v1/bookings")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(UuidV7.generate()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"tourId\":\"%s\",\"seats\":1}".formatted(tourId)))
+                        .content("{\"occurrenceId\":\"%s\",\"seats\":1}".formatted(tourId)))
                 .andExpect(status().is(422))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("SELF_BOOKING_NOT_ALLOWED"));
@@ -189,7 +194,7 @@ class BookingControllerTest {
     @DisplayName("POST /api/v1/bookings/{id}/cancel válido debe devolver 200 OK con status CANCELLED")
     void shouldCancelBookingAndReturn200Cancelled() throws Exception {
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        var target = BookingTestData.target(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
         Instant now = Instant.parse("2026-12-17T14:30:00Z");
         Booking booking = Booking.create(target, userId, 2, 0, now);
         booking.cancel(userId, now.plusSeconds(30));
@@ -231,7 +236,7 @@ class BookingControllerTest {
     @DisplayName("GET /api/v1/bookings/me con JWT debe devolver 200 OK con las reservas del usuario")
     void shouldReturnMyBookingsWithJwt() throws Exception {
         UUID userId = UuidV7.generate();
-        var target = new TourBookingTarget(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        var target = BookingTestData.target(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
         Booking booking = Booking.create(target, userId, 2, 0, Instant.parse("2026-12-17T14:30:00Z"));
         when(getMyBookingsUseCase.findByUser(userId, 20)).thenReturn(List.of(booking));
 

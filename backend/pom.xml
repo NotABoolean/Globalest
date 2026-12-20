@@ -41,6 +41,7 @@
 		<archunit-junit5.version>1.4.1</archunit-junit5.version>
 		<bouncycastle.version>1.80</bouncycastle.version>
 		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+		<timeshape.version>2026f.30</timeshape.version>
 	</properties>
 	<dependencies>
 
@@ -73,6 +74,13 @@
 			<groupId>com.twelvemonkeys.imageio</groupId>
 			<artifactId>imageio-webp</artifactId>
 			<version>${twelvemonkeys.version}</version>
+		</dependency>
+
+		<!-- Zona horaria de unas coordenadas. Trae dentro el mapa de zonas: no llama a ningún servicio. -->
+		<dependency>
+			<groupId>net.iakovlev</groupId>
+			<artifactId>timeshape</artifactId>
+			<version>${timeshape.version}</version>
 		</dependency>
 
 		<!-- Observabilidad privada: métricas de latencia HTTP, CPU, RAM JVM y pool HikariCP para Prometheus/Grafana -->

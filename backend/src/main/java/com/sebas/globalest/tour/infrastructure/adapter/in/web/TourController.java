@@ -6,6 +6,7 @@ import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.model.ViewerId;
@@ -256,7 +257,7 @@ public class TourController {
         );
         return ResponseEntity
                 .created(URI.create("/api/v1/tours/" + id + "/occurrences"))
-                .body(OccurrenceResponseDto.from(created));
+                .body(OccurrenceResponseDto.from(new TourOccurrenceAvailability(created, 0)));
     }
 
     @GetMapping("/{id}/occurrences")

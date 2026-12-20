@@ -7,17 +7,18 @@ import { Button, Stepper, T, Touch } from '../components/ui';
 import { dateParts, plural, toClock, toIsoDate } from '../format';
 import { colors, radius } from '../theme';
 import { useToast } from '../toast';
+import { dayText, hoursText, upcoming } from './departures';
 
 const DAY = 24 * 60; // minutos que tiene un día
 const DAYS_AHEAD = 60;
 
-/** Las próximas fechas del tour. Su autor, además, puede añadir más. */
-export default function Dates({ tour, dates, isAuthor, onChange }) {
+/**
+ * Las próximas fechas del tour. Al pulsar una, queda elegida para reservar (onSelect). Su autor no
+ * reserva: puede añadir más.
+ */
+export default function Dates({ tour, dates, isAuthor, selectedId, onSelect, onChange }) {
   const [adding, setAdding] = useState(false);
-  const today = toIsoDate(new Date());
-  const next = dates
-    ?.filter((d) => d.date >= today)
-    .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`));
+  const next = dates && upcoming(dates);
 
   return (
     <View style={{ gap: 18 }}>
@@ -46,16 +47,29 @@ export default function Dates({ tour, dates, isAuthor, onChange }) {
       {next?.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
           {next.map((d) => (
-            <View key={d.id} style={styles.date}>
+            <Touch
+              key={d.id}
+              disabled={isAuthor || d.availableSeats === 0}
+              aria-pressed={d.id === selectedId}
+              accessibilityLabel={`Elegir ${dayText(d)}, ${hoursText(d)}`}
+              onPress={() => onSelect(d.id)}
+              style={[styles.date, d.id === selectedId && styles.dateSelected]}
+            >
               <DayLabel iso={d.date} />
-              <T variant="small">{d.startTime.slice(0, 5)} – {d.endTime.slice(0, 5)}</T>
-              <T variant="small" color="soft">{plural(d.capacity, 'plaza')}</T>
-            </View>
+              <T variant="small">{hoursText(d)}</T>
+              <T variant="small" color="soft">{seatsText(d, isAuthor)}</T>
+            </Touch>
           ))}
         </ScrollView>
       )}
     </View>
   );
+}
+
+/** Al autor le interesa cuánto ha vendido; al viajero, cuánto queda. */
+function seatsText({ availableSeats, capacity }, isAuthor) {
+  if (isAuthor) return `${capacity - availableSeats} de ${capacity} reservadas`;
+  return availableSeats === 0 ? 'Completa' : plural(availableSeats, 'libre');
 }
 
 /** "mar / 22 / dic", como una hoja de calendario. */
@@ -142,6 +156,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
+  dateSelected: { borderColor: colors.sea, backgroundColor: colors.seaTint },
   form: { gap: 18, padding: 18, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
   day: {
     width: 62,

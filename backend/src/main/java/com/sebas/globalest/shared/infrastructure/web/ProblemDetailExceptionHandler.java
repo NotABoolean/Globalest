@@ -2,11 +2,13 @@ package com.sebas.globalest.shared.infrastructure.web;
 
 import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowedException;
 import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
+import com.sebas.globalest.booking.domain.exception.DepartureAlreadyStartedException;
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.tour.domain.exception.InvalidImageException;
+import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
@@ -90,6 +92,16 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
                 ex.getMessage(),
                 "TOUR_PROMOTION_NOT_ALLOWED"
         );
+    }
+
+    @ExceptionHandler(OccurrenceNotFoundException.class)
+    public ProblemDetail handleOccurrenceNotFound(OccurrenceNotFoundException ex) {
+        return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), "OCCURRENCE_NOT_FOUND");
+    }
+
+    @ExceptionHandler(DepartureAlreadyStartedException.class)
+    public ProblemDetail handleDepartureAlreadyStarted(DepartureAlreadyStartedException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DEPARTURE_ALREADY_STARTED");
     }
 
     @ExceptionHandler(BookingNotFoundException.class)

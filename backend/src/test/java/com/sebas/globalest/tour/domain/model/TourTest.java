@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -292,22 +293,27 @@ class TourTest {
     @DisplayName("TourOccurrence debe validar capacidad > 0 y endTime > startTime")
     void shouldValidateTourOccurrence() {
         UUID tourId = UuidV7.generate();
-        LocalDate date = LocalDate.of(2026, 12, 20);
+        LocalDate date = LocalDate.of(2027, 6, 1);
+        ZoneId MADRID_ZONE = ZoneId.of("Europe/Madrid");
 
         TourOccurrence valid = TourOccurrence.create(
-                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 15
+                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 15, MADRID_ZONE, FIXED_NOW
         );
         assertThat(valid.tourId()).isEqualTo(tourId);
         assertThat(valid.capacity()).isEqualTo(15);
+        assertThat(valid.startsAt()).isEqualTo(Instant.parse("2027-06-01T08:00:00Z"));
+        assertThatThrownBy(() -> TourOccurrence.create(
+                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 15, MADRID_ZONE, valid.startsAt()
+        )).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ya han pasado");
 
         assertThatThrownBy(() -> TourOccurrence.create(
-                tourId, date, LocalTime.of(12, 0), LocalTime.of(12, 0), 10
+                tourId, date, LocalTime.of(12, 0), LocalTime.of(12, 0), 10, MADRID_ZONE, FIXED_NOW
         )).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> TourOccurrence.create(
-                tourId, date, LocalTime.of(12, 0), LocalTime.of(10, 0), 10
+                tourId, date, LocalTime.of(12, 0), LocalTime.of(10, 0), 10, MADRID_ZONE, FIXED_NOW
         )).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> TourOccurrence.create(
-                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 0
+                tourId, date, LocalTime.of(10, 0), LocalTime.of(12, 0), 0, MADRID_ZONE, FIXED_NOW
         )).isInstanceOf(IllegalArgumentException.class);
     }
 }

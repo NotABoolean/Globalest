@@ -30,4 +30,8 @@ public interface TourRepository {
     Map<UUID, String> findAuthorUsernamesByIds(Collection<UUID> authorIds);
     TourOccurrence saveOccurrence(TourOccurrence occurrence);
     List<TourOccurrence> findOccurrencesByTourId(UUID tourId);
+    /**
+     * Plazas reservadas en cada salida del tour. Las salidas sin reservas no aparecen.
+     */
+    Map<UUID, Integer> countReservedSeatsByOccurrence(UUID tourId);
 }

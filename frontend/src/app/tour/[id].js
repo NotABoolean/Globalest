@@ -43,6 +43,7 @@ function TourPage({ id }) {
   const [incomplete, setIncomplete] = useState(false); // faltan las fechas o las opiniones
   const [attempt, setAttempt] = useState(0);
   const { past, onScroll } = usePast(260); // lo que miden las fotos en el móvil, menos la franja
+  const [departureId, setDepartureId] = useState(null); // salida elegida para reservar
   const [booking, setBooking] = useState(false); // panel de reserva abierto (solo en móvil)
 
   useEffect(() => {
@@ -100,6 +101,14 @@ function TourPage({ id }) {
   }
 
   const isAuthor = user?.id === tour.authorId;
+  const panel = {
+    tour,
+    dates,
+    selectedId: departureId,
+    onSelect: setDepartureId,
+    // Tras reservar, las plazas libres han cambiado. Si falla, se queda lo que había.
+    onChanged: () => getOccurrences(id).then(setDates, () => {}),
+  };
   const back = (
     <IconButton name="arrow-left" label="Volver" back={colors.white} onPress={goBack} style={styles.floating} />
   );
@@ -173,7 +182,17 @@ function TourPage({ id }) {
               />
             ) : (
               <>
-                <Dates tour={tour} dates={dates} isAuthor={isAuthor} onChange={setDates} />
+                <Dates
+                  tour={tour}
+                  dates={dates}
+                  isAuthor={isAuthor}
+                  selectedId={departureId}
+                  onSelect={(chosen) => {
+                    setDepartureId(chosen);
+                    setBooking(true); // en el móvil abre el panel; en pantallas anchas ya está a la vista
+                  }}
+                  onChange={setDates}
+                />
                 <Reviews
                   tourId={tour.id}
                   summary={reviews}
@@ -186,7 +205,7 @@ function TourPage({ id }) {
 
           {wide && (
             <View style={styles.side}>
-              <BookingPanel tour={tour} isAuthor={isAuthor} />
+              <BookingPanel {...panel} isAuthor={isAuthor} />
             </View>
           )}
         </View>
@@ -213,7 +232,9 @@ function TourPage({ id }) {
           <View style={{ alignItems: 'flex-end' }}>
             <IconButton name="x" label="Cerrar" size={40} onPress={() => setBooking(false)} />
           </View>
-          <BookingPanel tour={tour} flat onLeave={() => setBooking(false)} />
+          <ScrollView>
+            <BookingPanel {...panel} flat onLeave={() => setBooking(false)} />
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -277,6 +298,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
   },
   sheet: {
+    maxHeight: '85%',
     paddingHorizontal: 20,
     paddingTop: 12,
     backgroundColor: colors.white,

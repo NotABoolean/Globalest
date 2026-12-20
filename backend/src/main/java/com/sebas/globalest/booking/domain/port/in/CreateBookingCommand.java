@@ -8,4 +8,4 @@ import java.util.UUID;
  * <p>Para qué sirve: idempotencyKey es opcional: identifica el intento para poder repetirlo sin
  * reservar dos veces.
  */
-public record CreateBookingCommand(UUID tourId, UUID userId, int seats, String idempotencyKey) {}
+public record CreateBookingCommand(UUID occurrenceId, UUID userId, int seats, String idempotencyKey) {}

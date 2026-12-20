@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -41,13 +42,14 @@ class BookingConcurrencyIntegrationTest {
         String companyJwt = registerAndLogin("bk_e2e_comp1", "bk.e2e.comp1@globalest.com", "COMPANY");
         String travelerJwt = registerAndLogin("bk_e2e_trav1", "bk.e2e.trav1@globalest.com", "TRAVELER");
         String tourId = createTour(companyJwt, "Tour Doble Clic", 10, "25.00");
+        String occurrenceId = createOccurrence(companyJwt, tourId, 10);
 
         String payload = """
                 {
-                  "tourId": "%s",
+                  "occurrenceId": "%s",
                   "seats": 2
                 }
-                """.formatted(tourId);
+                """.formatted(occurrenceId);
 
         var barrier = new CyclicBarrier(2);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -78,10 +80,10 @@ class BookingConcurrencyIntegrationTest {
 
         HttpResponse<String> mismatchConflict = postJson("/api/v1/bookings", """
                 {
-                  "tourId": "%s",
+                  "occurrenceId": "%s",
                   "seats": 3
                 }
-                """.formatted(tourId), travelerJwt, "double-click-e2e-1");
+                """.formatted(occurrenceId), travelerJwt, "double-click-e2e-1");
         assertThat(mismatchConflict.statusCode()).isEqualTo(409);
         assertThat(mismatchConflict.headers().firstValue("Content-Type").orElse(""))
                 .contains("application/problem+json");
@@ -89,10 +91,13 @@ class BookingConcurrencyIntegrationTest {
     }
 
     @Test
-    @DisplayName("5 peticiones concurrentes de 2 plazas sobre un tour de 5 plazas deben producir 2x201 y 3x409 sin overbooking")
+    @DisplayName("5 peticiones concurrentes de 2 plazas sobre una salida de 5 plazas deben producir 2x201 y 3x409 sin overbooking")
     void shouldPreventOverbookingUnderConcurrentLoadAndReleaseSeatsOnCancel() throws Exception {
         String companyJwt = registerAndLogin("bk_e2e_comp2", "bk.e2e.comp2@globalest.com", "COMPANY");
-        String tourId = createTour(companyJwt, "Tour Capacidad Limitada", 5, "15.00");
+        // El tour admite 50 personas, pero esta salida solo 5: mandan las plazas de la salida.
+        String tourId = createTour(companyJwt, "Tour Capacidad Limitada", 50, "15.00");
+        String occurrenceId = createOccurrence(companyJwt, tourId, 5);
+        String otherOccurrenceId = createOccurrence(companyJwt, tourId, 5);
 
         List<String> travelerJwts = new ArrayList<>();
         for (int i = 1; i <= 5; i++) {
@@ -105,10 +110,10 @@ class BookingConcurrencyIntegrationTest {
 
         String payload = """
                 {
-                  "tourId": "%s",
+                  "occurrenceId": "%s",
                   "seats": 2
                 }
-                """.formatted(tourId);
+                """.formatted(occurrenceId);
 
         record BookingAttempt(String travelerJwt, HttpResponse<String> response) {}
 
@@ -171,6 +176,15 @@ class BookingConcurrencyIntegrationTest {
                 "after-cancel-rebook"
         );
         assertThat(rebooked.statusCode()).isEqualTo(201);
+
+        // La otra salida del mismo tour conserva todas sus plazas.
+        JsonNode occurrences = jsonMapper.readTree(get("/api/v1/tours/" + tourId + "/occurrences", null).body());
+        for (JsonNode occurrence : occurrences) {
+            int expected = occurrence.get("id").asString().equals(otherOccurrenceId) ? 5 : 1;
+            assertThat(occurrence.get("availableSeats").asInt()).isEqualTo(expected);
+            assertThat(occurrence.get("timeZone").asString()).isEqualTo("Europe/Madrid");
+        }
+        assertThat(occurrences).hasSize(2);
     }
 
     @Test
@@ -178,18 +192,58 @@ class BookingConcurrencyIntegrationTest {
     void shouldRejectSelfBookingWith422ProblemDetail() throws Exception {
         String companyJwt = registerAndLogin("bk_e2e_self", "bk.e2e.self@globalest.com", "COMPANY");
         String tourId = createTour(companyJwt, "Tour Propio", 10, "20.00");
+        String occurrenceId = createOccurrence(companyJwt, tourId, 10);
 
         HttpResponse<String> response = postJson("/api/v1/bookings", """
                 {
-                  "tourId": "%s",
+                  "occurrenceId": "%s",
                   "seats": 1
                 }
-                """.formatted(tourId), companyJwt, "self-booking-key");
+                """.formatted(occurrenceId), companyJwt, "self-booking-key");
 
         assertThat(response.statusCode()).isEqualTo(422);
         assertThat(response.headers().firstValue("Content-Type").orElse(""))
                 .contains("application/problem+json");
         assertThat(response.body()).contains("SELF_BOOKING_NOT_ALLOWED");
+    }
+
+    @Test
+    @DisplayName("Una salida pasada no se puede publicar y una inexistente no se puede reservar")
+    void shouldRejectPastDeparturesAndUnknownOnes() throws Exception {
+        String companyJwt = registerAndLogin("bk_e2e_past", "bk.e2e.past@globalest.com", "COMPANY");
+        String tourId = createTour(companyJwt, "Tour Pasado", 10, "20.00");
+
+        HttpResponse<String> past = postJson(
+                "/api/v1/tours/" + tourId + "/occurrences",
+                occurrenceJson(LocalDate.now().minusDays(2), 10),
+                companyJwt,
+                null
+        );
+        assertThat(past.statusCode()).isEqualTo(400);
+        assertThat(past.body()).contains("ya han pasado");
+
+        HttpResponse<String> unknown = postJson("/api/v1/bookings", """
+                { "occurrenceId": "%s", "seats": 1 }
+                """.formatted(tourId), companyJwt, null);
+        assertThat(unknown.statusCode()).isEqualTo(404);
+        assertThat(unknown.body()).contains("OCCURRENCE_NOT_FOUND");
+    }
+
+    private String createOccurrence(String companyJwt, String tourId, int capacity) throws Exception {
+        HttpResponse<String> response = postJson(
+                "/api/v1/tours/" + tourId + "/occurrences",
+                occurrenceJson(LocalDate.now().plusDays(30), capacity),
+                companyJwt,
+                null
+        );
+        assertThat(response.statusCode()).isEqualTo(201);
+        return jsonMapper.readTree(response.body()).get("id").asString();
+    }
+
+    private static String occurrenceJson(LocalDate date, int capacity) {
+        return """
+                { "date": "%s", "startTime": "10:00:00", "endTime": "12:00:00", "capacity": %d }
+                """.formatted(date, capacity);
     }
 
     private static String companyNameJson(String role, String username) {

@@ -1,6 +1,7 @@
 package com.sebas.globalest.tour.domain.port.in;
 
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -24,5 +25,8 @@ public interface ManageTourOccurrencesUseCase {
             int capacity
     );
 
-    List<TourOccurrence> listOccurrences(UUID tourId);
+    /**
+     * Las salidas del tour, con las plazas que quedan en cada una.
+     */
+    List<TourOccurrenceAvailability> listOccurrences(UUID tourId);
 }

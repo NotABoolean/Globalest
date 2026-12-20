@@ -11,6 +11,7 @@ import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.ViewerId;
@@ -44,6 +45,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -416,10 +418,12 @@ class TourControllerTest {
         UUID tourId = UuidV7.generate();
         UUID authorId = UuidV7.generate();
         UUID otherId = UuidV7.generate();
-        LocalDate date = LocalDate.of(2026, 12, 20);
+        LocalDate date = LocalDate.of(2027, 6, 1);
         LocalTime start = LocalTime.of(10, 0);
         LocalTime end = LocalTime.of(12, 0);
-        TourOccurrence occurrence = TourOccurrence.create(tourId, date, start, end, 15);
+        TourOccurrence occurrence = TourOccurrence.create(
+                tourId, date, start, end, 15, ZoneId.of("Europe/Madrid"), Instant.EPOCH
+        );
 
         when(manageTourOccurrencesUseCase.addOccurrence(tourId, authorId, date, start, end, 15))
                 .thenReturn(occurrence);
@@ -428,7 +432,7 @@ class TourControllerTest {
 
         String body = """
                 {
-                  "date": "2026-12-20",
+                  "date": "2027-06-01",
                   "startTime": "10:00:00",
                   "endTime": "12:00:00",
                   "capacity": 15
@@ -457,15 +461,18 @@ class TourControllerTest {
     void shouldListOccurrencesPublicly() throws Exception {
         UUID tourId = UuidV7.generate();
         TourOccurrence occurrence = TourOccurrence.create(
-                tourId, LocalDate.of(2026, 12, 20), LocalTime.of(10, 0), LocalTime.of(12, 0), 12
+                tourId, LocalDate.of(2027, 6, 1), LocalTime.of(10, 0), LocalTime.of(12, 0), 12,
+                ZoneId.of("Europe/Madrid"), Instant.EPOCH
         );
-        when(manageTourOccurrencesUseCase.listOccurrences(tourId)).thenReturn(List.of(occurrence));
+        when(manageTourOccurrencesUseCase.listOccurrences(tourId)).thenReturn(List.of(new TourOccurrenceAvailability(occurrence, 5)));
 
         mockMvc.perform(get("/api/v1/tours/{id}/occurrences", tourId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(occurrence.id().toString()))
                 .andExpect(jsonPath("$[0].tourId").value(tourId.toString()))
-                .andExpect(jsonPath("$[0].capacity").value(12));
+                .andExpect(jsonPath("$[0].capacity").value(12))
+                .andExpect(jsonPath("$[0].availableSeats").value(7))
+                .andExpect(jsonPath("$[0].startsAt").value("2027-06-01T08:00:00Z"));
     }
 
     @Test

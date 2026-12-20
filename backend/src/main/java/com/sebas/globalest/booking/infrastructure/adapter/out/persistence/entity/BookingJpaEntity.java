@@ -39,6 +39,9 @@ public class BookingJpaEntity {
     @Column(name = "tour_id", nullable = false, updatable = false)
     private UUID tourId;
 
+    @Column(name = "occurrence_id", updatable = false)
+    private UUID occurrenceId;
+
     @Column(name = "user_id", nullable = false, updatable = false)
     private UUID userId;
 
@@ -67,6 +70,7 @@ public class BookingJpaEntity {
     public BookingJpaEntity(
             UUID id,
             UUID tourId,
+            UUID occurrenceId,
             UUID userId,
             int seats,
             BigDecimal totalPrice,
@@ -77,6 +81,7 @@ public class BookingJpaEntity {
     ) {
         this.id = id;
         this.tourId = tourId;
+        this.occurrenceId = occurrenceId;
         this.userId = userId;
         this.seats = seats;
         this.totalPrice = totalPrice;
@@ -104,6 +109,10 @@ public class BookingJpaEntity {
 
     public UUID getTourId() {
         return tourId;
+    }
+
+    public UUID getOccurrenceId() {
+        return occurrenceId;
     }
 
     public UUID getUserId() {

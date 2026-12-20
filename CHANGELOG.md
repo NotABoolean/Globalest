@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-20 — Rama `feat/booking-occurrences`
+
+### Cada reserva es de una salida concreta
+- **Archivos:** `V10__book_tour_occurrences.sql`, `Booking.java`, `Departure.java`, `TourBookingTarget.java`, `CreateBookingService.java`, `BookingPostgresAdapter.java`, `BookingResponseDto.java`, `CreateBookingRequestDto.java`
+- **Por qué:** Antes se reservaba el tour sin fecha y sus plazas se gastaban para siempre. Ahora se envía `occurrenceId` en lugar de `tourId`, y las plazas se cuentan y se bloquean por salida. **La migración cancela las reservas anteriores**, porque no tienen fecha; siguen en el historial como canceladas.
+
+### Cancelar hasta 24 horas antes
+- **Archivos:** `Booking.java`, `BookingCancellationNotAllowedException.java`
+- **Por qué:** Dar al autor un día para volver a vender la plaza. El plazo es igual para todos los tours y la API lo devuelve en `cancellableUntil`.
+
+### Cada salida sabe en qué zona horaria está
+- **Archivos:** `TourOccurrence.java`, `TimeZoneResolver.java`, `TimeshapeTimeZoneResolver.java`, `V11__fill_occurrence_time_zones.java`, `ManageTourOccurrencesService.java`, `pom.xml`
+- **Por qué:** Las 10:00 de Kioto no son las de Madrid. La zona se deduce del lugar de encuentro con la librería Timeshape, sin llamar a ningún servicio. Se guarda en la salida, que es donde se usa. Ese mapa ocupa unos 200 MB de memoria, así que solo se carga al añadir una fecha. Ya no se pueden publicar salidas en el pasado.
+
+### Elegir fecha al reservar
+- **Archivos:** `frontend/src/tour/BookingPanel.js`, `frontend/src/tour/Dates.js`, `frontend/src/tour/departures.js`, `frontend/src/app/tour/[id].js`, `frontend/src/app/(tabs)/reservas.js`
+- **Por qué:** La ficha enseña las plazas libres de cada salida y "Mis reservas" separa las próximas, las ya hechas y las canceladas.
+
 ## 2026-12-20 — Rama `test/frontend-logic`
 
 ### Pruebas automáticas de la lógica del frontend

@@ -20,8 +20,8 @@ import java.util.UUID;
  */
 public interface SpringDataBookingRepository extends JpaRepository<BookingJpaEntity, UUID> {
 
-    @Query("select coalesce(sum(b.seats), 0) from BookingJpaEntity b where b.tourId = :tourId and b.status = :status")
-    int sumSeatsByTourIdAndStatus(@Param("tourId") UUID tourId, @Param("status") BookingStatus status);
+    @Query("select coalesce(sum(b.seats), 0) from BookingJpaEntity b where b.occurrenceId = :occurrenceId and b.status = :status")
+    int sumSeatsByOccurrenceIdAndStatus(@Param("occurrenceId") UUID occurrenceId, @Param("status") BookingStatus status);
 
     Optional<BookingJpaEntity> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 

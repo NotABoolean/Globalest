@@ -12,8 +12,8 @@ import java.util.UUID;
  * manipule.
  */
 public record CreateBookingRequestDto(
-        @NotNull(message = "El identificador del tour es obligatorio.")
-        UUID tourId,
+        @NotNull(message = "Elige la salida que quieres reservar.")
+        UUID occurrenceId,
 
         @NotNull(message = "El número de plazas es obligatorio.")
         @Min(value = 1, message = "Debes reservar al menos 1 plaza.")

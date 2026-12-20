@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -40,6 +41,9 @@ public class TourOccurrenceJpaEntity {
     @Column(nullable = false)
     private int capacity;
 
+    @Column(name = "time_zone", nullable = false, length = 64)
+    private String timeZone;
+
     protected TourOccurrenceJpaEntity() {
     }
 
@@ -49,7 +53,8 @@ public class TourOccurrenceJpaEntity {
             LocalDate date,
             LocalTime startTime,
             LocalTime endTime,
-            int capacity
+            int capacity,
+            String timeZone
     ) {
         this.id = id;
         this.tourId = tourId;
@@ -57,6 +62,7 @@ public class TourOccurrenceJpaEntity {
         this.startTime = startTime;
         this.endTime = endTime;
         this.capacity = capacity;
+        this.timeZone = timeZone;
     }
 
     public static TourOccurrenceJpaEntity fromDomain(TourOccurrence occurrence) {
@@ -66,12 +72,13 @@ public class TourOccurrenceJpaEntity {
                 occurrence.date(),
                 occurrence.startTime(),
                 occurrence.endTime(),
-                occurrence.capacity()
+                occurrence.capacity(),
+                occurrence.timeZone().getId()
         );
     }
 
     public TourOccurrence toDomain() {
-        return new TourOccurrence(id, tourId, date, startTime, endTime, capacity);
+        return new TourOccurrence(id, tourId, date, startTime, endTime, capacity, ZoneId.of(timeZone));
     }
 
     public UUID getId() {
@@ -96,6 +103,10 @@ public class TourOccurrenceJpaEntity {
 
     public int getCapacity() {
         return capacity;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.sebas.globalest.booking.infrastructure.adapter.out.persistence.mapper;
 
 import com.sebas.globalest.booking.domain.model.Booking;
+import com.sebas.globalest.booking.domain.model.Departure;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity.BookingJpaEntity;
 
 /**
@@ -21,6 +22,7 @@ public final class BookingPersistenceMapper {
         return new BookingJpaEntity(
                 booking.getId(),
                 booking.getTourId(),
+                booking.getDeparture() == null ? null : booking.getDeparture().occurrenceId(),
                 booking.getUserId(),
                 booking.getSeats(),
                 booking.getTotalPrice(),
@@ -31,13 +33,17 @@ public final class BookingPersistenceMapper {
         );
     }
 
-    public static Booking toDomain(BookingJpaEntity entity) {
+    /**
+     * La tabla solo guarda el id de la salida; sus datos (departure) los trae quien llama.
+     */
+    public static Booking toDomain(BookingJpaEntity entity, Departure departure) {
         if (entity == null) {
             return null;
         }
         return new Booking(
                 entity.getId(),
                 entity.getTourId(),
+                departure,
                 entity.getUserId(),
                 entity.getSeats(),
                 entity.getTotalPrice(),

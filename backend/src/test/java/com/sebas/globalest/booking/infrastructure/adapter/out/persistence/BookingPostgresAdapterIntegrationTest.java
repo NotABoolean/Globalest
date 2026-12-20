@@ -9,6 +9,7 @@ import com.sebas.globalest.booking.domain.port.out.BookingRepository;
 import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
 import com.sebas.globalest.user.domain.model.Email;
 import com.sebas.globalest.user.domain.model.PasswordHash;
@@ -25,7 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,25 +56,31 @@ class BookingPostgresAdapterIntegrationTest {
     void shouldLockTourPersistBookingCountConfirmedSeatsAndCancel() {
         User author = saveUser("bk_author_1", "bk.author1@globalest.com", Role.COMPANY);
         User traveler = saveUser("bk_traveler_1", "bk.traveler1@globalest.com", Role.TRAVELER);
-        Tour tour = saveTour(author.getId(), 10, new BigDecimal("20.00"));
+        Tour tour = saveTour(author.getId(), 99, new BigDecimal("20.00"));
+        TourOccurrence occurrence = saveOccurrence(tour, 10);
 
-        TourBookingTarget locked = bookingRepository.lockTourForBooking(tour.getId()).orElseThrow();
+        TourBookingTarget locked = bookingRepository.lockOccurrenceForBooking(occurrence.id()).orElseThrow();
         assertThat(locked.tourId()).isEqualTo(tour.getId());
         assertThat(locked.authorId()).isEqualTo(author.getId());
         assertThat(locked.capacity()).isEqualTo(10);
         assertThat(locked.unitPrice()).isEqualByComparingTo("20.00");
+        assertThat(locked.departure().startsAt()).isEqualTo(occurrence.startsAt());
 
         Booking booking = Booking.create(locked, traveler.getId(), 2, 0, "idem-1", BASE_NOW);
         bookingRepository.save(booking);
 
-        assertThat(bookingRepository.countConfirmedSeatsByTourId(tour.getId())).isEqualTo(2);
+        assertThat(bookingRepository.countConfirmedSeatsByOccurrenceId(occurrence.id())).isEqualTo(2);
+        assertThat(tourRepository.countReservedSeatsByOccurrence(tour.getId()))
+                .containsExactly(Map.entry(occurrence.id(), 2));
 
         booking.cancel(traveler.getId(), BASE_NOW.plusSeconds(60));
         bookingRepository.save(booking);
 
-        assertThat(bookingRepository.countConfirmedSeatsByTourId(tour.getId())).isZero();
+        assertThat(bookingRepository.countConfirmedSeatsByOccurrenceId(occurrence.id())).isZero();
         Booking reloaded = bookingRepository.findById(booking.getId()).orElseThrow();
         assertThat(reloaded.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(reloaded.getDeparture()).isEqualTo(locked.departure());
+        assertThat(tourRepository.countReservedSeatsByOccurrence(tour.getId())).isEmpty();
     }
 
     @Test
@@ -78,7 +89,8 @@ class BookingPostgresAdapterIntegrationTest {
         User author = saveUser("bk_author_2", "bk.author2@globalest.com", Role.COMPANY);
         User traveler = saveUser("bk_traveler_2", "bk.traveler2@globalest.com", Role.TRAVELER);
         Tour tour = saveTour(author.getId(), 10, new BigDecimal("15.00"));
-        TourBookingTarget target = bookingRepository.lockTourForBooking(tour.getId()).orElseThrow();
+        TourOccurrence occurrence = saveOccurrence(tour, 10);
+        TourBookingTarget target = bookingRepository.lockOccurrenceForBooking(occurrence.id()).orElseThrow();
 
         Booking first = Booking.create(target, traveler.getId(), 1, 0, "double-click-key", BASE_NOW);
         bookingRepository.save(first);
@@ -98,7 +110,8 @@ class BookingPostgresAdapterIntegrationTest {
         User author = saveUser("bk_author_3", "bk.author3@globalest.com", Role.COMPANY);
         User traveler = saveUser("bk_traveler_3", "bk.traveler3@globalest.com", Role.TRAVELER);
         Tour tour = saveTour(author.getId(), 20, new BigDecimal("12.00"));
-        TourBookingTarget target = bookingRepository.lockTourForBooking(tour.getId()).orElseThrow();
+        TourOccurrence occurrence = saveOccurrence(tour, 20);
+        TourBookingTarget target = bookingRepository.lockOccurrenceForBooking(occurrence.id()).orElseThrow();
 
         Booking oldest = bookingRepository.save(Booking.create(target, traveler.getId(), 1, 0, "k1", BASE_NOW));
         Booking middle = bookingRepository.save(Booking.create(target, traveler.getId(), 1, 1, "k2", BASE_NOW.plusSeconds(10)));
@@ -121,6 +134,18 @@ class BookingPostgresAdapterIntegrationTest {
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
                 role,
                 role == Role.COMPANY ? "Test Company " + username : null,
+                BASE_NOW
+        ));
+    }
+
+    private TourOccurrence saveOccurrence(Tour tour, int capacity) {
+        return tourRepository.saveOccurrence(TourOccurrence.create(
+                tour.getId(),
+                LocalDate.of(2027, 6, 1),
+                LocalTime.of(10, 0),
+                LocalTime.of(12, 0),
+                capacity,
+                ZoneId.of("Europe/Madrid"),
                 BASE_NOW
         ));
     }
