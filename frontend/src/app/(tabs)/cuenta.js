@@ -224,8 +224,13 @@ function Profile({ user }) {
           loading={leaving}
           onPress={async () => {
             setLeaving(true);
-            await signOut();
-            toast('Has cerrado la sesión.');
+            try {
+              await signOut();
+              toast('Has cerrado la sesión.');
+            } catch (err) {
+              setLeaving(false);
+              toast(err);
+            }
           }}
         />
       </View>

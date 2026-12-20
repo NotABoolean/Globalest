@@ -1,6 +1,7 @@
 import { createContext, use, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import { getMe, listenTokens, loginUser, logoutUser, refreshTokens, setTokens } from './api';
-import { loadToken, saveToken } from './tokenStore';
+import { loadToken, onSessionChangeElsewhere, saveToken } from './tokenStore';
 
 /**
  * La sesión: quién ha entrado en la aplicación. Cualquier pantalla la lee con useSession().
@@ -8,6 +9,7 @@ import { loadToken, saveToken } from './tokenStore';
  * "user" es null si eres invitado. "ready" es false solo al arrancar, mientras se comprueba si
  * quedaba una sesión guardada: evita enseñar "Entra" un instante a quien ya había entrado.
  */
+const IS_WEB = Platform.OS === 'web';
 const SessionContext = createContext(null);
 export const useSession = () => use(SessionContext);
 
@@ -16,25 +18,35 @@ export function SessionProvider({ children }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // api.js avisa cuando renueva los tokens (hay que guardar el nuevo) o cuando ya no valen.
+    // api.js avisa cuando renueva los tokens o cuando ya no valen. En el móvil hay que guardar el nuevo;
+    // en la web ya lo ha hecho el navegador con la cookie.
     listenTokens((tokens) => {
-      saveToken(tokens?.refreshToken ?? null);
-      if (!tokens) setUser(null);
+      if (!tokens) {
+        saveToken(null);
+        setUser(null);
+      } else if (!IS_WEB) {
+        saveToken(tokens.refreshToken);
+      }
     });
 
-    (async () => {
+    async function restore() {
       try {
         const saved = await loadToken();
         if (saved) {
           await refreshTokens(saved);
           setUser(await getMe());
+        } else {
+          setTokens(null);
+          setUser(null);
         }
       } catch {
         // La sesión guardada ya no sirve o no hay conexión: se entra como invitado.
       } finally {
         setReady(true);
       }
-    })();
+    }
+    restore();
+    return onSessionChangeElsewhere(restore);
   }, []);
 
   const value = useMemo(
@@ -45,14 +57,21 @@ export function SessionProvider({ children }) {
         const { accessToken, refreshToken } = await loginUser(identifier, password);
         setTokens({ accessToken, refreshToken });
         const me = await getMe();
-        await saveToken(refreshToken);
+        await saveToken(IS_WEB ? me.id : refreshToken);
         setUser(me);
         return me;
       },
-      /** Aunque el servidor falle, la sesión se borra de este dispositivo. */
+      /**
+       * En el móvil, aunque el servidor falle, la sesión se borra del dispositivo. En la web la cookie
+       * solo la puede borrar el backend: si no responde, se avisa en vez de aparentar que has salido.
+       */
       async signOut() {
         const saved = await loadToken();
-        if (saved) await logoutUser(saved).catch(() => {});
+        if (saved) {
+          await logoutUser(saved).catch((err) => {
+            if (IS_WEB) throw err;
+          });
+        }
         setTokens(null);
         await saveToken(null);
         setUser(null);

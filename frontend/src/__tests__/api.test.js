@@ -60,6 +60,23 @@ test('si la sesión ya no vale, se cierra y se sigue como invitado', async () =>
   expect(calls.at(-1)).toEqual(['/tours/history', null]);
 });
 
+test('en la web el token de renovación va en la cookie: nunca se envía ni se guarda aquí', async () => {
+  jest.resetModules();
+  require('react-native').Platform.OS = 'web'; // antes de cargar api.js, que lo mira al empezar
+  api = require('../api');
+  const requests = [];
+  global.fetch = jest.fn(async (url, options) => {
+    requests.push(options);
+    return answer(200, { accessToken: 'nuevo', refreshToken: null });
+  });
+
+  await api.refreshTokens('marca');
+
+  expect(requests[0].body).toBeUndefined();
+  expect(requests[0].credentials).toBe('include');
+  expect(requests[0].headers['X-Globalest-Client']).toBe('web');
+});
+
 test('un corte de conexión al renovar no cierra la sesión', async () => {
   fakeBackend({ refresh: () => { throw new TypeError('sin red'); } });
   const onChange = jest.fn();

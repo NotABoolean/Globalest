@@ -11,6 +11,7 @@ import com.sebas.globalest.user.domain.port.in.LoginCommand;
 import com.sebas.globalest.user.domain.port.in.LoginUseCase;
 import com.sebas.globalest.user.domain.port.in.LogoutUseCase;
 import com.sebas.globalest.user.domain.port.in.RefreshTokenUseCase;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,11 +27,15 @@ import java.time.Instant;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -211,6 +216,68 @@ class AuthControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(logoutUseCase).logout("valid-refresh-token");
+    }
+
+    @Test
+    @DisplayName("La web recibe el refresh token en una cookie HttpOnly y nunca en el JSON")
+    void shouldGiveWebClientsTheRefreshTokenOnlyInAnHttpOnlyCookie() throws Exception {
+        when(loginUseCase.login(any())).thenReturn(new AuthTokens(
+                new IssuedToken("jwt-access-token", Instant.now().plusSeconds(900)),
+                new IssuedToken("opaque-refresh-token", Instant.now().plusSeconds(3600))
+        ));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Globalest-Client", "web")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identifier\":\"sebas\",\"password\":\"Globalest2026!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("jwt-access-token"))
+                .andExpect(content().string(not(containsString("opaque-refresh-token"))))
+                .andExpect(cookie().value("globalest_refresh", "opaque-refresh-token"))
+                .andExpect(cookie().httpOnly("globalest_refresh", true))
+                .andExpect(cookie().sameSite("globalest_refresh", "Strict"))
+                .andExpect(cookie().path("globalest_refresh", "/api/v1/auth"));
+    }
+
+    @Test
+    @DisplayName("La cookie no sirve sin la cabecera de nuestra web: así se evita el CSRF")
+    void shouldIgnoreCookieWithoutClientHeader() throws Exception {
+        when(refreshTokenUseCase.refresh(null)).thenThrow(new InvalidRefreshTokenException());
+
+        mockMvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("globalest_refresh", "stolen-ride")))
+                .andExpect(status().isUnauthorized());
+
+        verify(refreshTokenUseCase, never()).refresh("stolen-ride");
+    }
+
+    @Test
+    @DisplayName("Salir en la web anula el token de la cookie y la borra, aunque ya no hubiera cookie")
+    void shouldRevokeAndDeleteCookieOnWebLogout() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout")
+                        .header("X-Globalest-Client", "web")
+                        .cookie(new Cookie("globalest_refresh", "web-token")))
+                .andExpect(status().isNoContent())
+                .andExpect(cookie().maxAge("globalest_refresh", 0));
+        verify(logoutUseCase).logout("web-token");
+
+        mockMvc.perform(post("/api/v1/auth/logout").header("X-Globalest-Client", "web"))
+                .andExpect(status().isNoContent());
+        verifyNoMoreInteractions(logoutUseCase);
+    }
+
+    @Test
+    @DisplayName("Otra web no puede enviar la cabecera X-Globalest-Client: CORS lo rechaza")
+    void shouldRejectPreflightFromForeignOrigin() throws Exception {
+        mockMvc.perform(options("/api/v1/auth/refresh")
+                        .header("Origin", "https://malo.example")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "x-globalest-client"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(options("/api/v1/auth/refresh")
+                        .header("Origin", "http://localhost:8081")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "x-globalest-client"))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { inTurn } from './tokenStore';
 
 // Este archivo reúne todas las llamadas al backend. Las pantallas no hacen fetch por su cuenta: usan
 // estas funciones. API_URL es la dirección del backend.
@@ -24,7 +25,9 @@ export function imageUrl(url) {
 }
 
 // --- Tokens de la sesión ---
-// El token de acceso dura 15 minutos. El de renovación sirve para pedir otro sin volver a entrar.
+// El token de acceso dura 15 minutos. El de renovación sirve para pedir otro sin volver a entrar. En la
+// web no lo tenemos (refreshToken es null): va en una cookie que solo manejan el navegador y el backend.
+const IS_WEB = Platform.OS === 'web';
 let tokens = null; // { accessToken, refreshToken } o null si eres invitado
 let refreshing = null; // renovación en marcha, para no lanzar dos a la vez
 let onTokensChange = () => {};
@@ -43,7 +46,9 @@ export function listenTokens(listener) {
  * lo necesitan a la vez, todas esperan a la misma renovación.
  */
 export function refreshTokens(refreshToken = tokens?.refreshToken) {
-  refreshing ??= call('/api/v1/auth/refresh', { method: 'POST', body: { refreshToken } })
+  refreshing ??= inTurn(() =>
+    call('/api/v1/auth/refresh', { method: 'POST', body: IS_WEB ? undefined : { refreshToken } })
+  )
     .then((next) => {
       tokens = { accessToken: next.accessToken, refreshToken: next.refreshToken };
       onTokensChange(tokens);
@@ -98,6 +103,8 @@ async function call(path, { method = 'GET', body, headers = {}, credentials = 'i
       credentials,
       headers: {
         ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
+        // Le dice al backend que use la cookie. Los móviles envían el token en los datos.
+        ...(IS_WEB ? { 'X-Globalest-Client': 'web' } : {}),
         ...headers,
       },
       body: body === undefined || isForm ? body : JSON.stringify(body),
@@ -154,7 +161,7 @@ export const registerUser = (payload) => call('/api/v1/users/register', { method
 export const loginUser = (identifier, password) =>
   call('/api/v1/auth/login', { method: 'POST', body: { identifier, password } });
 export const logoutUser = (refreshToken) =>
-  call('/api/v1/auth/logout', { method: 'POST', body: { refreshToken } });
+  call('/api/v1/auth/logout', { method: 'POST', body: IS_WEB ? undefined : { refreshToken } });
 export const getMe = () => request('/api/v1/users/me');
 
 // --- Tours ---

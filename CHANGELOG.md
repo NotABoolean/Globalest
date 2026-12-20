@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 — Rama `feat/session-cookie`
+
+### La web guarda el refresh token en una cookie HttpOnly
+- **Archivos:** `RefreshTokenCookie.java`, `AuthController.java`, `AuthTokensResponseDto.java`, `SecurityConfig.java`, `frontend/src/api.js`, `frontend/src/session.js`, `frontend/src/tokenStore.web.js`
+- **Por qué:** Antes el token se guardaba donde cualquier código de la página podía leerlo. Ahora solo lo manejan el navegador y el backend. La web se identifica con la cabecera `X-Globalest-Client: web`; sin ella la cookie no se acepta, lo que evita el ataque CSRF. Los móviles no cambian: envían el token en el JSON y lo guardan cifrado.
+
+### La sesión de la web dura hasta 7 días y es la misma en todas las pestañas
+- **Archivos:** `frontend/src/session.js`, `frontend/src/tokenStore.web.js`, `frontend/src/app/(tabs)/cuenta.js`
+- **Por qué:** Ya no hay que entrar de nuevo al cerrar la pestaña. Salir en una pestaña cierra todas, y varias pueden renovar la sesión a la vez sin estorbarse. Si no hay conexión al salir, se avisa: la cookie solo la puede borrar el backend.
+
 ## 2026-12-20 — Rama `feat/booking-occurrences`
 
 ### Cada reserva es de una salida concreta
