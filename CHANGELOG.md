@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 — Rama `security/frontend-hardening`
+
+### WebView y puente de mensajes del mapa endurecidos
+- **Archivos:** `frontend/src/map/MapFrame.js`, `frontend/src/map/MapFrame.web.js`, `frontend/src/map/leafletPage.js`
+- **Por qué:** Limita `originWhitelist` del `WebView` móvil a `https://globalest.invalid`, permite cargar dentro solo la página base y valida `https:` más una lista blanca de dominios (`openstreetmap.org`, `routing.openstreetmap.de`) antes de llamar a `Linking.openURL`. Además, protege `JSON.parse` con `try/catch`, comprueba `Object.hasOwn(handlers, message.type)` y añade `rel="noopener noreferrer"` a los enlaces externos.
+
+### Guardia HTTPS, prevención de path traversal y filtrado de imágenes en la API
+- **Archivos:** `frontend/src/api.js`, `frontend/src/app/tour/[id].js`, `frontend/src/app/(tabs)/cuenta.js`, `frontend/src/__tests__/api.test.js`, `frontend/.gitignore`
+- **Por qué:** En producción (`!IS_DEV`), falla cerrado si falta `EXPO_PUBLIC_API_URL` o no usa `https://`. Codifica todos los identificadores de ruta con `encodeURIComponent`, normaliza y valida `id`/`volver` en las pantallas de Expo Router, bloquea esquemas peligrosos (`javascript:`, `data:`, `http://` externo) en `imageUrl()` y añade `.env` a `frontend/.gitignore`.
+
+### Cierre de sesión completo en web y rollback si falla `getMe()`
+- **Archivos:** `frontend/src/session.js`
+- **Por qué:** En web, `signOut()` llama ahora a `/api/v1/auth/logout` aunque falte el marcador de `localStorage` (para revocar siempre la cookie `HttpOnly`). Y en `signIn()`, si `getMe()` falla tras un login válido, se limpian los tokens en memoria y la cookie de sesión antes de propagar el error.
+
 ## 2026-12-20 — Rama `security/backend-session-media-hardening`
 
 ### Detección de reutilización de refresh tokens (revocación por familia)

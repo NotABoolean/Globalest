@@ -19,9 +19,25 @@ import Reviews, { Stars } from '../../tour/Reviews';
 import RouteSection from '../../tour/RouteSection';
 import { recallTour, rememberTours } from '../../tourCache';
 
+const SAFE_ID_PATTERN = /^[0-9a-fA-F-]{8,64}$/;
+
 /** "key" crea una ficha nueva por cada tour: así nunca se mezclan los datos de dos. */
 export default function TourScreen() {
-  const { id } = useLocalSearchParams();
+  const params = useLocalSearchParams();
+  const rawId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const id = typeof rawId === 'string' && SAFE_ID_PATTERN.test(rawId) ? rawId : null;
+  if (!id) {
+    return (
+      <View style={styles.screen}>
+        <Empty
+          icon="map-pin"
+          title="Dirección de tour no válida"
+          text="El enlace que has abierto no corresponde a un tour válido."
+          action={<Button title="Explorar tours" onPress={() => router.replace('/')} />}
+        />
+      </View>
+    );
+  }
   return <TourPage key={id} id={id} />;
 }
 

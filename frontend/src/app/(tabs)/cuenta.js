@@ -30,10 +30,14 @@ const EMPTY = {
   username: '', firstName: '', lastName: '', secondLastName: '', email: '', password: '', companyName: '',
 };
 
+const SAFE_ID_PATTERN = /^[0-9a-fA-F-]{8,64}$/;
+
 function Access() {
   const { signIn } = useSession();
   const toast = useToast();
-  const { volver } = useLocalSearchParams(); // id del tour que se estaba reservando, si lo hay
+  const params = useLocalSearchParams();
+  const rawVolver = Array.isArray(params.volver) ? params.volver[0] : params.volver;
+  const volver = typeof rawVolver === 'string' && SAFE_ID_PATTERN.test(rawVolver) ? rawVolver : null; // id del tour que se estaba reservando, si lo hay
   const [isNew, setIsNew] = useState(false);
   const [role, setRole] = useState('TRAVELER');
   const [form, setForm] = useState({ ...EMPTY, identifier: '' });

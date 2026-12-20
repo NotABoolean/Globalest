@@ -26,15 +26,15 @@ L.control.zoom({ position: 'topright' }).addTo(map);
 map.attributionControl.setPrefix(false);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
 }).addTo(map);
 
 const tourLayer = L.layerGroup().addTo(map);
 const lineLayer = L.layerGroup().addTo(map);
 const stopLayer = L.layerGroup().addTo(map);
 // El servicio que calcula los caminos pide que se le cite junto al mapa.
-const ROUTE_CREDIT = 'Rutas: <a href="https://routing.openstreetmap.de/about.html" target="_blank">OSRM / FOSSGIS</a> · ' +
-  '<a href="https://www.openstreetmap.org/fixthemap" target="_blank">Corregir el mapa</a>';
+const ROUTE_CREDIT = 'Rutas: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">OSRM / FOSSGIS</a> · ' +
+  '<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Corregir el mapa</a>';
 let editable = false;
 let placed = false; // si el mapa ya se ha colocado alguna vez
 let pendingCamera = null;
@@ -184,9 +184,19 @@ function dragLine(event, insertAt) {
   window.addEventListener('mouseup', drop);
 }
 
-window.receive = (message) => handlers[message.type](message);
+window.receive = (message) => {
+  if (message && typeof message.type === 'string' && Object.hasOwn(handlers, message.type)) {
+    handlers[message.type](message);
+  }
+};
 window.addEventListener('message', (e) => {
-  if (!window.ReactNativeWebView && e.source === window.parent) window.receive(JSON.parse(e.data));
+  if (!window.ReactNativeWebView && e.source === window.parent) {
+    try {
+      window.receive(JSON.parse(e.data));
+    } catch {
+      // Se ignoran mensajes malformados.
+    }
+  }
 });
 new ResizeObserver(() => {
   map.invalidateSize();

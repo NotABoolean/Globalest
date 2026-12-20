@@ -96,8 +96,23 @@ test('los errores del backend llegan con su código, su texto y sus campos', asy
   });
 });
 
-test('las fotos subidas apuntan al backend actual y las de fuera no se tocan', () => {
+test('las fotos subidas apuntan al backend actual y las de fuera solo se permiten por https', () => {
   expect(api.imageUrl('http://10.0.2.2:8080/api/v1/media/tours/a.jpg')).toBe(`${api.API_URL}/api/v1/media/tours/a.jpg`);
   expect(api.imageUrl('https://otra.web/foto.jpg')).toBe('https://otra.web/foto.jpg');
+  expect(api.imageUrl('javascript:alert(1)')).toBeNull();
+  expect(api.imageUrl('data:image/svg+xml,<svg/>')).toBeNull();
+  expect(api.imageUrl('http://inseguro.ejemplo/foto.jpg')).toBeNull();
   expect(api.imageUrl(undefined)).toBeUndefined();
+});
+
+test('los identificadores en la ruta se codifican para evitar path traversal', async () => {
+  const calls = fakeBackend();
+  await api.getTour('../users/me');
+  await api.getOccurrences('id/con?extra=1');
+  await api.cancelBooking('abc/../def');
+  expect(calls.map(([path]) => path)).toEqual([
+    '/tours/..%2Fusers%2Fme',
+    '/tours/id%2Fcon%3Fextra%3D1/occurrences',
+    '/bookings/abc%2F..%2Fdef/cancel',
+  ]);
 });

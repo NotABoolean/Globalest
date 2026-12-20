@@ -56,18 +56,28 @@ export function SessionProvider({ children }) {
       async signIn(identifier, password) {
         const { accessToken, refreshToken } = await loginUser(identifier, password);
         setTokens({ accessToken, refreshToken });
-        const me = await getMe();
-        await saveToken(IS_WEB ? me.id : refreshToken);
-        setUser(me);
-        return me;
+        try {
+          const me = await getMe();
+          await saveToken(IS_WEB ? me.id : refreshToken);
+          setUser(me);
+          return me;
+        } catch (err) {
+          setTokens(null);
+          await saveToken(null);
+          if (IS_WEB) {
+            await logoutUser().catch(() => {});
+          }
+          throw err;
+        }
       },
       /**
        * En el móvil, aunque el servidor falle, la sesión se borra del dispositivo. En la web la cookie
-       * solo la puede borrar el backend: si no responde, se avisa en vez de aparentar que has salido.
+       * solo la puede borrar el backend: se llama siempre aunque falte el marcador de localStorage, y si
+       * no responde se avisa en vez de aparentar que has salido.
        */
       async signOut() {
         const saved = await loadToken();
-        if (saved) {
+        if (IS_WEB || saved) {
           await logoutUser(saved).catch((err) => {
             if (IS_WEB) throw err;
           });

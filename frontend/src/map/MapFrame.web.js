@@ -18,7 +18,12 @@ export default function MapFrame({ onMessage, sendRef }) {
       frame.current?.contentWindow?.postMessage(JSON.stringify(message), '*');
     const listen = (event) => {
       // Solo se escucha a este iframe: cualquier otra ventana podría enviar mensajes.
-      if (event.source === frame.current?.contentWindow) latest.current(JSON.parse(event.data));
+      if (event.source !== frame.current?.contentWindow) return;
+      try {
+        latest.current(JSON.parse(event.data));
+      } catch {
+        // Se ignoran mensajes malformados desde el iframe.
+      }
     };
     window.addEventListener('message', listen);
     return () => window.removeEventListener('message', listen);

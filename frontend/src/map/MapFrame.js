@@ -5,7 +5,22 @@ import { colors } from '../theme';
 import { leafletPage } from './leafletPage';
 
 // OpenStreetMap pide que cada aplicación se identifique al descargar el mapa.
-const SOURCE = { html: leafletPage, baseUrl: 'https://globalest.invalid/' };
+const BASE_URL = 'https://globalest.invalid/';
+const SOURCE = { html: leafletPage, baseUrl: BASE_URL };
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  'www.openstreetmap.org',
+  'openstreetmap.org',
+  'routing.openstreetmap.de',
+]);
+
+function isAllowedExternalUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' && ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 /** El mapa en Android y iPhone: la misma página dentro de un WebView. */
 export default function MapFrame({ onMessage, sendRef }) {
@@ -20,13 +35,21 @@ export default function MapFrame({ onMessage, sendRef }) {
     <WebView
       ref={view}
       source={SOURCE}
-      originWhitelist={['*']}
+      originWhitelist={['https://globalest.invalid']}
       applicationNameForUserAgent="Globalest/1.0"
-      onMessage={(event) => onMessage(JSON.parse(event.nativeEvent.data))}
-      // Los enlaces del mapa se abren en el navegador, no dentro del recuadro.
-      onShouldStartLoadWithRequest={({ url, navigationType }) => {
-        if (navigationType !== 'click') return true;
-        Linking.openURL(url);
+      onMessage={(event) => {
+        try {
+          onMessage(JSON.parse(event.nativeEvent.data));
+        } catch {
+          // Se ignoran mensajes malformados desde el WebView.
+        }
+      }}
+      // Solo se permite cargar la página base; los enlaces externos HTTPS autorizados se abren fuera.
+      onShouldStartLoadWithRequest={({ url }) => {
+        if (url === BASE_URL) return true;
+        if (isAllowedExternalUrl(url)) {
+          Linking.openURL(url).catch(() => {});
+        }
         return false;
       }}
       nestedScrollEnabled

@@ -4,7 +4,22 @@ import { inTurn } from './tokenStore';
 
 // Este archivo reúne todas las llamadas al backend. Las pantallas no hacen fetch por su cuenta: usan
 // estas funciones. API_URL es la dirección del backend.
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || defaultApiUrl();
+const IS_DEV = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
+export const API_URL = resolveApiUrl();
+
+function resolveApiUrl() {
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (configured) {
+    if (!IS_DEV && !configured.startsWith('https://')) {
+      throw new Error('EXPO_PUBLIC_API_URL debe usar https:// en producción.');
+    }
+    return configured;
+  }
+  if (!IS_DEV) {
+    throw new Error('Falta EXPO_PUBLIC_API_URL en producción.');
+  }
+  return defaultApiUrl();
+}
 
 /**
  * En el navegador el backend está en "localhost". En un móvil, "localhost" es el propio móvil, así que
@@ -21,7 +36,11 @@ function defaultApiUrl() {
  * en todos los dispositivos. Las fotos de otras webs no se tocan.
  */
 export function imageUrl(url) {
-  return url?.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/media\/tours\/)/, API_URL);
+  if (!url) return url;
+  if (/^https?:\/\/[^/]+\/api\/v1\/media\/tours\//.test(url)) {
+    return url.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/media\/tours\/)/, API_URL);
+  }
+  return /^https:\/\//.test(url) ? url : null;
 }
 
 // --- Tokens de la sesión ---
@@ -178,10 +197,12 @@ export async function getNearbyTours({ lat, lon, radiusMeters, q, category }) {
 export const searchTours = ({ q, category }) =>
   request(`/api/v1/tours/search${query({ limit: 50, q, category })}`);
 
-export const getTour = (id) => request(`/api/v1/tours/${id}`);
+const pathPart = (value) => encodeURIComponent(String(value));
+
+export const getTour = (id) => request(`/api/v1/tours/${pathPart(id)}`);
 
 /** La ficha sin enviar quién eres. Así, leer el nombre de un tour no lo apunta en tu historial. */
-export const getTourQuietly = (id) => call(`/api/v1/tours/${id}`, { credentials: 'omit' });
+export const getTourQuietly = (id) => call(`/api/v1/tours/${pathPart(id)}`, { credentials: 'omit' });
 
 export const getTourHistory = () => request('/api/v1/tours/history');
 export const getMyTours = () => request('/api/v1/tours/mine');
@@ -198,12 +219,12 @@ export const findPlace = (text) =>
   });
 
 // --- Horarios y reseñas ---
-export const getOccurrences = (tourId) => request(`/api/v1/tours/${tourId}/occurrences`);
+export const getOccurrences = (tourId) => request(`/api/v1/tours/${pathPart(tourId)}/occurrences`);
 export const addOccurrence = (tourId, payload) =>
-  request(`/api/v1/tours/${tourId}/occurrences`, { method: 'POST', body: payload });
-export const getReviews = (tourId) => request(`/api/v1/tours/${tourId}/reviews`);
+  request(`/api/v1/tours/${pathPart(tourId)}/occurrences`, { method: 'POST', body: payload });
+export const getReviews = (tourId) => request(`/api/v1/tours/${pathPart(tourId)}/reviews`);
 export const createReview = (tourId, payload) =>
-  request(`/api/v1/tours/${tourId}/reviews`, { method: 'POST', body: payload });
+  request(`/api/v1/tours/${pathPart(tourId)}/reviews`, { method: 'POST', body: payload });
 
 // --- Reservas ---
 // La clave de idempotencia viaja en una cabecera, no dentro de los datos.
@@ -214,7 +235,7 @@ export const createBooking = (payload, idempotencyKey) =>
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 export const getMyBookings = () => request('/api/v1/bookings/me');
-export const cancelBooking = (id) => request(`/api/v1/bookings/${id}/cancel`, { method: 'POST' });
+export const cancelBooking = (id) => request(`/api/v1/bookings/${pathPart(id)}/cancel`, { method: 'POST' });
 
 // --- Fotos ---
 export const uploadImage = (formData) =>
