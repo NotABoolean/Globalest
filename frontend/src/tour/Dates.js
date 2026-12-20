@@ -129,7 +129,7 @@ function NewDate({ tour, onAdded, onClose }) {
             key={iso}
             onPress={() => setDay(iso)}
             aria-pressed={iso === day}
-            style={[styles.day, iso === day && { backgroundColor: colors.sea, borderColor: colors.sea }]}
+            style={[styles.day, iso === day && { backgroundColor: colors.primary, borderColor: colors.primary }]}
           >
             <DayLabel iso={iso} color={iso === day ? 'white' : 'ink'} />
           </Touch>
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  dateSelected: { borderColor: colors.sea, backgroundColor: colors.seaTint },
+  dateSelected: { borderColor: colors.primary, backgroundColor: colors.tint },
   form: { gap: 18, padding: 18, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
   day: {
     width: 62,

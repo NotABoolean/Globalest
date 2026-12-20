@@ -2,15 +2,29 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { imageUrl } from '../api';
 import { formatDistance, formatMinutes, formatPrice, plural } from '../format';
-import { colors, radius, shadowSmall } from '../theme';
+import { colors, fonts, radius, shadowSmall } from '../theme';
 import RouteSketch, { sketchPoints } from './RouteSketch';
 import { T, Touch } from './ui';
 
 export const openTour = (id) => router.push({ pathname: '/tour/[id]', params: { id } });
 
-/** Portada: la foto, o el dibujo de la ruta en grande si el tour no tiene fotos. */
+// Colores para los tours sin foto: cálidos y apagados, para que no parezcan huecos vacíos.
+const COVER_COLORS = ['#C9744A', '#3E7C8C', '#2C6E9B', '#B5894A', '#6B8E5A', '#8C5A7A', '#4F6D8F', '#A0604A'];
+
+/** El mismo tour siempre saca el mismo color: sale de su id. */
+function coverColor(id) {
+  let hash = 0;
+  for (const char of String(id)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return COVER_COLORS[hash % COVER_COLORS.length];
+}
+
+/**
+ * Portada: la foto. Sin foto, un color propio del tour con su ruta dibujada en blanco o, si no tiene
+ * varias paradas, un paisaje sencillo.
+ */
 export function TourCover({ tour, style, children, sketchKey }) {
   const [size, setSize] = useState(null);
   const photo = imageUrl(tour.imageUrls?.[0]);
@@ -18,8 +32,26 @@ export function TourCover({ tour, style, children, sketchKey }) {
     () => (tour.stops?.length > 1 ? sketchPoints(tour.stops) : null),
     [tour.stops]
   );
+  const back = coverColor(tour.id);
   return (
-    <View style={[styles.cover, style]} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+    <View
+      style={[styles.cover, !photo && { backgroundColor: back }, style]}
+      onLayout={(e) => setSize(e.nativeEvent.layout)}
+    >
+      {!photo && !points && (
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <Path d="M0 72 Q30 54 56 68 T100 62 V100 H0 Z" fill="rgba(255,255,255,0.2)" />
+          <Path
+            d="M14 84 C28 62 44 74 56 52 S80 30 88 22"
+            stroke={colors.white}
+            strokeWidth={1.6}
+            strokeDasharray="0.5 4"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <Circle cx={88} cy={22} r={2.6} fill={colors.white} />
+        </Svg>
+      )}
       {photo && (
         <Image
           source={photo}
@@ -39,6 +71,8 @@ export function TourCover({ tour, style, children, sketchKey }) {
           strokeWidth={6}
           dot={8}
           playKey={sketchKey}
+          color={colors.white}
+          dotFill={back}
         />
       )}
       {photo && points && size?.width > 180 && (
@@ -88,26 +122,24 @@ export default function TourCard({ tour, row, onHover, highlighted }) {
       >
         {tour.promoted && !row && (
           <View style={styles.promoted}>
-            <T variant="small" style={{ fontSize: 13, lineHeight: 18 }}>Promocionado</T>
+            <T variant="small" style={styles.promotedText}>Promocionado</T>
           </View>
         )}
       </TourCover>
       <View style={[styles.info, row && styles.infoRow]}>
-        <T variant="strong" numberOfLines={2}>{tour.name}</T>
-        <T variant="small" color="soft" numberOfLines={1}>{tourFacts(tour)}</T>
-        <View style={styles.bottom}>
-          {tour.authorUsername && !row ? (
-            <T variant="small" color="soft" numberOfLines={1} style={{ flexShrink: 1 }}>
-              @{tour.authorUsername}
-            </T>
+        <T variant="strong" numberOfLines={row ? 1 : 2} style={styles.name}>{tour.name}</T>
+        <T variant="small" color="soft" numberOfLines={1}>
+          {[tourFacts(tour), !row && tour.authorUsername && `@${tour.authorUsername}`].filter(Boolean).join(' · ')}
+        </T>
+        <T variant="small" style={styles.price}>
+          {Number(tour.price) > 0 ? (
+            <>
+              Desde <T variant="small" style={styles.priceValue}>{formatPrice(tour.price)}</T> por persona
+            </>
           ) : (
-            <View />
+            <T variant="small" style={styles.priceValue}>{formatPrice(tour.price)}</T>
           )}
-          <T variant="small" color="soft">
-            <T variant="strong">{formatPrice(tour.price)}</T>
-            {Number(tour.price) > 0 && ' por persona'}
-          </T>
-        </View>
+        </T>
       </View>
     </Touch>
   );
@@ -116,9 +148,9 @@ export default function TourCard({ tour, row, onHover, highlighted }) {
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, backgroundColor: colors.white },
   cardRow: { flexDirection: 'row', gap: 12, borderRadius: radius.md, ...shadowSmall },
-  highlighted: { boxShadow: `0 0 0 3px ${colors.white}, 0 0 0 6px ${colors.sea}` },
-  cover: { overflow: 'hidden', backgroundColor: colors.seaTint },
-  coverTall: { aspectRatio: 4 / 3, borderRadius: radius.lg },
+  highlighted: { boxShadow: `0 0 0 3px ${colors.white}, 0 0 0 6px ${colors.primary}` },
+  cover: { overflow: 'hidden', backgroundColor: colors.tint },
+  coverTall: { aspectRatio: 1, borderRadius: radius.lg },
   coverRow: {
     width: 112,
     minHeight: 112,
@@ -137,18 +169,16 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: radius.full,
     backgroundColor: colors.white,
+    ...shadowSmall,
   },
-  info: { gap: 3, paddingTop: 12 },
+  promotedText: { fontFamily: fonts.display, fontSize: 13, lineHeight: 17 },
+  info: { gap: 2, paddingTop: 12 },
   infoRow: { flex: 1, minWidth: 0, justifyContent: 'center', paddingVertical: 10, paddingRight: 12 },
-  bottom: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: 12,
-    marginTop: 4,
-  },
+  name: { fontSize: 15, lineHeight: 21 },
+  price: { marginTop: 4 },
+  priceValue: { fontFamily: fonts.display, textDecorationLine: 'underline' },
 });

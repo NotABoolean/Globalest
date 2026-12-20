@@ -260,7 +260,7 @@ function TourPage({ id }) {
 function Fact({ icon, text }) {
   return (
     <View style={styles.fact}>
-      <Icon name={icon} size={17} color={colors.sea} />
+      <Icon name={icon} size={17} color={colors.primary} />
       <T variant="small">{text}</T>
     </View>
   );
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.sea,
+    backgroundColor: colors.primary,
   },
   bar: {
     flexDirection: 'row',
@@ -320,6 +320,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
-    boxShadow: '0 -8px 40px rgba(8, 60, 72, 0.25)',
+    boxShadow: '0 -8px 40px rgba(0, 0, 0, 0.2)',
   },
 });

@@ -16,12 +16,12 @@ export function Icon({ name, size = 20, color = colors.ink }) {
 
 // Android recorta lo que se sale de la línea: "lineHeight" deja sitio para la «¿» y la «y».
 const VARIANTS = {
-  hero: { fontFamily: fonts.display, fontSize: 52, lineHeight: 63, letterSpacing: -0.5 },
-  title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, letterSpacing: -0.3 },
-  heading: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30 },
-  strong: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 23 },
-  body: { fontFamily: fonts.body, fontSize: 17, lineHeight: 26 },
-  small: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21 },
+  hero: { fontFamily: fonts.display, fontSize: 46, lineHeight: 56, letterSpacing: -1 },
+  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 38, letterSpacing: -0.5 },
+  heading: { fontFamily: fonts.display, fontSize: 22, lineHeight: 29, letterSpacing: -0.2 },
+  strong: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 22 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 25 },
+  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
 };
 
 /** Texto. "variant" elige el tamaño y "color" uno de los colores de theme.js. */
@@ -77,8 +77,9 @@ export function Touch({ children, style, scale = 0.97, containerStyle, disabled,
 }
 
 const BUTTONS = {
-  primary: { back: colors.sea, hover: colors.seaDark, text: colors.white },
-  quiet: { back: colors.mist, hover: colors.seaTint, text: colors.ink },
+  primary: { back: colors.primary, hover: colors.primaryDark, text: colors.white },
+  quiet: { back: colors.tint, hover: '#E8E8E8', text: colors.ink },
+  brand: { back: colors.route, hover: colors.routeDark, text: colors.white },
   danger: { back: colors.dangerTint, hover: '#F8DAD7', text: colors.danger },
   white: { back: colors.white, hover: colors.mist, text: colors.ink },
 };
@@ -143,12 +144,13 @@ export function Chip({ label, selected, onPress, icon, ...props }) {
       aria-pressed={selected}
       style={({ hovered }) => [
         styles.chip,
-        hovered && { borderColor: colors.sea },
-        selected && { backgroundColor: colors.sea, borderColor: colors.sea },
+        hovered && { borderColor: colors.ink },
+        // Seleccionada: borde negro y algo más gruesa la letra, sin rellenar. La foto sigue mandando.
+        selected && { borderColor: colors.ink, backgroundColor: colors.mist, boxShadow: `inset 0 0 0 1px ${colors.ink}` },
       ]}
     >
-      {icon && <Icon name={icon} size={16} color={selected ? colors.white : colors.ink} />}
-      <Text style={[styles.chipText, selected && { color: colors.white }]}>{label}</Text>
+      {icon && <Icon name={icon} size={16} />}
+      <Text style={[styles.chipText, selected && { fontFamily: fonts.bold }]}>{label}</Text>
     </Touch>
   );
 }
@@ -163,7 +165,7 @@ export function Field({ label, error, hint, suffix, style, inputStyle, multiline
         <TextInput
           accessibilityLabel={label}
           aria-invalid={!!error}
-          placeholderTextColor="#7D929A"
+          placeholderTextColor="#717171"
           multiline={multiline}
           {...props}
           onFocus={() => setFocused(true)}
@@ -202,7 +204,7 @@ export function Stepper({ label, hint, value, onChange, min = 1, max = 99, step 
 export function Empty({ icon, title, text, action }) {
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyIcon}><Icon name={icon} size={26} color={colors.sea} /></View>
+      <View style={styles.emptyIcon}><Icon name={icon} size={26} color={colors.primary} /></View>
       <T variant="heading" style={{ textAlign: 'center' }}>{title}</T>
       {text && <T color="soft" style={{ textAlign: 'center', maxWidth: 420 }}>{text}</T>}
       {action && <View style={{ marginTop: 8 }}>{action}</View>}
@@ -228,13 +230,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 50,
+    minHeight: 48,
     paddingHorizontal: 22,
-    borderRadius: radius.full,
+    borderRadius: 10,
   },
   buttonSmall: { minHeight: 40, paddingHorizontal: 16 },
-  buttonText: { fontFamily: fonts.bold, fontSize: 17 },
-  buttonTextSmall: { fontSize: 15 },
+  buttonText: { fontFamily: fonts.bold, fontSize: 16 },
+  buttonTextSmall: { fontSize: 14 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -246,16 +248,16 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.white,
   },
-  chipText: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
+  chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   input: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#B5C5C9',
+    borderColor: '#B0B0B0',
     borderRadius: radius.md,
     backgroundColor: colors.white,
   },
-  inputFocused: { borderColor: colors.sea, boxShadow: `0 0 0 3px ${colors.seaTint}` },
+  inputFocused: { borderColor: colors.ink, boxShadow: `inset 0 0 0 1px ${colors.ink}` },
   inputText: {
     flex: 1,
     minWidth: 0,
@@ -276,6 +278,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.seaTint,
+    backgroundColor: colors.tint,
   },
 });

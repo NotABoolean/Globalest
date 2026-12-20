@@ -24,30 +24,59 @@ function useTabs() {
   }));
 }
 
-/** Menú superior del ordenador. */
+/**
+ * Menú superior del ordenador: logo a la izquierda, secciones en el centro y la cuenta a la derecha,
+ * en una píldora. En Explorar se funde con la franja gris del buscador.
+ */
 export function TopBar() {
   const tabs = useTabs();
   const insets = useSafeAreaInsets();
+  const onExplore = usePathname() === '/';
+  const account = tabs.at(-1);
   return (
-    <View style={[styles.top, { paddingTop: insets.top }]} role="navigation">
+    <View
+      style={[styles.top, { paddingTop: insets.top }, onExplore && styles.topBlend]}
+      role="navigation"
+    >
       <View style={styles.topInner}>
-        <Link href="/" asChild>
-          <Pressable accessibilityLabel="Globalest, ir a Explorar">
-            <Logo />
-          </Pressable>
-        </Link>
+        <View style={styles.topSide}>
+          <Link href="/" asChild>
+            <Pressable accessibilityLabel="Globalest, ir a Explorar">
+              <Logo />
+            </Pressable>
+          </Link>
+        </View>
         <View style={styles.topLinks}>
-          {tabs.map((tab) => (
+          {tabs.slice(0, -1).map((tab) => (
             <Link key={tab.href} href={tab.href} asChild>
               <Pressable aria-current={tab.active ? 'page' : undefined} accessibilityLabel={tab.label} style={styles.topLink}>
-                {tab.href === '/cuenta' && <Icon name="user" size={18} />}
-                <Text style={[styles.topText, tab.active && { color: colors.ink }]} numberOfLines={1}>
-                  {tab.label}
-                </Text>
-                {tab.active && <View style={styles.underline} />}
+                {({ hovered }) => (
+                  <>
+                    <Text style={[styles.topText, (tab.active || hovered) && { color: colors.ink }]} numberOfLines={1}>
+                      {tab.label}
+                    </Text>
+                    <View style={[styles.underline, tab.active ? styles.underlineOn : hovered && styles.underlineHover]} />
+                  </>
+                )}
               </Pressable>
             </Link>
           ))}
+        </View>
+        <View style={[styles.topSide, { alignItems: 'flex-end' }]}>
+          <Link href={account.href} asChild>
+            <Pressable aria-current={account.active ? 'page' : undefined} accessibilityLabel={account.label}>
+              {/* El estilo va dentro: "Link asChild" no pasa un estilo que sea función. */}
+              {({ hovered }) => (
+                <View style={[styles.account, (hovered || account.active) && styles.accountOn]}>
+                  <Icon name="menu" size={17} />
+                  <Text style={styles.accountText} numberOfLines={1}>{account.label}</Text>
+                  <View style={styles.avatar}>
+                    <Icon name="user" size={16} color={colors.white} />
+                  </View>
+                </View>
+              )}
+            </Pressable>
+          </Link>
         </View>
       </View>
     </View>
@@ -64,10 +93,9 @@ export function BottomBar() {
         <Link key={tab.href} href={tab.href} asChild>
           <Pressable aria-current={tab.active ? 'page' : undefined} accessibilityLabel={tab.label} style={styles.bottomLink}>
             <View style={styles.bottomIcon}>
-              {tab.active && <View style={styles.pill} />}
-              <Icon name={tab.icon} size={21} color={tab.active ? colors.sea : colors.soft} />
+              <Icon name={tab.icon} size={22} color={tab.active ? colors.route : colors.soft} />
             </View>
-            <Text style={[styles.bottomText, tab.active && { color: colors.sea }]} numberOfLines={1}>
+            <Text style={[styles.bottomText, tab.active && styles.bottomTextOn]} numberOfLines={1}>
               {tab.label}
             </Text>
           </Pressable>
@@ -79,28 +107,53 @@ export function BottomBar() {
 
 const styles = StyleSheet.create({
   top: { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, zIndex: 10 },
+  topBlend: { backgroundColor: colors.mist, borderBottomWidth: 0 },
   topInner: {
     width: '100%',
     maxWidth: MAX_WIDTH + 64,
     alignSelf: 'center',
-    height: 68,
+    height: 76,
     paddingHorizontal: 32,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  topLinks: { flexDirection: 'row', gap: 32, height: 68 },
-  topLink: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 68 },
-  topText: { fontFamily: fonts.bold, fontSize: 16, color: colors.soft, maxWidth: 160 },
+  topSide: { flex: 1, minWidth: 0 },
+  topLinks: { flexDirection: 'row', gap: 28, height: 76 },
+  topLink: { justifyContent: 'center', height: 76 },
+  topText: { fontFamily: fonts.bold, fontSize: 15, color: colors.soft },
   underline: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.route,
+    bottom: 18,
+    height: 2,
+    borderRadius: 1,
   },
+  underlineOn: { backgroundColor: colors.ink },
+  underlineHover: { backgroundColor: colors.line },
+  account: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 44,
+    paddingLeft: 14,
+    paddingRight: 6,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    maxWidth: 220,
+  },
+  accountOn: { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.12)' },
+  avatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#717171',
+  },
+  accountText: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink, flexShrink: 1 },
   bottom: {
     flexDirection: 'row',
     paddingTop: 8,
@@ -110,14 +163,6 @@ const styles = StyleSheet.create({
   },
   bottomLink: { flex: 1, alignItems: 'center', gap: 2 },
   bottomIcon: { paddingHorizontal: 18, paddingVertical: 4 },
-  pill: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: radius.full,
-    backgroundColor: colors.seaTint,
-  },
-  bottomText: { fontFamily: fonts.medium, fontSize: 13, color: colors.soft, maxWidth: 88 },
+  bottomText: { fontFamily: fonts.medium, fontSize: 12, color: colors.soft, maxWidth: 88 },
+  bottomTextOn: { fontFamily: fonts.bold, color: colors.routeDark },
 });

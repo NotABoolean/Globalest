@@ -135,8 +135,8 @@ function DepartureRow({ departure, selected, onPress }) {
       accessibilityLabel={`${dayText(departure)}, ${hoursText(departure)}, ${full ? 'completa' : `quedan ${departure.availableSeats}`}`}
       style={({ hovered }) => [
         styles.row,
-        hovered && !full && { borderColor: colors.sea },
-        selected && { borderColor: colors.sea, backgroundColor: colors.seaTint },
+        hovered && !full && { borderColor: colors.primary },
+        selected && { borderColor: colors.primary, backgroundColor: colors.tint },
         full && { opacity: 0.5 },
       ]}
     >

@@ -5,7 +5,6 @@ import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut } from 'react-native-re
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findPlace, getNearbyTours, getTourHistory, searchTours } from '../../api';
 import Logo from '../../components/Logo';
-import RouteSketch from '../../components/RouteSketch';
 import SearchBar from '../../components/SearchBar';
 import { CardSkeleton } from '../../components/Skeleton';
 import StatusScrim, { usePast } from '../../components/StatusScrim';
@@ -17,8 +16,6 @@ import { colors, MAX_WIDTH, radius, shadow, useLayout } from '../../theme';
 import { useToast } from '../../toast';
 import { rememberTours } from '../../tourCache';
 
-// Forma de la ruta decorativa de la cabecera.
-const HERO_ROUTE = [[0, 66], [20, 74], [34, 52], [22, 30], [42, 12], [64, 26], [58, 52], [78, 70], [100, 54], [94, 26], [116, 8]];
 
 const NO_TOURS = [];
 
@@ -151,8 +148,6 @@ export default function Explore() {
 
   const columns = medium ? 2 : 1;
   const contentWidth = Math.min(width - gutter * 2, MAX_WIDTH);
-  // Hueco que queda a la derecha del buscador (760 de ancho) para la ruta decorativa.
-  const heroRoom = (width + contentWidth) / 2 - 760;
   const mapProps = { tours, camera, onMoved: setMovedArea, onSelectTour: setSelectedId };
   const searchHereButton = movedArea && (
     <Animated.View
@@ -181,33 +176,14 @@ export default function Explore() {
         scrollEventThrottle={32}
         refreshControl={<RefreshControl refreshing={false} onRefresh={retry} />}
       >
+        {/* La franja gris: el buscador manda y los filtros van justo debajo. Sin titulares: la foto
+            de cada tour es lo que vende. */}
         <View
-          style={[styles.hero, { paddingTop: wide ? 56 : insets.top + 20 }]}
+          style={[styles.hero, { paddingTop: wide ? 4 : insets.top + 16 }]}
           onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}
         >
-          {wide && heroRoom > 280 && (
-            <View style={styles.heroRoute}>
-              <RouteSketch
-                points={HERO_ROUTE}
-                width={Math.min(heroRoom, 620)}
-                height={300}
-                padding={44}
-                strokeWidth={7}
-                dot={9}
-                duration={1800}
-                delay={250}
-                dotFill={colors.sea}
-              />
-            </View>
-          )}
-          <View style={[styles.inner, { paddingHorizontal: gutter, gap: wide ? 34 : 22 }]}>
-            {!wide && <Logo color={colors.white} />}
-            <View style={{ gap: 10, maxWidth: 520 }}>
-              <T variant={medium ? 'hero' : 'title'} color="white">¿Qué ruta hacemos hoy?</T>
-              <T style={{ color: '#CFE3E6' }}>
-                Tours de viajeros y empresas, con cada parada en el mapa.
-              </T>
-            </View>
+          <View style={[styles.inner, { paddingHorizontal: gutter, gap: 20, alignItems: medium ? 'center' : 'stretch' }]}>
+            {!wide && <Logo />}
             {/* "key" vacía o rellena el buscador cuando la búsqueda cambia desde otro sitio. */}
             <SearchBar
               key={`${search.area?.name ?? ''}|${search.text}`}
@@ -216,32 +192,35 @@ export default function Explore() {
               loading={loading}
               onSearch={runSearch}
             />
+            {categories.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginHorizontal: -gutter, alignSelf: 'stretch', flexGrow: 0 }}
+                contentContainerStyle={[
+                  { gap: 8, paddingHorizontal: gutter, paddingVertical: 2 },
+                  medium && { flexGrow: 1, justifyContent: 'center' },
+                ]}
+              >
+                {['', ...categories].map((name) => (
+                  <Chip
+                    key={name}
+                    label={name ? capitalize(name) : 'Todo'}
+                    selected={search.category === name}
+                    onPress={() => changeSearch({ ...search, category: name })}
+                  />
+                ))}
+              </ScrollView>
+            )}
           </View>
         </View>
 
-        <View style={[styles.inner, { paddingHorizontal: gutter, paddingVertical: 28, gap: 24 }]}>
-          {categories.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ marginHorizontal: -gutter }}
-              contentContainerStyle={{ gap: 8, paddingHorizontal: gutter, paddingVertical: 2 }}
-            >
-              {['', ...categories].map((name) => (
-                <Chip
-                  key={name}
-                  label={name ? capitalize(name) : 'Todo'}
-                  selected={search.category === name}
-                  onPress={() => changeSearch({ ...search, category: name })}
-                />
-              ))}
-            </ScrollView>
-          )}
-
+        <View style={[styles.inner, { paddingHorizontal: gutter, paddingVertical: 32, gap: 24 }]}>
           <View style={{ flexDirection: 'row', gap: 32, alignItems: 'flex-start' }}>
             <View style={{ flex: 1, minWidth: 0, gap: 20 }}>
               {!(failed && !result) && (
-                <T variant="heading" accessibilityLiveRegion="polite">{resultTitle(result)}</T>
+                // Es el título de la pantalla: sin cabecera con texto, este es el h1.
+                <T variant="heading" aria-level={1} accessibilityLiveRegion="polite">{resultTitle(result)}</T>
               )}
 
               {!result && !failed && (
@@ -316,7 +295,7 @@ export default function Explore() {
         </View>
       </ScrollView>
 
-      {focused && !wide && <StatusScrim past={past || mapOpen} darkHeader />}
+      {focused && !wide && <StatusScrim past={past || mapOpen} />}
 
       {!wide && mapOpen && (
         <Animated.View
@@ -433,14 +412,11 @@ function resultTitle(result) {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.sea, paddingBottom: 40, overflow: 'hidden' },
-  heroRoute: {
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    pointerEvents: 'none',
+  hero: {
+    backgroundColor: colors.mist,
+    paddingBottom: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EBEBEB',
   },
   inner: { width: '100%', maxWidth: MAX_WIDTH + 64, alignSelf: 'center' },
   // "sticky": el mapa se queda a la vista mientras la lista se desplaza. Solo existe en la web, y

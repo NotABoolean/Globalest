@@ -172,9 +172,9 @@ function RoleCard({ icon, title, text, selected, onPress }) {
       aria-checked={selected}
       onPress={onPress}
       containerStyle={{ flex: 1 }}
-      style={[styles.role, selected && { borderColor: colors.sea, backgroundColor: colors.seaTint }]}
+      style={[styles.role, selected && { borderColor: colors.primary, backgroundColor: colors.tint }]}
     >
-      <Icon name={icon} color={colors.sea} />
+      <Icon name={icon} color={colors.primary} />
       <T variant="strong">{title}</T>
       <T variant="small" color="soft">{text}</T>
     </Touch>
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     borderRadius: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.sea,
+    backgroundColor: colors.primary,
   },
   head: {
     flexDirection: 'row',

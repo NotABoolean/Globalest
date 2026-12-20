@@ -58,7 +58,7 @@ export default function PhotoPicker({ photos, onChange }) {
         ))}
         {photos.length < MAX_PHOTOS && (
           <Touch onPress={add} disabled={uploading > 0} accessibilityLabel="Añadir fotos" style={[styles.photo, styles.add]}>
-            {uploading > 0 ? <ActivityIndicator color={colors.sea} /> : <Icon name="image" size={24} color={colors.sea} />}
+            {uploading > 0 ? <ActivityIndicator color={colors.primary} /> : <Icon name="image" size={24} color={colors.primary} />}
             <T variant="small">{uploading > 0 ? `Subiendo ${uploading}…` : 'Añadir fotos'}</T>
           </Touch>
         )}
@@ -76,6 +76,6 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: '#A9BEC3',
+    borderColor: '#B0B0B0',
   },
 });

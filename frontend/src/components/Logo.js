@@ -3,7 +3,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts } from '../theme';
 
 /** El nombre con su símbolo: una G que es una ruta con salida y llegada. */
-export default function Logo({ color = colors.ink, size = 26 }) {
+export default function Logo({ color = colors.route, size = 26 }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
       <Svg width={size} height={size} viewBox="0 0 28 28" aria-hidden>
@@ -19,11 +19,11 @@ export default function Logo({ color = colors.ink, size = 26 }) {
       </Svg>
       <Text
         style={{
-          fontFamily: fonts.display,
-          fontSize: size * 0.96,
+          fontFamily: fonts.black,
+          fontSize: size * 0.9,
           lineHeight: size * 1.2,
           color,
-          letterSpacing: -0.2,
+          letterSpacing: -0.8,
         }}
       >
         Globalest

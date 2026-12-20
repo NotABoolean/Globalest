@@ -14,7 +14,7 @@ import { colors } from '../theme';
 
 // Se ejecuta DENTRO de la página del mapa, no en la aplicación.
 const script = `
-const COLORS = ${JSON.stringify({ sea: colors.sea, route: colors.route, soft: colors.soft })};
+const COLORS = ${JSON.stringify({ sea: colors.primary, route: colors.route, soft: colors.soft })};
 const send = (message) => {
   const text = JSON.stringify(message);
   if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(text);
@@ -226,17 +226,17 @@ export const leafletPage = `<!doctype html>
   .editable .leaflet-grab { cursor: crosshair; }
   .price {
     position: absolute; transform: translate(-50%, -50%);
-    padding: 6px 10px; border-radius: 99px; white-space: nowrap;
+    padding: 6px 10px; border-radius: 99px; white-space: nowrap; border: 1px solid rgba(0,0,0,.08);
     background: #fff; color: ${colors.ink}; font-weight: 700;
-    box-shadow: 0 2px 8px rgba(8,60,72,.35); transition: background .15s, color .15s;
+    box-shadow: 0 2px 8px rgba(0,0,0,.2); transition: background .15s, color .15s;
   }
-  .price:hover, .price.selected { background: ${colors.sea}; color: #fff; }
-  .price.selected { box-shadow: 0 0 0 3px #fff, 0 4px 14px rgba(8,60,72,.5); }
+  .price:hover, .price.selected { background: ${colors.primary}; color: #fff; }
+  .price.selected { box-shadow: 0 0 0 3px #fff, 0 4px 14px rgba(0,0,0,.35); }
   .stop {
     width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%;
     background: ${colors.white}; color: ${colors.ink}; border: 4px solid ${colors.route};
     font-weight: 700; line-height: 22px; text-align: center;
-    box-shadow: 0 2px 6px rgba(8,60,72,.4); transition: transform .2s;
+    box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .2s;
   }
   .stop.active { background: ${colors.route}; transform: scale(1.3); }
   @media (prefers-reduced-motion: reduce) { .stop, .price { transition: none; } }

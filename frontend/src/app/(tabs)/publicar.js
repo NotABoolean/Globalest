@@ -174,7 +174,7 @@ export default function Publish() {
                     value={draft.promoted}
                     onValueChange={(promoted) => change({ promoted })}
                     accessibilityLabel="Promocionar"
-                    trackColor={{ true: colors.sea, false: '#B5C5C9' }}
+                    trackColor={{ true: colors.primary, false: '#B0B0B0' }}
                     thumbColor={colors.white}
                     activeThumbColor={colors.white}
                   />

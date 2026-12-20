@@ -22,7 +22,7 @@ export default function Gallery({ tour, rounded }) {
   const goTo = (next) => scroll.current?.scrollTo({ x: next * width, animated: true });
 
   return (
-    <View style={[shape, { backgroundColor: colors.seaTint }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={[shape, { backgroundColor: colors.tint }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <ScrollView
         ref={scroll}
         horizontal

@@ -24,6 +24,7 @@ export default function RouteSketch({
   delay = 0,
   playKey,
   dotFill = colors.white,
+  color = colors.route,
 }) {
   const { path, length, nodes } = useMemo(
     () => buildPath(points, width, height, padding),
@@ -48,10 +49,10 @@ export default function RouteSketch({
 
   return (
     <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
-      <Path d={path} stroke={colors.route} strokeOpacity={0.25} strokeWidth={strokeWidth} fill="none" strokeLinecap="round" />
+      <Path d={path} stroke={color} strokeOpacity={0.25} strokeWidth={strokeWidth} fill="none" strokeLinecap="round" />
       <AnimatedPath
         d={path}
-        stroke={colors.route}
+        stroke={color}
         strokeWidth={strokeWidth}
         fill="none"
         strokeLinecap="round"
@@ -65,8 +66,8 @@ export default function RouteSketch({
           cx={x}
           cy={y}
           r={dot}
-          fill={i === nodes.length - 1 ? colors.route : dotFill}
-          stroke={colors.route}
+          fill={i === nodes.length - 1 ? color : dotFill}
+          stroke={color}
           strokeWidth={strokeWidth * 0.75}
         />
       ))}

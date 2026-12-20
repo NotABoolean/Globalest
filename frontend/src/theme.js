@@ -5,16 +5,16 @@ import { Platform, useWindowDimensions } from 'react-native';
  * cámbialo aquí y se actualiza en todas las pantallas.
  */
 export const colors = {
-  ink: '#0E2A33', // textos
-  soft: '#55707A', // textos secundarios
-  line: '#DCE5E7', // bordes
-  mist: '#F0F5F5', // fondos suaves
+  ink: '#222222', // textos
+  soft: '#6A6A6A', // textos secundarios
+  line: '#DDDDDD', // bordes
+  mist: '#F7F7F7', // fondos suaves: la franja del buscador
   white: '#FFFFFF',
-  sea: '#0B4F5E', // color de marca: cabecera y botones
-  seaDark: '#083C48',
-  seaTint: '#DDECEE',
-  route: '#FF6A3D', // reservado para la ruta: la línea, las paradas y el progreso
-  routeDark: '#B93A12', // el mismo naranja, legible como texto sobre blanco
+  primary: '#222222', // botones principales y lo seleccionado: casi negro, para que mande la foto
+  primaryDark: '#000000',
+  tint: '#F2F2F2', // fondo de iconos, huecos sin foto y estados al pasar el ratón
+  route: '#D93B1F', // color de marca: el logo, la ruta, las paradas y el botón de buscar
+  routeDark: '#B42E16', // el mismo coral, legible como texto pequeño sobre blanco
   star: '#E5A100',
   danger: '#B3261E',
   dangerTint: '#FCEBE9',
@@ -22,18 +22,19 @@ export const colors = {
   okTint: '#E5F4EB',
 };
 
-/** Barlow nació de los carteles de carretera: encaja con una web de rutas y se lee bien en pequeño. */
+/** Plus Jakarta Sans: redonda y clara, se lee bien en tarjetas pequeñas y en titulares. */
 export const fonts = {
-  body: 'Barlow_400Regular',
-  medium: 'Barlow_500Medium',
-  bold: 'Barlow_600SemiBold',
-  display: 'BarlowSemiCondensed_700Bold',
+  body: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  bold: 'PlusJakartaSans_600SemiBold',
+  display: 'PlusJakartaSans_700Bold',
+  black: 'PlusJakartaSans_800ExtraBold', // solo para el logo
 };
 
-export const radius = { sm: 8, md: 12, lg: 20, full: 999 };
+export const radius = { sm: 8, md: 12, lg: 18, full: 999 };
 
-export const shadow = { boxShadow: '0 6px 24px rgba(8, 60, 72, 0.12)' };
-export const shadowSmall = { boxShadow: '0 2px 8px rgba(8, 60, 72, 0.14)' };
+export const shadow = { boxShadow: '0 6px 20px rgba(0, 0, 0, 0.12)' };
+export const shadowSmall = { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.12)' };
 
 export const MAX_WIDTH = 1240;
 
