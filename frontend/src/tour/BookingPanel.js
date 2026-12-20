@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { createBooking, newIdempotencyKey } from '../api';
+import { createBooking } from '../api';
 import { Button, Icon, Stepper, T } from '../components/ui';
 import { formatPrice, plural } from '../format';
 import { useSession } from '../session';
 import { colors, radius, shadow } from '../theme';
 import { useToast } from '../toast';
+import { createBookingAttempt } from './bookingAttempt';
 
 /**
  * Elegir plazas, ver el total y reservar. "flat" quita el marco, para usarlo dentro del panel del
@@ -19,14 +20,7 @@ export default function BookingPanel({ tour, isAuthor, flat, onLeave }) {
   const [seats, setSeats] = useState(1);
   const [sending, setSending] = useState(false);
   const [booked, setBooked] = useState(null);
-  // La clave identifica este intento. Si la conexión se corta y vuelves a pulsar, se envía la misma y
-  // el backend sabe que no es otra reserva. Solo se cambia al variar las plazas o al terminar.
-  const key = useRef(null);
-
-  function changeSeats(next) {
-    key.current = null;
-    setSeats(next);
-  }
+  const [attempt] = useState(createBookingAttempt);
 
   function go(href) {
     onLeave?.();
@@ -39,12 +33,13 @@ export default function BookingPanel({ tour, isAuthor, flat, onLeave }) {
       return;
     }
     setSending(true);
-    key.current ??= newIdempotencyKey();
+    const request = { tourId: tour.id, seats };
     try {
-      setBooked(await createBooking({ tourId: tour.id, seats }, key.current));
-      key.current = null;
+      setBooked(await createBooking(request, attempt.keyFor(request)));
+      attempt.finish();
     } catch (err) {
-      if (err.code !== 'NETWORK') key.current = null;
+      // Sin conexión no se sabe si la reserva llegó: se conserva el intento para repetirlo.
+      if (err.code !== 'NETWORK') attempt.finish();
       toast(err);
     } finally {
       setSending(false);
@@ -82,7 +77,7 @@ export default function BookingPanel({ tour, isAuthor, flat, onLeave }) {
             hint={`Grupos de hasta ${tour.capacity}`}
             value={seats}
             max={tour.capacity}
-            onChange={changeSeats}
+            onChange={setSeats}
           />
           <View style={styles.total}>
             <T variant="strong">Total</T>

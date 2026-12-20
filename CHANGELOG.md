@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-20 — Rama `test/frontend-logic`
+
+### Pruebas automáticas de la lógica del frontend
+- **Archivos:** `frontend/src/__tests__/`, `frontend/package.json`, `frontend/eslint.config.js`
+- **Por qué:** Hasta ahora todo se comprobaba a mano. `npm test` revisa en unos segundos los precios, las fechas, la renovación del token y la clave que evita reservar dos veces. No cubren las pantallas.
+
+### Clave de reserva fuera de la pantalla
+- **Archivos:** `frontend/src/tour/bookingAttempt.js`, `frontend/src/tour/BookingPanel.js`
+- **Por qué:** Poder probarla sola. Mientras pidas lo mismo la clave no cambia; al cambiar algo se crea otra. El comportamiento es el mismo que antes.
+
 ## 2026-12-20 — Rama `feat/frontend-redesign`
 
 ### Frontend nuevo para web, Android e iPhone
