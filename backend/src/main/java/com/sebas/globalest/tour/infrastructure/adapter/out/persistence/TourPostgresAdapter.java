@@ -2,9 +2,13 @@ package com.sebas.globalest.tour.infrastructure.adapter.out.persistence;
 
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
+import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourAuthor;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourPin;
+import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
@@ -18,7 +22,9 @@ import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repositor
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -88,6 +94,28 @@ public class TourPostgresAdapter implements TourRepository {
             FROM closest c
             JOIN tours t ON t.id = c.tour_id
             ORDER BY t.promoted DESC, c.distance_meters ASC, t.id ASC
+            LIMIT :limit
+            """;
+
+    /**
+     * Los pines del mapa en una sola consulta: solo las columnas que se dibujan, la primera foto y las
+     * categorías pegadas en un texto. Las separa chr(31), un carácter que ninguna categoría puede tener.
+     * COUNT(*) OVER () cuenta todos los tours de la zona, también los que LIMIT deja fuera.
+     */
+    private static final String FIND_PINS_SQL = """
+            SELECT t.id, t.name, t.price, t.duration_seconds,
+                   ST_Y(t.location) AS latitude, ST_X(t.location) AS longitude,
+                   t.capacity, t.promoted,
+                   (SELECT i.url FROM tour_images i
+                    WHERE i.tour_id = t.id ORDER BY i.position LIMIT 1) AS cover_url,
+                   (SELECT string_agg(c.slug, chr(31) ORDER BY c.slug)
+                    FROM tour_categories tc JOIN categories c ON c.id = tc.category_id
+                    WHERE tc.tour_id = t.id) AS categories,
+                   COUNT(*) OVER () AS total
+            FROM tours t
+            WHERE t.location && ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326)
+              AND ST_Intersects(t.location, ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326))
+            ORDER BY t.promoted DESC, t.created_at DESC, t.id DESC
             LIMIT :limit
             """;
 
@@ -200,6 +228,42 @@ public class TourPostgresAdapter implements TourRepository {
     }
 
     @Override
+    public TourPins findPinsWithinBoundingBox(GeoBoundingBox box, int limit) {
+        Objects.requireNonNull(box, "El bounding box no puede ser nulo.");
+        if (limit <= 0) {
+            throw new IllegalArgumentException("El límite de resultados debe ser mayor que cero.");
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery(FIND_PINS_SQL)
+                .setParameter("minLat", box.minLat().doubleValue())
+                .setParameter("minLon", box.minLon().doubleValue())
+                .setParameter("maxLat", box.maxLat().doubleValue())
+                .setParameter("maxLon", box.maxLon().doubleValue())
+                .setParameter("limit", limit)
+                .getResultList();
+        long total = rows.isEmpty() ? 0 : ((Number) rows.getFirst()[10]).longValue();
+        return new TourPins(rows.stream().map(TourPostgresAdapter::toPin).toList(), total);
+    }
+
+    private static TourPin toPin(Object[] row) {
+        String categories = (String) row[9];
+        return new TourPin(
+                (UUID) row[0],
+                (String) row[1],
+                (BigDecimal) row[2],
+                Duration.ofSeconds(((Number) row[3]).longValue()),
+                new GeoLocation(
+                        BigDecimal.valueOf(((Number) row[4]).doubleValue()),
+                        BigDecimal.valueOf(((Number) row[5]).doubleValue())
+                ),
+                ((Number) row[6]).intValue(),
+                (Boolean) row[7],
+                categories == null ? List.of() : List.of(categories.split("\u001F")),
+                (String) row[8]
+        );
+    }
+
+    @Override
     public List<Tour> findRecentForSearch(int limit) {
         if (limit <= 0) {
             throw new IllegalArgumentException("El límite de resultados debe ser mayor que cero.");
@@ -217,7 +281,7 @@ public class TourPostgresAdapter implements TourRepository {
     }
 
     @Override
-    public Map<UUID, String> findAuthorUsernamesByIds(Collection<UUID> authorIds) {
+    public Map<UUID, TourAuthor> findAuthorsByIds(Collection<UUID> authorIds) {
         if (authorIds == null || authorIds.isEmpty()) {
             return Map.of();
         }
@@ -230,20 +294,27 @@ public class TourPostgresAdapter implements TourRepository {
         }
         @SuppressWarnings("unchecked")
         List<Object[]> rows = entityManager.createNativeQuery("""
-                        SELECT id, username
+                        SELECT id, username, photo
                         FROM users
                         WHERE id IN (:ids)
                         """)
                 .setParameter("ids", distinctIds)
                 .getResultList();
-        Map<UUID, String> result = new HashMap<>(rows.size());
+        Map<UUID, TourAuthor> result = new HashMap<>(rows.size());
         for (Object[] row : rows) {
-            result.put((UUID) row[0], (String) row[1]);
+            result.put((UUID) row[0], new TourAuthor((String) row[1], (String) row[2]));
         }
         return Map.copyOf(result);
     }
 
     @Override
+    public boolean existsById(UUID id) {
+        Objects.requireNonNull(id, "El id del tour no puede ser nulo.");
+        return springDataTourRepository.existsById(id);
+    }
+
+    @Override
+    @Transactional
     public TourOccurrence saveOccurrence(TourOccurrence occurrence) {
         Objects.requireNonNull(occurrence, "El horario del tour no puede ser nulo.");
         TourOccurrenceJpaEntity saved = occurrenceRepository.saveAndFlush(

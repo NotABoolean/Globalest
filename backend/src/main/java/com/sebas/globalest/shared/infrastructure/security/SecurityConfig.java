@@ -1,5 +1,6 @@
 package com.sebas.globalest.shared.infrastructure.security;
 
+import com.sebas.globalest.shared.infrastructure.web.ProblemDetailWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,8 +14,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -37,11 +36,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Qué es: el portero de la API.
@@ -97,12 +95,11 @@ public class SecurityConfig {
                                 && scrapeToken != null
                                 && !scrapeToken.isBlank()) {
                             String provided = header.substring("Bearer ".length());
-                            // isEqual tarda lo mismo acierte o falle. Un equals normal se para en la
-                            // primera letra distinta, y midiendo ese tiempo se podría ir adivinando el
-                            // token.
+                            // Hasheamos ambos con SHA-256 antes de comparar: así MessageDigest.isEqual
+                            // compara siempre 32 bytes y ni siquiera filtra la longitud del token.
                             if (MessageDigest.isEqual(
-                                    provided.getBytes(StandardCharsets.UTF_8),
-                                    scrapeToken.getBytes(StandardCharsets.UTF_8)
+                                    sha256(provided),
+                                    sha256(scrapeToken)
                             )) {
                                 var auth = new UsernamePasswordAuthenticationToken(
                                         "prometheus-scraper",
@@ -162,6 +159,7 @@ public class SecurityConfig {
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/tours", "/api/v1/tours/**").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/media/tours/**").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/places").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, "/robots.txt", "/sitemap.xml", "/share/tour/**").permitAll();
                     if (swaggerEnabled) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
@@ -189,10 +187,17 @@ public class SecurityConfig {
             @Value("${globalest.security.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*}")
             List<String> allowedOriginPatterns
     ) {
+        if (allowedOriginPatterns.stream().anyMatch(pattern -> pattern != null && pattern.strip().equals("*"))) {
+            throw new IllegalStateException(
+                    "CORS_ALLOWED_ORIGINS no puede contener '*' cuando allowCredentials está activo."
+            );
+        }
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(allowedOriginPatterns);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Globalest-Client"));
+        config.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Idempotency-Key", "X-Globalest-Client", "Accept-Language"
+        ));
         config.setExposedHeaders(List.of("Location"));
         config.setAllowCredentials(true);
 
@@ -206,7 +211,7 @@ public class SecurityConfig {
      */
     // authenticationEntryPoint, se nutre de JsonMapper y HttpServletRequest para enviar (AuthenticationEntryPoint) a -> SecurityConfig.securityFilterChain
     private AuthenticationEntryPoint authenticationEntryPoint(JsonMapper jsonMapper) {
-        return (request, response, authException) -> writeProblemDetail(
+        return (request, response, authException) -> ProblemDetailWriter.write(
                 response,
                 jsonMapper,
                 HttpStatus.UNAUTHORIZED,
@@ -222,7 +227,7 @@ public class SecurityConfig {
      */
     // accessDeniedHandler, se nutre de JsonMapper y HttpServletRequest para enviar (AccessDeniedHandler) a -> SecurityConfig.securityFilterChain
     private AccessDeniedHandler accessDeniedHandler(JsonMapper jsonMapper) {
-        return (request, response, accessDeniedException) -> writeProblemDetail(
+        return (request, response, accessDeniedException) -> ProblemDetailWriter.write(
                 response,
                 jsonMapper,
                 HttpStatus.FORBIDDEN,
@@ -249,35 +254,11 @@ public class SecurityConfig {
         return converter;
     }
 
-    /**
-     * Escribe el error a mano en JSON. Hace falta porque estos errores ocurren antes de llegar a los
-     * controladores, donde ProblemDetailExceptionHandler aún no actúa.
-     */
-    // writeProblemDetail, se nutre de ProblemDetail y JsonMapper para enviar (void / JSON RFC 9457 en HttpServletResponse) a -> SecurityConfig (authenticationEntryPoint y accessDeniedHandler)
-    private void writeProblemDetail(
-            HttpServletResponse response,
-            JsonMapper jsonMapper,
-            HttpStatus status,
-            String title,
-            String detail,
-            String requestUri,
-            String errorCode
-    ) throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create("https://api.globalest.com/errors/" + errorCode.toLowerCase(Locale.ROOT)));
-        problem.setTitle(title);
-        URI instance;
+    private static byte[] sha256(String value) {
         try {
-            instance = URI.create(requestUri);
-        } catch (IllegalArgumentException | NullPointerException _) {
-            instance = URI.create("/");
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 no está disponible en la JVM.", ex);
         }
-        problem.setInstance(instance);
-        problem.setProperty("errorCode", errorCode);
-
-        response.setStatus(status.value());
-        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        jsonMapper.writeValue(response.getWriter(), problem);
     }
 }

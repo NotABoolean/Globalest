@@ -1,16 +1,24 @@
 import { Link, usePathname } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../session';
-import { colors, fonts, MAX_WIDTH, radius } from '../theme';
+import { requestExploreReset } from '../exploreReset';
+import { tr } from '../i18n';
+import { colors, fonts, MAX_WIDTH, radius, shadow } from '../theme';
+import Avatar from './Avatar';
 import Logo from './Logo';
+import Settings from './Settings';
 import { Icon } from './ui';
 
+const BAR_HEIGHT = 76;
+const BAR_WIDTH = MAX_WIDTH + 64;
+
 export const TABS = [
-  { href: '/', label: 'Explorar', icon: 'compass' },
-  { href: '/reservas', label: 'Reservas', icon: 'bookmark' },
-  { href: '/publicar', label: 'Publicar', icon: 'plus-circle' },
-  { href: '/cuenta', label: 'Cuenta', icon: 'user' },
+  { href: '/', label: tr('Explorar'), icon: 'compass' },
+  { href: '/reservas', label: tr('Reservas'), icon: 'bookmark' },
+  { href: '/publicar', label: tr('Publicar'), icon: 'plus-circle' },
+  { href: '/cuenta', label: tr('Cuenta'), icon: 'user' },
 ];
 
 /** Si ya has entrado, la pestaña "Cuenta" lleva tu nombre. */
@@ -20,28 +28,46 @@ function useTabs() {
   return TABS.map((tab) => ({
     ...tab,
     active: path === tab.href,
-    label: tab.href === '/cuenta' ? (user ? user.firstName : 'Entrar') : tab.label,
+    label: tab.href === '/cuenta' ? (user ? user.firstName : tr('Entrar')) : tab.label,
   }));
 }
 
 /**
- * Menú superior del ordenador: logo a la izquierda, secciones en el centro y la cuenta a la derecha,
- * en una píldora. En Explorar se funde con la franja gris del buscador.
+ * El menú de la cuenta: se abre debajo de su botón, con todos los ajustes. Va en un Modal para que se cierre
+ * al pulsar fuera, incluso encima del mapa, que es otra página y se queda con los clics.
+ */
+function AccountMenu({ onClose }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const right = Math.max(0, (width - BAR_WIDTH) / 2) + 32;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={tr('Cerrar')} />
+      <View role="dialog" aria-modal="true" aria-label={tr('Ajustes')} style={[styles.menu, { top: insets.top + BAR_HEIGHT - 8, right }]}>
+        <ScrollView contentContainerStyle={{ padding: 20 }}>
+          <Settings onLeave={onClose} />
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * Menú superior del ordenador: logo a la izquierda, secciones en el centro y, a la derecha, el botón que abre
+ * la cuenta y los ajustes.
  */
 export function TopBar() {
   const tabs = useTabs();
   const insets = useSafeAreaInsets();
-  const onExplore = usePathname() === '/';
+  const { user } = useSession();
+  const [open, setOpen] = useState(false);
   const account = tabs.at(-1);
   return (
-    <View
-      style={[styles.top, { paddingTop: insets.top }, onExplore && styles.topBlend]}
-      role="navigation"
-    >
+    <View style={[styles.top, { paddingTop: insets.top }]} role="navigation">
       <View style={styles.topInner}>
         <View style={styles.topSide}>
-          <Link href="/" asChild>
-            <Pressable accessibilityLabel="Globalest, ir a Explorar">
+          <Link href="/" asChild onPress={requestExploreReset}>
+            <Pressable accessibilityLabel={tr('Globalest, volver a la vista inicial')}>
               <Logo />
             </Pressable>
           </Link>
@@ -63,20 +89,28 @@ export function TopBar() {
           ))}
         </View>
         <View style={[styles.topSide, { alignItems: 'flex-end' }]}>
-          <Link href={account.href} asChild>
-            <Pressable aria-current={account.active ? 'page' : undefined} accessibilityLabel={account.label}>
-              {/* El estilo va dentro: "Link asChild" no pasa un estilo que sea función. */}
-              {({ hovered }) => (
-                <View style={[styles.account, (hovered || account.active) && styles.accountOn]}>
-                  <Icon name="menu" size={17} />
-                  <Text style={styles.accountText} numberOfLines={1}>{account.label}</Text>
+          <Pressable
+            role="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            accessibilityLabel={`${account.label}. ${tr('Cuenta y ajustes')}`}
+            onPress={() => setOpen(true)}
+          >
+            {({ hovered }) => (
+              <View style={[styles.account, (hovered || open || account.active) && styles.accountOn]}>
+                <Icon name="menu" size={17} />
+                <Text style={styles.accountText} numberOfLines={1}>{account.label}</Text>
+                {user ? (
+                  <Avatar name={user.firstName} photo={user.photo} size={30} />
+                ) : (
                   <View style={styles.avatar}>
                     <Icon name="user" size={16} color={colors.white} />
                   </View>
-                </View>
-              )}
-            </Pressable>
-          </Link>
+                )}
+              </View>
+            )}
+          </Pressable>
+          {open && <AccountMenu onClose={() => setOpen(false)} />}
         </View>
       </View>
     </View>
@@ -86,6 +120,7 @@ export function TopBar() {
 /** Menú inferior del móvil, al alcance del pulgar. */
 export function BottomBar() {
   const tabs = useTabs();
+  const { user } = useSession();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bottom, { paddingBottom: insets.bottom + 6 }]} role="navigation">
@@ -93,7 +128,11 @@ export function BottomBar() {
         <Link key={tab.href} href={tab.href} asChild>
           <Pressable aria-current={tab.active ? 'page' : undefined} accessibilityLabel={tab.label} style={styles.bottomLink}>
             <View style={styles.bottomIcon}>
-              <Icon name={tab.icon} size={22} color={tab.active ? colors.route : colors.soft} />
+              {tab.href === '/cuenta' && user?.photo ? (
+                <Avatar name={user.firstName} photo={user.photo} size={22} />
+              ) : (
+                <Icon name={tab.icon} size={22} color={tab.active ? colors.routeText : colors.soft} />
+              )}
             </View>
             <Text style={[styles.bottomText, tab.active && styles.bottomTextOn]} numberOfLines={1}>
               {tab.label}
@@ -106,20 +145,19 @@ export function BottomBar() {
 }
 
 const styles = StyleSheet.create({
-  top: { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line, zIndex: 10 },
-  topBlend: { backgroundColor: colors.mist, borderBottomWidth: 0 },
+  top: { backgroundColor: colors.page, borderBottomWidth: 1, borderBottomColor: colors.line, zIndex: 10 },
   topInner: {
     width: '100%',
-    maxWidth: MAX_WIDTH + 64,
+    maxWidth: BAR_WIDTH,
     alignSelf: 'center',
-    height: 76,
+    height: BAR_HEIGHT,
     paddingHorizontal: 32,
     flexDirection: 'row',
     alignItems: 'center',
   },
   topSide: { flex: 1, minWidth: 0 },
-  topLinks: { flexDirection: 'row', gap: 28, height: 76 },
-  topLink: { justifyContent: 'center', height: 76 },
+  topLinks: { flexDirection: 'row', gap: 28, height: BAR_HEIGHT },
+  topLink: { justifyContent: 'center', height: BAR_HEIGHT },
   topText: { fontFamily: fonts.bold, fontSize: 15, color: colors.soft },
   underline: {
     position: 'absolute',
@@ -141,8 +179,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     maxWidth: 220,
+  },
+  menu: {
+    position: 'absolute',
+    width: 360,
+    maxHeight: '85%',
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+    ...shadow,
   },
   accountOn: { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.12)' },
   avatar: {
@@ -157,12 +204,12 @@ const styles = StyleSheet.create({
   bottom: {
     flexDirection: 'row',
     paddingTop: 8,
-    backgroundColor: colors.white,
+    backgroundColor: colors.page,
     borderTopWidth: 1,
     borderTopColor: colors.line,
   },
   bottomLink: { flex: 1, alignItems: 'center', gap: 2 },
   bottomIcon: { paddingHorizontal: 18, paddingVertical: 4 },
   bottomText: { fontFamily: fonts.medium, fontSize: 12, color: colors.soft, maxWidth: 88 },
-  bottomTextOn: { fontFamily: fonts.bold, color: colors.routeDark },
+  bottomTextOn: { fontFamily: fonts.bold, color: colors.routeText },
 });

@@ -23,7 +23,7 @@ export default function RouteSketch({
   duration = 900,
   delay = 0,
   playKey,
-  dotFill = colors.white,
+  dotFill = colors.surface,
   color = colors.route,
 }) {
   const { path, length, nodes } = useMemo(

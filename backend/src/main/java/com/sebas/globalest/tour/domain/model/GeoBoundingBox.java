@@ -30,4 +30,9 @@ public record GeoBoundingBox(
             throw new IllegalArgumentException("Las coordenadas mínimas no pueden ser mayores que las máximas.");
         }
     }
+
+    public boolean contains(GeoLocation point) {
+        return point.latitude().compareTo(minLat) >= 0 && point.latitude().compareTo(maxLat) <= 0
+                && point.longitude().compareTo(minLon) >= 0 && point.longitude().compareTo(maxLon) <= 0;
+    }
 }

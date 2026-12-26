@@ -31,6 +31,7 @@ class UserPersistenceMapperTest {
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash"),
                 Role.TRAVELER,
                 null,
+                "0193f0a0-0000-7000-8000-000000000001.jpg",
                 createdOn,
                 updatedOn
         );
@@ -51,6 +52,7 @@ class UserPersistenceMapperTest {
         assertThat(mapped.getPasswordHash()).isEqualTo(original.getPasswordHash());
         assertThat(mapped.getRole()).isEqualTo(original.getRole());
         assertThat(mapped.getCompanyName()).isNull();
+        assertThat(mapped.getPhoto()).isEqualTo(original.getPhoto());
         assertThat(mapped.getCreatedOn()).isEqualTo(original.getCreatedOn());
         assertThat(mapped.getUpdatedOn()).isEqualTo(original.getUpdatedOn());
     }
@@ -69,6 +71,7 @@ class UserPersistenceMapperTest {
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$otherhash"),
                 Role.COMPANY,
                 "Global Tours S.L.",
+                null,
                 now,
                 now
         );

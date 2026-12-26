@@ -3,6 +3,9 @@ package com.sebas.globalest.tour.application.service;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourAuthor;
+import com.sebas.globalest.tour.domain.model.TourPin;
+import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
@@ -30,6 +33,8 @@ import java.util.UUID;
 public class FindToursByRegionService implements FindToursByRegionUseCase {
 
     public static final int MAX_LIMIT = 100;
+    // Un pin ocupa mucho menos que un tour entero, así que caben más.
+    public static final int MAX_PINS = 300;
     // Como mucho se revisan 200 tours por búsqueda con texto. Límite conocido: si hay más, alguno que
     // encaje puede quedarse fuera.
     private static final int MAX_FILTER_CANDIDATES = 200;
@@ -65,11 +70,11 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         if (candidates.isEmpty()) {
             return List.of();
         }
-        Map<UUID, String> usernames = resolveAuthorUsernames(
+        Map<UUID, TourAuthor> authors = resolveAuthors(
                 candidates.stream().map(item -> item.tour().getAuthorId()).distinct().toList()
         );
         return candidates.stream()
-                .filter(item -> effectiveFilter.matches(item.tour(), usernames.get(item.tour().getAuthorId())))
+                .filter(item -> effectiveFilter.matches(item.tour(), usernameOf(authors.get(item.tour().getAuthorId()))))
                 .limit(limit)
                 .toList();
     }
@@ -98,6 +103,32 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
     }
 
     /**
+     * Sin texto, una sola consulta ligera. Con texto hacen falta la descripción y las paradas para
+     * comparar, así que se piden tours enteros y se reducen a pines al final.
+     */
+    // findPins, se nutre de GeoBoundingBox, TourSearchFilter y TourRepository para enviar (TourPins) a -> TourController (vía FindToursByRegionUseCase)
+    @Override
+    public TourPins findPins(GeoBoundingBox box, TourSearchFilter filter, int limit) {
+        Objects.requireNonNull(box, "El área del mapa (Bounding Box) es obligatoria.");
+        if (limit < 1 || limit > MAX_PINS) {
+            throw new IllegalArgumentException("El límite de pines debe estar entre 1 y 300.");
+        }
+        // Sin filtro de texto se baja directo a una sola consulta SQL ligera (hasta 300 pines).
+        if (filter == null || filter.isEmpty()) {
+            return tourRepository.findPinsWithinBoundingBox(box, limit);
+        }
+
+        // Con filtro de texto se traen hasta 200 tours completos para poder mirar descripción y
+        // paradas en Java, y después se reducen a pines. El total reflejado es sobre esos candidatos.
+        List<Tour> candidates = tourRepository.findWithinBoundingBox(box, MAX_FILTER_CANDIDATES);
+        List<TourPin> matching = applyFilter(candidates, filter, MAX_FILTER_CANDIDATES).stream()
+                .filter(tour -> box.contains(tour.getLocation()))
+                .map(TourPin::from)
+                .toList();
+        return new TourPins(matching.stream().limit(limit).toList(), matching.size());
+    }
+
+    /**
      * Busca en todo el mundo, sin tener en cuenta la ubicación.
      */
     @Override
@@ -121,11 +152,11 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
     }
 
     /**
-     * Traduce ids de autor a nombres de usuario en una sola consulta. Pedirlos uno a uno haría una
+     * Busca el nombre y la foto de varios autores en una sola consulta. Pedirlos uno a uno haría una
      * consulta por cada tour.
      */
     @Override
-    public Map<UUID, String> resolveAuthorUsernames(Collection<UUID> authorIds) {
+    public Map<UUID, TourAuthor> resolveAuthors(Collection<UUID> authorIds) {
         if (authorIds == null || authorIds.isEmpty()) {
             return Map.of();
         }
@@ -136,7 +167,7 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         if (distinctIds.isEmpty()) {
             return Map.of();
         }
-        return tourRepository.findAuthorUsernamesByIds(distinctIds);
+        return tourRepository.findAuthorsByIds(distinctIds);
     }
 
     /**
@@ -146,11 +177,11 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
         if (candidates.isEmpty()) {
             return List.of();
         }
-        Map<UUID, String> usernames = resolveAuthorUsernames(
+        Map<UUID, TourAuthor> authors = resolveAuthors(
                 candidates.stream().map(Tour::getAuthorId).distinct().toList()
         );
         return candidates.stream()
-                .filter(tour -> filter.matches(tour, usernames.get(tour.getAuthorId())))
+                .filter(tour -> filter.matches(tour, usernameOf(authors.get(tour.getAuthorId()))))
                 .limit(limit)
                 .toList();
     }
@@ -161,6 +192,10 @@ public class FindToursByRegionService implements FindToursByRegionUseCase {
      */
     private static int computeCandidateLimit(int limit) {
         return Math.min(MAX_FILTER_CANDIDATES, Math.max(limit * 4, 100));
+    }
+
+    private static String usernameOf(TourAuthor author) {
+        return author == null ? null : author.username();
     }
 
     private static void validateLimit(int limit) {

@@ -8,7 +8,9 @@ import { Skeleton } from '../../components/Skeleton';
 import { openTour, TourCover } from '../../components/TourCard';
 import { Button, Empty, LoadError, T } from '../../components/ui';
 import { formatPrice, plural } from '../../format';
+import { tr } from '../../i18n';
 import { useSession } from '../../session';
+import SeoHead from '../../seo/SeoHead';
 import { colors, radius } from '../../theme';
 import { useToast } from '../../toast';
 import { dayText, hoursText } from '../../tour/departures';
@@ -51,11 +53,12 @@ export default function Bookings() {
   if (ready && !user) {
     return (
       <Page width={760}>
+        <SeoHead title={tr('Mis reservas')} noIndex />
         <Empty
           icon="bookmark"
-          title="Tus reservas, en un solo sitio"
-          text="Entra en tu cuenta para verlas o cancelarlas."
-          action={<Button title="Entrar" onPress={() => router.navigate('/cuenta')} />}
+          title={tr('Tus reservas, en un solo sitio')}
+          text={tr('Entra en tu cuenta para verlas o cancelarlas.')}
+          action={<Button title={tr('Entrar')} onPress={() => router.navigate('/cuenta')} />}
         />
       </Page>
     );
@@ -64,22 +67,23 @@ export default function Bookings() {
   const startOf = (b) => Date.parse(b.departure.startsAt);
   const confirmed = bookings?.filter((b) => b.status === 'CONFIRMED') ?? [];
   const groups = [
-    { title: 'Próximas', list: confirmed.filter((b) => startOf(b) > now).sort((a, b) => startOf(a) - startOf(b)) },
-    { title: 'Ya hechas', list: confirmed.filter((b) => startOf(b) <= now).sort((a, b) => startOf(b) - startOf(a)) },
-    { title: 'Canceladas', list: bookings?.filter((b) => b.status !== 'CONFIRMED') ?? [] },
+    { title: tr('Próximas'), list: confirmed.filter((b) => startOf(b) > now).sort((a, b) => startOf(a) - startOf(b)) },
+    { title: tr('Ya hechas'), list: confirmed.filter((b) => startOf(b) <= now).sort((a, b) => startOf(b) - startOf(a)) },
+    { title: tr('Canceladas'), list: bookings?.filter((b) => b.status !== 'CONFIRMED') ?? [] },
   ];
 
   return (
     <Page width={760}>
-      <T variant="title">Mis reservas</T>
+      <SeoHead title={tr('Mis reservas')} noIndex />
+      <T variant="title">{tr('Mis reservas')}</T>
       {!bookings && failed && <LoadError onRetry={load} />}
       {!bookings && !failed && [1, 2].map((n) => <Skeleton key={n} style={{ height: 128, borderRadius: radius.lg }} />)}
       {bookings?.length === 0 && (
         <Empty
           icon="bookmark"
-          title="Todavía no has reservado nada"
-          text="Cuando reserves un tour, aparecerá aquí."
-          action={<Button title="Explorar tours" onPress={() => router.navigate('/')} />}
+          title={tr('Todavía no has reservado nada')}
+          text={tr('Cuando reserves un tour, aparecerá aquí.')}
+          action={<Button title={tr('Explorar tours')} onPress={() => router.navigate('/')} />}
         />
       )}
       {groups.filter(({ list }) => list.length > 0).map(({ title, list }) => (
@@ -107,7 +111,7 @@ function Booking({ booking, now, index, onChange }) {
     setSending(true);
     try {
       await cancelBooking(booking.id);
-      toast('Reserva cancelada.');
+      toast(tr('Reserva cancelada.'));
       await onChange();
     } catch (err) {
       toast(err);
@@ -119,29 +123,29 @@ function Booking({ booking, now, index, onChange }) {
 
   return (
     <Animated.View entering={FadeInDown.duration(280).delay(Math.min(index, 6) * 50)} style={[styles.booking, off && { opacity: 0.6 }]}>
-      <Pressable role="link" onPress={() => openTour(booking.tourId)} accessibilityLabel={`Abrir ${tour?.name ?? 'el tour'}`}>
-        <TourCover tour={tour ?? {}} style={styles.cover} />
+      <Pressable role="link" onPress={() => openTour(booking.tourId)} accessibilityLabel={tr('Abrir {name}', { name: tour?.name ?? tr('Tour reservado') })}>
+        <TourCover tour={tour ?? {}} photoSize="mini" style={styles.cover} />
       </Pressable>
       <View style={styles.info}>
-        <T variant="strong" numberOfLines={2}>{tour?.name ?? 'Tour reservado'}</T>
+        <T variant="strong" numberOfLines={2}>{tour?.name ?? tr('Tour reservado')}</T>
         <T variant="small">
-          {departure ? `${dayText(departure)}, ${hoursText(departure)}` : 'Sin fecha'}
+          {departure ? `${dayText(departure)}, ${hoursText(departure)}` : tr('Sin fecha')}
         </T>
         <T variant="small" color="soft">
           {plural(booking.seats, 'plaza')} · {formatPrice(booking.totalPrice)}
         </T>
         {!off && !started && !cancellable && (
-          <T variant="small" color="routeDark">Faltan menos de 24 horas: ya no se puede cancelar.</T>
+          <T variant="small" color="routeText">{tr('Faltan menos de 24 horas: ya no se puede cancelar.')}</T>
         )}
         {cancellable && (
           <View style={styles.actions}>
             {asking ? (
               <>
-                <Button small kind="danger" title="Sí, cancelar" loading={sending} onPress={cancel} />
-                <Button small kind="quiet" title="Mantener" disabled={sending} onPress={() => setAsking(false)} />
+                <Button small kind="danger" title={tr('Sí, cancelar')} loading={sending} onPress={cancel} />
+                <Button small kind="quiet" title={tr('Mantener')} disabled={sending} onPress={() => setAsking(false)} />
               </>
             ) : (
-              <Button small kind="quiet" title="Cancelar reserva" onPress={() => setAsking(true)} />
+              <Button small kind="quiet" title={tr('Cancelar reserva')} onPress={() => setAsking(true)} />
             )}
           </View>
         )}

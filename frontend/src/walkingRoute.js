@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatDistance, formatMinutes } from './format';
+import { tr } from './i18n';
 
 /**
  * Calcula el camino a pie entre varios puntos, siguiendo calles y senderos reales.
@@ -24,11 +25,11 @@ export async function fetchWalkingRoute(points, signal) {
     signal,
   });
   if (!res.ok) {
-    throw new Error('El servicio de rutas no está disponible.');
+    throw new Error(tr('El servicio de rutas no está disponible.'));
   }
   const data = await res.json();
   if (data.code !== 'Ok' || data.waypoints.some((w) => w.distance > MAX_SNAP_METERS)) {
-    throw new Error('No hay un camino a pie entre estas paradas.');
+    throw new Error(tr('No hay un camino a pie entre estas paradas.'));
   }
   return data.routes[0].legs.map((leg) => ({
     path: leg.steps.flatMap((step) => step.geometry.coordinates.map(([lon, lat]) => [lat, lon])),
@@ -65,6 +66,8 @@ export function useWalkingRoute(stops, delay = 0) {
     const points = key.split(';').map((pair) => pair.split(',').map(Number));
     if (points.length < 2) return undefined;
     const controller = new AbortController();
+    // Si OSRM falla o no halla camino, devolvemos "error" sin lanzar: la UI sigue pintando líneas
+    // rectas entre paradas para que el usuario no se quede bloqueado.
     const timer = setTimeout(() => {
       fetchWalkingRoute(points, controller.signal)
         .then((legs) => setAnswer({ key, legs }))

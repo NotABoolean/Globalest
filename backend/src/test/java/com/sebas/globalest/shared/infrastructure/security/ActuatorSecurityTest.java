@@ -2,8 +2,11 @@ package com.sebas.globalest.shared.infrastructure.security;
 
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
+import com.sebas.globalest.user.domain.port.in.ChangePasswordUseCase;
 import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
+import com.sebas.globalest.user.domain.port.in.ProfilePhotoUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
+import com.sebas.globalest.user.domain.port.in.UpdateProfileUseCase;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.UserController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,6 +77,15 @@ class ActuatorSecurityTest {
 
     @MockitoBean
     private GetUserProfileUseCase getUserProfileUseCase;
+
+    @MockitoBean
+    private UpdateProfileUseCase updateProfileUseCase;
+
+    @MockitoBean
+    private ChangePasswordUseCase changePasswordUseCase;
+
+    @MockitoBean
+    private ProfilePhotoUseCase profilePhotoUseCase;
 
     @Test
     @DisplayName("GET /actuator/prometheus sin token debe devolver 401 UNAUTHORIZED en formato ProblemDetail")

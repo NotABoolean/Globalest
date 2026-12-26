@@ -14,7 +14,6 @@ import com.sebas.globalest.user.domain.port.out.PasswordHasher;
 import com.sebas.globalest.user.domain.port.out.RefreshTokenStore;
 import com.sebas.globalest.user.domain.port.out.UserRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -30,8 +29,9 @@ import java.util.Optional;
  * <p>Por dentro: busca al usuario, compara la contraseña con el hash guardado y emite los tokens.
  * Siempre responde el mismo error, falle el usuario o la contraseña, para no dar pistas a un atacante.
  */
+// Sin @Transactional en clase: así Argon2id (lento a propósito) y Redis nunca retienen conexiones
+// del pool HikariCP mientras validan una contraseña.
 @Service
-@Transactional(readOnly = true)
 public class LoginService implements LoginUseCase {
 
     private final UserRepository userRepository;

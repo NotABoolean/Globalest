@@ -2,6 +2,7 @@ package com.sebas.globalest.tour.infrastructure.adapter.in.web.dto;
 
 import com.sebas.globalest.tour.domain.model.AuthorRole;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourAuthor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,6 +18,7 @@ public record TourResponseDto(
         UUID id,
         UUID authorId,
         String authorUsername,
+        String authorPhoto,
         AuthorRole authorRole,
         String name,
         String description,
@@ -37,11 +39,12 @@ public record TourResponseDto(
         return from(tour, null);
     }
 
-    public static TourResponseDto from(Tour tour, String authorUsername) {
+    public static TourResponseDto from(Tour tour, TourAuthor author) {
         return new TourResponseDto(
                 tour.getId(),
                 tour.getAuthorId(),
-                authorUsername,
+                author == null ? null : author.username(),
+                author == null ? null : author.photo(),
                 tour.getAuthorRole(),
                 tour.getName(),
                 tour.getDescription(),

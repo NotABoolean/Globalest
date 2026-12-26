@@ -3,11 +3,15 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { getMyTours, registerUser } from '../../api';
+import Avatar from '../../components/Avatar';
 import Page from '../../components/Page';
+import PasswordField from '../../components/PasswordField';
 import { Skeleton } from '../../components/Skeleton';
 import TourCard from '../../components/TourCard';
-import { Button, Chip, Field, Icon, LoadError, T, Touch } from '../../components/ui';
+import { Button, Field, Icon, IconButton, LoadError, T, Touch } from '../../components/ui';
+import { tr } from '../../i18n';
 import { useSession } from '../../session';
+import SeoHead from '../../seo/SeoHead';
 import { colors, radius, useLayout } from '../../theme';
 import { useToast } from '../../toast';
 import { rememberTours } from '../../tourCache';
@@ -26,10 +30,17 @@ export default function Account() {
   return user ? <Profile user={user} /> : <Access />;
 }
 
+/** En el móvil, el botón que abre los ajustes. En el ordenador ya están en la barra de arriba. */
+function MenuButton() {
+  const { wide } = useLayout();
+  return wide ? null : <IconButton name="menu" label={tr('Ajustes')} onPress={() => router.push('/ajustes')} />;
+}
+
 const EMPTY = {
   username: '', firstName: '', lastName: '', secondLastName: '', email: '', password: '', companyName: '',
 };
 
+// Evita parámetros manipulados o redirecciones raras en ?volver= antes de navegar al tour.
 const SAFE_ID_PATTERN = /^[0-9a-fA-F-]{8,64}$/;
 
 function Access() {
@@ -38,6 +49,12 @@ function Access() {
   const params = useLocalSearchParams();
   const rawVolver = Array.isArray(params.volver) ? params.volver[0] : params.volver;
   const volver = typeof rawVolver === 'string' && SAFE_ID_PATTERN.test(rawVolver) ? rawVolver : null; // id del tour que se estaba reservando, si lo hay
+  const rawSalida = Array.isArray(params.salida) ? params.salida[0] : params.salida;
+  const salida = typeof rawSalida === 'string' && SAFE_ID_PATTERN.test(rawSalida) ? rawSalida : null;
+  const rawPlazas = Array.isArray(params.plazas) ? params.plazas[0] : params.plazas;
+  const plazas = typeof rawPlazas === 'string' && /^\d{1,2}$/.test(rawPlazas) ? rawPlazas : null;
+  // Un mismo formulario sirve para iniciar sesión o registrarse ("isNew"). Si el usuario elige
+  // "COMPANY", el nombre comercial pasa a ser obligatorio tanto aquí como en el backend.
   const [isNew, setIsNew] = useState(false);
   const [role, setRole] = useState('TRAVELER');
   const [form, setForm] = useState({ ...EMPTY, identifier: '' });
@@ -60,8 +77,8 @@ function Access() {
       ? ['username', 'firstName', 'lastName', 'email', 'password', ...(isCompany ? ['companyName'] : [])]
       : ['identifier', 'password'];
     const found = {};
-    for (const name of required) if (!form[name].trim()) found[name] = 'Rellena este campo.';
-    if (isNew && !found.password && form.password.length < 8) found.password = 'Usa al menos 8 caracteres.';
+    for (const name of required) if (!form[name].trim()) found[name] = tr('Rellena este campo.');
+    if (isNew && !found.password && form.password.length < 8) found.password = tr('Usa al menos 8 caracteres.');
     return found;
   }
 
@@ -85,9 +102,14 @@ function Access() {
         });
       }
       const me = await signIn((isNew ? form.username : form.identifier).trim(), form.password);
-      toast(`Hola, ${me.firstName}.`);
-      // Vuelve a la misma ficha que estaba abierta, con las plazas que ya habías elegido.
-      if (volver) router.dismissTo({ pathname: '/tour/[id]', params: { id: volver } });
+      toast(tr('Hola, {name}.', { name: me.firstName }));
+      // Si el usuario llegó desde la ficha de un tour intentando reservar, vuelve a ella con su selección.
+      if (volver) {
+        router.dismissTo({
+          pathname: '/tour/[id]',
+          params: { id: volver, ...(salida ? { salida } : {}), ...(plazas ? { plazas } : {}) },
+        });
+      }
       else router.navigate('/');
     } catch (err) {
       // Si el backend dice qué campo está mal, el aviso sale junto a ese campo.
@@ -102,38 +124,42 @@ function Access() {
 
   return (
     <Page width={460}>
+      <SeoHead title={tr('Entrar o crear cuenta')} noIndex />
       <View style={{ gap: 6 }}>
-        <T variant="title">{isNew ? 'Crea tu cuenta' : 'Entra en tu cuenta'}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <T variant="title" style={{ flex: 1 }}>{isNew ? tr('Crea tu cuenta') : tr('Entra en tu cuenta')}</T>
+          <MenuButton />
+        </View>
         <T color="soft">
-          {volver ? 'En cuanto entres, te llevamos de vuelta al tour.' : 'Para reservar, opinar y publicar tus propios tours.'}
+          {volver ? tr('En cuanto entres, te llevamos de vuelta al tour.') : tr('Para reservar, opinar y publicar tus propios tours.')}
         </T>
       </View>
 
       {isNew ? (
         <Animated.View key="new" entering={FadeInDown.duration(220)} style={{ gap: 18 }}>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <RoleCard icon="user" title="Viajero" text="A título personal" selected={!isCompany} onPress={() => setRole('TRAVELER')} />
-            <RoleCard icon="briefcase" title="Empresa" text="Con nombre comercial" selected={isCompany} onPress={() => setRole('COMPANY')} />
+          <View role="radiogroup" aria-label={tr('Tipo de cuenta')} style={{ flexDirection: 'row', gap: 12 }}>
+            <RoleCard icon="user" title={tr('Viajero')} text={tr('A título personal')} selected={!isCompany} onPress={() => setRole('TRAVELER')} />
+            <RoleCard icon="briefcase" title={tr('Empresa')} text={tr('Con nombre comercial')} selected={isCompany} onPress={() => setRole('COMPANY')} />
           </View>
-          {isCompany && <Field label="Nombre de la empresa" {...field('companyName')} maxLength={150} autoComplete="organization" />}
-          <Field label="Nombre" {...field('firstName')} maxLength={100} autoComplete="given-name" />
-          <Field label="Primer apellido" {...field('lastName')} maxLength={100} autoComplete="family-name" />
-          <Field label="Segundo apellido (opcional)" {...field('secondLastName')} maxLength={100} />
-          <Field label="Nombre de usuario" hint="Es el que verán los demás." {...field('username')} maxLength={50} autoCapitalize="none" autoCorrect={false} autoComplete="username-new" />
-          <Field label="Correo electrónico" {...field('email')} maxLength={255} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-          <Password isNew field={field('password')} onSubmit={submit} />
+          {isCompany && <Field label={tr('Nombre de la empresa')} {...field('companyName')} maxLength={150} autoComplete="organization" placeholder={tr('Ej.: Explora Madrid')} />}
+          <Field label={tr('Nombre')} {...field('firstName')} maxLength={100} autoComplete="given-name" placeholder={tr('Ej.: Lucía')} />
+          <Field label={tr('Primer apellido')} {...field('lastName')} maxLength={100} autoComplete="family-name" placeholder={tr('Ej.: Fernández')} />
+          <Field label={tr('Segundo apellido (opcional)')} {...field('secondLastName')} maxLength={100} placeholder={tr('Ej.: Ruiz')} />
+          <Field label={tr('Nombre de usuario')} hint={tr('Es el que verán los demás.')} {...field('username')} maxLength={50} autoCapitalize="none" autoCorrect={false} autoComplete="username-new" placeholder={tr('Ej.: lucia_viajera')} />
+          <Field label={tr('Correo electrónico')} {...field('email')} maxLength={255} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder={tr('Ej.: lucia@example.com')} />
+          <PasswordField isNew field={field('password')} onSubmit={submit} />
         </Animated.View>
       ) : (
         <Animated.View key="login" entering={FadeInDown.duration(220)} style={{ gap: 18 }}>
-          <Field label="Usuario o correo electrónico" {...field('identifier')} autoCapitalize="none" autoCorrect={false} autoComplete="username" />
-          <Password field={field('password')} onSubmit={submit} />
+          <Field label={tr('Usuario o correo electrónico')} {...field('identifier')} autoCapitalize="none" autoCorrect={false} autoComplete="username" placeholder={tr('lucia_viajera o lucia@example.com')} />
+          <PasswordField field={field('password')} onSubmit={submit} />
         </Animated.View>
       )}
 
-      <Button title={isNew ? 'Crear cuenta' : 'Entrar'} loading={sending} onPress={submit} />
+      <Button title={isNew ? tr('Crear cuenta') : tr('Entrar')} loading={sending} onPress={submit} />
       <Button
         kind="white"
-        title={isNew ? 'Ya tengo cuenta' : 'Crear una cuenta nueva'}
+        title={isNew ? tr('Ya tengo cuenta') : tr('Crear una cuenta nueva')}
         disabled={sending}
         onPress={() => {
           setErrors({});
@@ -141,27 +167,6 @@ function Access() {
         }}
       />
     </Page>
-  );
-}
-
-function Password({ isNew, field, onSubmit }) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <View style={{ gap: 8 }}>
-      <Field
-        label="Contraseña"
-        hint={isNew ? 'Al menos 8 caracteres.' : undefined}
-        {...field}
-        secureTextEntry={!visible}
-        maxLength={128}
-        autoCapitalize="none"
-        autoComplete={isNew ? 'new-password' : 'current-password'}
-        onSubmitEditing={onSubmit}
-      />
-      <View style={{ alignItems: 'flex-start' }}>
-        <Chip label={visible ? 'Ocultar contraseña' : 'Ver contraseña'} icon={visible ? 'eye-off' : 'eye'} onPress={() => setVisible(!visible)} />
-      </View>
-    </View>
   );
 }
 
@@ -182,12 +187,10 @@ function RoleCard({ icon, title, text, selected, onPress }) {
 }
 
 function Profile({ user }) {
-  const { signOut } = useSession();
   const toast = useToast();
   const { medium, wide } = useLayout();
   const [tours, setTours] = useState(null);
   const [failed, setFailed] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const columns = wide ? 3 : medium ? 2 : 1;
 
   const load = useCallback(async () => {
@@ -210,42 +213,26 @@ function Profile({ user }) {
 
   return (
     <Page>
+      <SeoHead title={tr('Mi cuenta')} noIndex />
       <View style={styles.profile}>
-        <View style={styles.avatar}>
-          <T variant="title" color="white">{user.firstName.charAt(0).toUpperCase()}</T>
-        </View>
-        <View style={{ flex: 1, minWidth: 200 }}>
+        <Avatar name={user.firstName} photo={user.photo} size={76} />
+        <View style={{ flex: 1, minWidth: 140 }}>
           <T variant="title">{[user.firstName, user.lastName].join(' ')}</T>
           <T color="soft">
-            @{user.username} · {user.role === 'COMPANY' ? `Empresa: ${user.companyName}` : 'Viajero'}
+            @{user.username} · {user.role === 'COMPANY' ? tr('Empresa: {name}', { name: user.companyName }) : tr('Viajero')}
           </T>
           <T color="soft">{user.email}</T>
         </View>
-        <Button
-          kind="quiet"
-          icon="log-out"
-          title="Salir"
-          loading={leaving}
-          onPress={async () => {
-            setLeaving(true);
-            try {
-              await signOut();
-              toast('Has cerrado la sesión.');
-            } catch (err) {
-              setLeaving(false);
-              toast(err);
-            }
-          }}
-        />
+        {wide ? <Button kind="quiet" icon="edit-2" title={tr('Editar mis datos')} onPress={() => router.push('/perfil')} /> : <MenuButton />}
       </View>
 
       <View style={styles.head}>
-        <T variant="heading">Mis tours</T>
-        <Button small icon="plus" title="Nuevo tour" onPress={() => router.navigate('/publicar')} />
+        <T variant="heading">{tr('Mis tours')}</T>
+        <Button small icon="plus" title={tr('Nuevo tour')} onPress={() => router.navigate('/publicar')} />
       </View>
       {!tours && failed && <LoadError onRetry={load} />}
       {!tours && !failed && <Skeleton style={{ height: 200, borderRadius: radius.lg }} />}
-      {tours?.length === 0 && <T color="soft">Aún no has publicado ninguno.</T>}
+      {tours?.length === 0 && <T color="soft">{tr('Aún no has publicado ninguno.')}</T>}
       <View style={styles.grid}>
         {tours?.map((tour) => (
           <View key={tour.id} style={{ width: `${100 / columns}%`, paddingHorizontal: 10 }}>
@@ -259,15 +246,7 @@ function Profile({ user }) {
 
 const styles = StyleSheet.create({
   role: { gap: 4, padding: 16, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
-  profile: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 20 },
-  avatar: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-  },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   head: {
     flexDirection: 'row',
     alignItems: 'center',

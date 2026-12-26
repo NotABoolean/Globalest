@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { imageUrl } from '../api';
 import { formatPrice } from '../format';
+import { tr } from '../i18n';
 import MapFrame from './MapFrame';
 
 const NONE = [];
+const NO_INSET = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /**
- * El mapa de toda la aplicación. Enseña tours (precios), una ruta (paradas numeradas) o las dos cosas.
+ * El mapa de toda la aplicación. Enseña tours (pines), una ruta (paradas numeradas) o las dos cosas.
+ * Los tours van de más a menos importante: los primeros salen con foto.
  *
- * "camera" dice dónde mirar: { lat, lon, zoom } o { points: [[lat, lon], ...] }. El mapa se mueve cada
- * vez que recibe un objeto "camera" nuevo, así que hay que crearlo solo cuando de verdad quieras mover.
+ * "camera" dice dónde mirar: { lat, lon, zoom }, { points: [[lat, lon], ...] } o { world: true }. El mapa
+ * se mueve cada vez que recibe un objeto "camera" nuevo, así que hay que crearlo solo cuando de verdad
+ * quieras mover. "inset" es lo que tapan otras piezas por cada lado, para no esconder pines debajo.
+ * "detailed" descarga todas las calles: es para rutas y no puede cambiar después.
  *
- * Avisa con onSelectTour(id), onSelectStop(i), onMoved({ lat, lon, radiusMeters }) y, si es
+ * Avisa con onSelectTour(id), onSelectStop(i), onMoved({ level, box, place, front }) y, si es
  * "editable", con onAddStop(lat, lon, posición) y onMoveStop(i, lat, lon).
  */
 export default function MapView({
@@ -22,6 +28,8 @@ export default function MapView({
   activeStop = null,
   editable = false,
   camera,
+  inset = NO_INSET,
+  detailed = false,
   onSelectTour,
   onSelectStop,
   onMoved,
@@ -35,19 +43,27 @@ export default function MapView({
   const [ready, setReady] = useState(0);
 
   useEffect(() => {
+    if (ready) send.current({ type: 'inset', inset });
+  }, [ready, inset]);
+
+  useEffect(() => {
     if (!ready) return;
     send.current({
       type: 'tours',
-      selectedId: selectedTourId,
       tours: tours.map((t) => ({
         id: t.id,
         name: t.name,
         label: formatPrice(t.price),
         lat: Number(t.latitude),
         lon: Number(t.longitude),
+        photo: imageUrl(t.imageUrls?.[0], 'mini') ?? null,
       })),
     });
-  }, [ready, tours, selectedTourId]);
+  }, [ready, tours]);
+
+  useEffect(() => {
+    if (ready) send.current({ type: 'select', id: selectedTourId });
+  }, [ready, selectedTourId]);
 
   useEffect(() => {
     if (!ready) return;
@@ -57,7 +73,7 @@ export default function MapView({
       active: activeStop,
       legs: legs?.map((leg) => leg.path) ?? null,
       stops: stops.map((s, i) => ({
-        name: s.name || `Parada ${i + 1}`,
+        name: s.name || tr('Parada {n}', { n: i + 1 }),
         lat: Number(s.latitude),
         lon: Number(s.longitude),
       })),
@@ -89,7 +105,7 @@ export default function MapView({
 
   return (
     <View style={[{ overflow: 'hidden' }, style]}>
-      <MapFrame sendRef={send} onMessage={receive} />
+      <MapFrame detailed={detailed} sendRef={send} onMessage={receive} />
     </View>
   );
 }

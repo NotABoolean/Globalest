@@ -3,7 +3,9 @@ package com.sebas.globalest.tour.domain.port.out;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourAuthor;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
+import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 
 import java.util.Collection;
@@ -22,12 +24,16 @@ import java.util.UUID;
 public interface TourRepository {
     Tour save(Tour tour);
     Optional<Tour> findById(UUID id);
+    default boolean existsById(UUID id) {
+        return findById(id).isPresent();
+    }
     List<Tour> findAllByIds(List<UUID> ids);
     List<Tour> findByAuthorId(UUID authorId, int limit);
     List<TourWithDistance> findWithinRadius(GeoRadiusQuery query, int limit);
     List<Tour> findWithinBoundingBox(GeoBoundingBox box, int limit);
+    TourPins findPinsWithinBoundingBox(GeoBoundingBox box, int limit);
     List<Tour> findRecentForSearch(int limit);
-    Map<UUID, String> findAuthorUsernamesByIds(Collection<UUID> authorIds);
+    Map<UUID, TourAuthor> findAuthorsByIds(Collection<UUID> authorIds);
     TourOccurrence saveOccurrence(TourOccurrence occurrence);
     List<TourOccurrence> findOccurrencesByTourId(UUID tourId);
     /**

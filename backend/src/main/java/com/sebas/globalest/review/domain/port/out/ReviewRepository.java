@@ -1,8 +1,11 @@
 package com.sebas.globalest.review.domain.port.out;
 
 import com.sebas.globalest.review.domain.model.Review;
+import com.sebas.globalest.review.domain.model.ReviewAuthor;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,4 +23,5 @@ public interface ReviewRepository {
     List<Review> findByTourIdOrderByCreatedAtDesc(UUID tourId, int limit);
     double averageRatingByTourId(UUID tourId);
     long countByTourId(UUID tourId);
+    Map<UUID, ReviewAuthor> findAuthorsByIds(Collection<UUID> userIds);
 }

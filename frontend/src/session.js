@@ -2,6 +2,7 @@ import { createContext, use, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { getMe, listenTokens, loginUser, logoutUser, refreshTokens, setTokens } from './api';
 import { loadToken, onSessionChangeElsewhere, saveToken } from './tokenStore';
+import { clearTourCache } from './tourCache';
 
 /**
  * La sesión: quién ha entrado en la aplicación. Cualquier pantalla la lee con useSession().
@@ -29,6 +30,9 @@ export function SessionProvider({ children }) {
       }
     });
 
+    // Al arrancar se intenta recuperar la sesión guardada (en móvil desde SecureStore; en web con la
+    // cookie HttpOnly del backend). También escuchamos cambios en otras pestañas para sincronizar el
+    // cierre o inicio de sesión en tiempo real.
     async function restore() {
       try {
         const saved = await loadToken();
@@ -53,6 +57,8 @@ export function SessionProvider({ children }) {
     () => ({
       user,
       ready,
+      /** Tras editar el perfil: el backend devuelve los datos nuevos y se ven en toda la aplicación. */
+      updateUser: setUser,
       async signIn(identifier, password) {
         const { accessToken, refreshToken } = await loginUser(identifier, password);
         setTokens({ accessToken, refreshToken });
@@ -84,6 +90,7 @@ export function SessionProvider({ children }) {
         }
         setTokens(null);
         await saveToken(null);
+        clearTourCache();
         setUser(null);
       },
     }),

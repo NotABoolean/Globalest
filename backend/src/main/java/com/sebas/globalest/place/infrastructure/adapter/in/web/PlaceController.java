@@ -2,8 +2,10 @@ package com.sebas.globalest.place.infrastructure.adapter.in.web;
 
 import com.sebas.globalest.place.domain.model.Place;
 import com.sebas.globalest.place.domain.port.in.FindPlaceUseCase;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,8 +27,14 @@ public class PlaceController {
     }
 
     @GetMapping
-    public ResponseEntity<PlaceResponseDto> find(@RequestParam String q) {
-        return ResponseEntity.ok(PlaceResponseDto.from(findPlaceUseCase.find(q)));
+    public ResponseEntity<PlaceResponseDto> find(
+            @RequestParam String q,
+            @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage
+    ) {
+        Place place = (acceptLanguage == null || acceptLanguage.isBlank())
+                ? findPlaceUseCase.find(q)
+                : findPlaceUseCase.find(q, acceptLanguage);
+        return ResponseEntity.ok(PlaceResponseDto.from(place));
     }
 
     /**

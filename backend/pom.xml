@@ -219,6 +219,14 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<!-- En Java 25 Mockito necesita byte-buddy-agent precargado como -javaagent para no colgarse intentando self-attach por named pipes -->
+				<configuration>
+					<argLine>"-javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/${byte-buddy.version}/byte-buddy-agent-${byte-buddy.version}.jar" -Xshare:off</argLine>
+				</configuration>
+			</plugin>
 		</plugins> <!-- Herramienta para compilar el proyecto SpringBoot con Maven en un .jar -->
 	</build>
 

@@ -8,10 +8,14 @@ import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandl
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.tour.domain.model.AuthorRole;
+import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourAuthor;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
+import com.sebas.globalest.tour.domain.model.TourPin;
+import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.ViewerId;
@@ -496,8 +500,8 @@ class TourControllerTest {
         TourSearchFilter expectedFilter = TourSearchFilter.parse("@sebas \"ruta tapas\" -caro", "Gastronomía", null);
 
         when(findToursByRegionUseCase.searchGlobal(expectedFilter, 20)).thenReturn(List.of(tour));
-        when(findToursByRegionUseCase.resolveAuthorUsernames(List.of(authorId)))
-                .thenReturn(Map.of(authorId, "sebas_travel"));
+        when(findToursByRegionUseCase.resolveAuthors(List.of(authorId)))
+                .thenReturn(Map.of(authorId, new TourAuthor("sebas_travel", "foto.jpg")));
 
         mockMvc.perform(get("/api/v1/tours/search")
                         .param("q", "@sebas \"ruta tapas\" -caro")
@@ -506,9 +510,35 @@ class TourControllerTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("globalest_guest_id=")))
                 .andExpect(jsonPath("$[0].id").value(tour.getId().toString()))
                 .andExpect(jsonPath("$[0].authorUsername").value("sebas_travel"))
+                .andExpect(jsonPath("$[0].authorPhoto").value("foto.jpg"))
                 .andExpect(jsonPath("$[0].categories[0]").value("gastronomia"));
 
         verify(findToursByRegionUseCase).searchGlobal(expectedFilter, 20);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/tours/map público debe devolver pines ligeros con el total y sin cookie de invitado")
+    void shouldReturnLightMapPins() throws Exception {
+        var box = new GeoBoundingBox(
+                new BigDecimal("40.3"), new BigDecimal("-3.8"),
+                new BigDecimal("40.5"), new BigDecimal("-3.6")
+        );
+        Tour tour = sampleTour(UuidV7.generate(), AuthorRole.COMPANY, true);
+        when(findToursByRegionUseCase.findPins(eq(box), any(), eq(200)))
+                .thenReturn(new TourPins(List.of(TourPin.from(tour)), 12));
+
+        mockMvc.perform(get("/api/v1/tours/map")
+                        .param("minLat", "40.3")
+                        .param("minLon", "-3.8")
+                        .param("maxLat", "40.5")
+                        .param("maxLon", "-3.6"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andExpect(jsonPath("$.total").value(12))
+                .andExpect(jsonPath("$.tours[0].id").value(tour.getId().toString()))
+                .andExpect(jsonPath("$.tours[0].durationMinutes").value(90))
+                .andExpect(jsonPath("$.tours[0].imageUrls", empty()))
+                .andExpect(jsonPath("$.tours[0].description").doesNotExist());
     }
 
     private Tour sampleTour(UUID authorId, AuthorRole role, boolean promoted) {

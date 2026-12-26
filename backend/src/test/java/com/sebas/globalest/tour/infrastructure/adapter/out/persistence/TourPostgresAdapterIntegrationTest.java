@@ -6,6 +6,7 @@ import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
@@ -157,6 +158,51 @@ class TourPostgresAdapterIntegrationTest {
         assertThat(limited).hasSize(2);
         assertThat(limited).extracting(Tour::getId).doesNotContain(barcelonaTour.getId());
         assertThat(limited.getFirst().getId()).isEqualTo(retiroPromoted.getId());
+    }
+
+    @Test
+    @DisplayName("findPinsWithinBoundingBox debe traer portada, categorías y total en una consulta")
+    void shouldFindPinsWithCoverCategoriesAndTotal() {
+        User company = saveUser("company_pins", "company.pins@globalest.com", Role.COMPANY);
+        Instant now = Instant.parse("2026-12-17T12:00:00Z");
+        Tour promoted = tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Retiro VIP", "Promocionado",
+                new BigDecimal("25.00"), Duration.ofMinutes(90), RETIRO, 20, true,
+                List.of("Naturaleza", "Cultura"),
+                List.of("https://ejemplo.com/1.jpg", "https://ejemplo.com/2.jpg"), now
+        ));
+        Tour plain = tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Prado", "Arte",
+                BigDecimal.ZERO, Duration.ofHours(1), PRADO, 8, false, now.plusSeconds(10)
+        ));
+        tourRepository.save(Tour.create(
+                company.getId(), AuthorRole.COMPANY, "Barcelona", "Fuera",
+                BigDecimal.ZERO, Duration.ofHours(1), BARCELONA, 8, false, now
+        ));
+        var madridBox = new GeoBoundingBox(
+                new BigDecimal("40.38"), new BigDecimal("-3.75"),
+                new BigDecimal("40.45"), new BigDecimal("-3.65")
+        );
+
+        TourPins all = tourRepository.findPinsWithinBoundingBox(madridBox, 10);
+        assertThat(all.total()).isEqualTo(2);
+        assertThat(all.pins()).extracting(pin -> pin.id()).containsExactly(promoted.getId(), plain.getId());
+        var first = all.pins().getFirst();
+        assertThat(first.coverUrl()).isEqualTo("https://ejemplo.com/1.jpg");
+        assertThat(first.categories()).containsExactly("cultura", "naturaleza");
+        assertThat(first.location()).isEqualTo(RETIRO);
+        assertThat(first.duration()).isEqualTo(Duration.ofMinutes(90));
+        assertThat(all.pins().getLast().coverUrl()).isNull();
+        assertThat(all.pins().getLast().categories()).isEmpty();
+
+        TourPins limited = tourRepository.findPinsWithinBoundingBox(madridBox, 1);
+        assertThat(limited.pins()).hasSize(1);
+        assertThat(limited.total()).isEqualTo(2);
+
+        var world = new GeoBoundingBox(
+                new BigDecimal("-90"), new BigDecimal("-180"), new BigDecimal("90"), new BigDecimal("180")
+        );
+        assertThat(tourRepository.findPinsWithinBoundingBox(world, 300).total()).isGreaterThanOrEqualTo(3);
     }
 
     @Test

@@ -55,4 +55,11 @@ public class GetTourDetailService implements GetTourDetailUseCase {
 
         return tour;
     }
+
+    @Override
+    public Tour getPublicTour(UUID tourId) {
+        Objects.requireNonNull(tourId, "El identificador del tour es obligatorio.");
+        return tourRepository.findById(tourId)
+                .orElseThrow(() -> new TourNotFoundException(tourId));
+    }
 }

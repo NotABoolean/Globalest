@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, IconButton, T } from '../components/ui';
+import { tr } from '../i18n';
 import MapView from '../map/MapView';
 import { colors, radius, useLayout } from '../theme';
 import { formatLeg, totalLeg, useWalkingRoute } from '../walkingRoute';
@@ -18,7 +19,7 @@ export default function RouteSection({ tour }) {
     () =>
       tour.stops?.length
         ? tour.stops
-        : [{ name: 'Punto de encuentro', latitude: tour.latitude, longitude: tour.longitude }],
+        : [{ name: tr('Punto de encuentro'), latitude: tour.latitude, longitude: tour.longitude }],
     [tour]
   );
   const { legs, error } = useWalkingRoute(stops);
@@ -59,12 +60,12 @@ export default function RouteSection({ tour }) {
     <View style={{ gap: 18 }}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
-          <T variant="heading">{several ? 'El recorrido' : 'Dónde empieza'}</T>
+          <T variant="heading">{several ? tr('El recorrido') : tr('Dónde empieza')}</T>
           {several && (
             <T variant="small" color="soft">
-              {legs && `${formatLeg(totalLeg(legs))} a pie entre paradas`}
-              {error && `${error} Las líneas rectas solo marcan el orden.`}
-              {!legs && !error && 'Calculando el camino a pie…'}
+              {legs && tr('{walk} a pie entre paradas', { walk: formatLeg(totalLeg(legs)) })}
+              {error && `${error} ${tr('Las líneas rectas solo marcan el orden.')}`}
+              {!legs && !error && tr('Calculando el camino a pie…')}
             </T>
           )}
         </View>
@@ -73,7 +74,7 @@ export default function RouteSection({ tour }) {
             small
             kind="quiet"
             icon={playing ? 'pause' : 'play'}
-            title={playing ? 'Parar' : 'Recorrer'}
+            title={playing ? tr('Parar') : tr('Recorrer')}
             onPress={() => setPlaying(!playing)}
           />
         )}
@@ -81,6 +82,7 @@ export default function RouteSection({ tour }) {
 
       <View>
         <MapView
+          detailed
           stops={stops}
           legs={legs}
           activeStop={active}
@@ -90,12 +92,12 @@ export default function RouteSection({ tour }) {
         />
         {several && active !== null && (
           <View style={styles.player}>
-            <IconButton name="chevron-left" size={40} label="Parada anterior" disabled={active === 0} onPress={() => choose(active - 1)} />
-            <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => choose(null)} accessibilityLabel="Ver la ruta entera">
-              <T variant="small" color="soft" style={{ textAlign: 'center' }}>Parada {active + 1} de {stops.length}</T>
+            <IconButton name="chevron-left" size={40} label={tr('Parada anterior')} disabled={active === 0} onPress={() => choose(active - 1)} />
+            <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => choose(null)} accessibilityLabel={tr('Ver la ruta entera')}>
+              <T variant="small" color="soft" style={{ textAlign: 'center' }}>{tr('Parada {n} de {total}', { n: active + 1, total: stops.length })}</T>
               <T variant="strong" numberOfLines={1} style={{ textAlign: 'center' }}>{stops[active].name}</T>
             </Pressable>
-            <IconButton name="chevron-right" size={40} label="Parada siguiente" disabled={active === stops.length - 1} onPress={() => choose(active + 1)} />
+            <IconButton name="chevron-right" size={40} label={tr('Parada siguiente')} disabled={active === stops.length - 1} onPress={() => choose(active + 1)} />
           </View>
         )}
       </View>
@@ -107,13 +109,13 @@ export default function RouteSection({ tour }) {
               key={stop.position ?? i}
               role="button"
               onPress={() => choose(i === active ? null : i)}
-              accessibilityLabel={`Parada ${i + 1}: ${stop.name}. Ver en el mapa`}
+              accessibilityLabel={tr('Parada {n}: {name}. Ver en el mapa', { n: i + 1, name: stop.name })}
               aria-pressed={i === active}
               style={styles.stop}
             >
               <View style={styles.rail}>
                 <View style={[styles.number, i === active && { backgroundColor: colors.route }]}>
-                  <T variant="strong" style={{ lineHeight: 20 }}>{i + 1}</T>
+                  <T variant="strong" color={i === active ? 'white' : 'ink'} style={{ lineHeight: 20 }}>{i + 1}</T>
                 </View>
                 {i < stops.length - 1 && <View style={styles.line} />}
               </View>
@@ -121,7 +123,7 @@ export default function RouteSection({ tour }) {
                 <T variant="strong" style={{ lineHeight: 32 }}>{stop.name}</T>
                 {stop.description && <T color="soft">{stop.description}</T>}
                 {i < stops.length - 1 && legs && (
-                  <T variant="small" color="routeDark">{formatLeg(legs[i])} a pie</T>
+                  <T variant="small" color="routeText">{tr('{walk} a pie', { walk: formatLeg(legs[i]) })}</T>
                 )}
               </View>
             </Pressable>
@@ -152,7 +154,7 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     borderWidth: 4,
     borderColor: colors.route,
-    backgroundColor: colors.white,
+    backgroundColor: colors.page,
     alignItems: 'center',
     justifyContent: 'center',
   },

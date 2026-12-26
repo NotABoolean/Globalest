@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { leafletPage } from './leafletPage';
+import { tr } from '../i18n';
+import { explorePage, routePage } from './mapPage';
 
 /**
- * El mapa en la web: un iframe. "sandbox" lo encierra, de modo que el código del mapa no puede leer
- * la sesión ni tocar el resto de la página.
+ * El mapa en la web: un iframe. "sandbox" sin "allow-same-origin" lo encierra en un origen opaco, de
+ * modo que el código del mapa no puede leer la sesión, cookies ni almacenamiento de la aplicación.
+ * La comunicación ocurre exclusivamente por mensajes JSON.
  */
-export default function MapFrame({ onMessage, sendRef }) {
+export default function MapFrame({ detailed, onMessage, sendRef }) {
   const frame = useRef(null);
   const latest = useRef(onMessage);
 
@@ -32,8 +34,8 @@ export default function MapFrame({ onMessage, sendRef }) {
   return (
     <iframe
       ref={frame}
-      title="Mapa"
-      srcDoc={leafletPage}
+      title={tr('Mapa')}
+      srcDoc={detailed ? routePage : explorePage}
       sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
       style={{ width: '100%', height: '100%', border: 0, display: 'block' }}
     />

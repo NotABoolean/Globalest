@@ -1,11 +1,12 @@
 package com.sebas.globalest.tour.infrastructure.adapter.in.web.media;
 
+import com.sebas.globalest.media.application.service.PhotoService;
+import com.sebas.globalest.media.infrastructure.adapter.out.storage.LocalDiskMediaStorageAdapter;
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.shared.infrastructure.security.JwtCodecConfig;
 import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
 import com.sebas.globalest.shared.infrastructure.security.SecurityConfig;
 import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
-import com.sebas.globalest.tour.infrastructure.adapter.out.storage.LocalDiskMediaStorageAdapter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,7 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TourMediaController.class)
-@Import({SecurityConfig.class, JwtCodecConfig.class, ProblemDetailExceptionHandler.class, LocalDiskMediaStorageAdapter.class})
+@Import({SecurityConfig.class, JwtCodecConfig.class, ProblemDetailExceptionHandler.class,
+        PhotoService.class, LocalDiskMediaStorageAdapter.class})
 class TourMediaControllerTest {
 
     @TempDir
@@ -146,6 +148,31 @@ class TourMediaControllerTest {
 
         mockMvc.perform(get(URI.create("/api/v1/media/tours/..%2Fpom.xml")))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    @DisplayName("GET con size=mini devuelve la copia pequeña y, si no existe, la original")
+    void shouldServeReducedCopyAndFallBackToOriginal() throws Exception {
+        var file = new MockMultipartFile("file", "foto.png", "image/png", createPngBytes());
+        MvcResult upload = mockMvc.perform(multipart("/api/v1/media/tours")
+                        .file(file)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + encodeJwt(UuidV7.generate())))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String filename = jsonMapper.readTree(upload.getResponse().getContentAsString()).get("filename").asString();
+
+        mockMvc.perform(get("/api/v1/media/tours/{filename}", filename).param("size", "mini"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable"));
+
+        // La foto mide 8 px: no hay copia media, así que llega la original en PNG.
+        mockMvc.perform(get("/api/v1/media/tours/{filename}", filename).param("size", "media"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+
+        mockMvc.perform(get("/api/v1/media/tours/0193c8a0-0000-7000-8000-000000000001.jpg").param("size", "mini"))
+                .andExpect(status().isNotFound());
     }
 
     private static byte[] createPngBytes() throws Exception {

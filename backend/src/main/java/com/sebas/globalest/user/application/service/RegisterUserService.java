@@ -1,5 +1,6 @@
 package com.sebas.globalest.user.application.service;
 
+import com.sebas.globalest.user.domain.model.CommonPasswordBlocklist;
 import com.sebas.globalest.user.domain.model.PasswordHash;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.domain.port.in.RegisterUserCommand;
@@ -7,7 +8,6 @@ import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
 import com.sebas.globalest.user.domain.port.out.PasswordHasher;
 import com.sebas.globalest.user.domain.port.out.UserRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -36,13 +36,16 @@ public class RegisterUserService implements RegisterUserUseCase {
         this.clock = clock;
     }
 
+    // Sin @Transactional aquí: el chequeo NIST y Argon2id corren fuera de JDBC para no retener
+    // conexiones HikariCP. La transacción abre solo en userRepository.save(user).
     // register, se nutre de RegisterUserCommand, UserRepository, PasswordHasher, Clock y User.register para enviar (User) a -> UserController (vía RegisterUserUseCase)
     @Override
-    @Transactional
     public User register(RegisterUserCommand command) {
         Objects.requireNonNull(command, "El comando de registro no puede ser nulo.");
         Objects.requireNonNull(command.email(), "El correo electrónico no puede ser nulo.");
         Objects.requireNonNull(command.rawPassword(), "La contraseña no puede ser nula.");
+
+        CommonPasswordBlocklist.ensureNotCompromised(command.rawPassword(), command.username(), command.email());
 
         // La contraseña real solo existe hasta aquí. A partir de esta línea usamos su hash.
         PasswordHash passwordHash = passwordHasher.hash(command.rawPassword());

@@ -16,6 +16,7 @@ public class UserTestDataBuilder {
     private PasswordHash passwordHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$fakehash");
     private Role role = Role.TRAVELER;
     private String companyName = null;
+    private String photo = null;
     private Instant createdOn = Instant.parse("2026-11-01T10:00:00Z");
     private Instant updatedOn = Instant.parse("2026-11-01T10:00:00Z");
 
@@ -71,10 +72,15 @@ public class UserTestDataBuilder {
         return this;
     }
 
+    public UserTestDataBuilder withPhoto(String photo) {
+        this.photo = photo;
+        return this;
+    }
+
     public User build() {
         return new User(
                 id, username, firstName, lastName, secondLastName,
-                email, passwordHash, role, companyName, createdOn, updatedOn
+                email, passwordHash, role, companyName, photo, createdOn, updatedOn
         );
     }
 }

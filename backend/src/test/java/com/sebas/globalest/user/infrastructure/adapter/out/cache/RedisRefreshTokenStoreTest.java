@@ -2,6 +2,7 @@ package com.sebas.globalest.user.infrastructure.adapter.out.cache;
 
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.shared.infrastructure.security.JwtProperties;
+import com.sebas.globalest.user.domain.exception.InvalidRefreshTokenException;
 import com.sebas.globalest.user.domain.model.IssuedToken;
 import com.sebas.globalest.user.domain.port.out.RefreshTokenStore;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,18 +13,21 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -36,9 +40,6 @@ class RedisRefreshTokenStoreTest {
 
     @Mock
     private StringRedisTemplate redisTemplate;
-
-    @Mock
-    private ValueOperations<String, String> valueOperations;
 
     private RedisRefreshTokenStore store;
 
@@ -54,87 +55,107 @@ class RedisRefreshTokenStoreTest {
     }
 
     @Test
-    @DisplayName("createAndStore debe guardar el digest SHA-256 con su familia en Redis y TTL sin exponer el token en claro")
-    void shouldStoreHashedRefreshTokenWithFamilyAndTtl() throws Exception {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    @DisplayName("createAndStore ejecuta script Lua atómico guardando SHA-256, familia y TTL")
+    void shouldStoreHashedRefreshTokenAtomicallyWithLua() throws Exception {
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any())).thenReturn(1L);
         UUID userId = UuidV7.generate();
         Instant now = Instant.parse("2026-12-17T12:00:00Z");
 
         IssuedToken token = store.createAndStore(userId, "family-123", now);
 
         String expectedHash = sha256Hex(token.value());
-        ArgumentCaptor<String> valueCaptor = ArgumentCaptor.forClass(String.class);
-        verify(valueOperations).set(eq("globalest:auth:refresh:" + expectedHash), valueCaptor.capture(), eq(REFRESH_TTL));
-        verify(valueOperations).set("globalest:auth:family:family-123", expectedHash, REFRESH_TTL);
-
-        assertThat(valueCaptor.getValue()).isEqualTo(userId + "|family-123");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<String>> keysCaptor = ArgumentCaptor.forClass(List.class);
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                keysCaptor.capture(),
+                eq(userId + "|family-123"),
+                eq(expectedHash),
+                eq(String.valueOf(REFRESH_TTL.toMillis())),
+                eq("family-123"),
+                eq(String.valueOf(now.toEpochMilli()))
+        );
+        assertThat(keysCaptor.getValue()).containsExactly(
+                "globalest:auth:refresh:" + expectedHash,
+                "globalest:auth:family:family-123",
+                "globalest:auth:family:revoked:family-123",
+                "globalest:auth:user:" + userId
+        );
         assertThat(expectedHash).matches("^[0-9a-f]{64}$");
         assertThat(token.expiresAt()).isEqualTo(now.plus(REFRESH_TTL));
     }
 
     @Test
-    @DisplayName("consumeWithFamily debe consumir atómicamente, marcar el hash como usado y devolver usuario y familia")
-    void shouldConsumeAndMarkHashAsUsed() throws Exception {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    @DisplayName("createAndStore impide resucitar una familia revocada")
+    void shouldRejectRevokedFamilyOnCreate() {
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any())).thenReturn(0L);
+
+        assertThatThrownBy(() -> store.createAndStore(UuidV7.generate(), "revoked-fam", Instant.now()))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
+    @Test
+    @DisplayName("consumeWithFamily devuelve usuario y familia cuando el script Lua retorna OK")
+    void shouldConsumeAndMarkHashAsUsedAtomically() throws Exception {
         UUID userId = UuidV7.generate();
         String rawToken = "raw-refresh-token-sample";
         String expectedHash = sha256Hex(rawToken);
-        String expectedKey = "globalest:auth:refresh:" + expectedHash;
-
-        when(valueOperations.getAndDelete(expectedKey)).thenReturn(userId + "|family-abc");
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any()))
+                .thenReturn(List.of("OK", userId + "|family-abc"));
 
         Optional<RefreshTokenStore.ConsumedRefreshToken> result = store.consumeWithFamily("  " + rawToken + "  ");
 
         assertThat(result).contains(new RefreshTokenStore.ConsumedRefreshToken(userId, "family-abc"));
-        verify(valueOperations).getAndDelete(expectedKey);
-        verify(valueOperations).set("globalest:auth:refresh:used:" + expectedHash, "family-abc", REFRESH_TTL);
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of(
+                        "globalest:auth:refresh:" + expectedHash,
+                        "globalest:auth:refresh:used:" + expectedHash
+                )),
+                eq(String.valueOf(REFRESH_TTL.toMillis())),
+                eq("globalest:auth:refresh:"),
+                eq("globalest:auth:family:"),
+                eq("globalest:auth:family:revoked:")
+        );
     }
 
     @Test
-    @DisplayName("consumeWithFamily debe revocar toda la familia si se reutiliza un token ya rotado")
-    void shouldRevokeFamilyWhenReusedTokenIsPresented() throws Exception {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        String oldRawToken = "already-rotated-token";
-        String oldHash = sha256Hex(oldRawToken);
-        String activeHash = "active-hash-in-family";
+    @DisplayName("consumeWithFamily devuelve vacío ante REUSED o MISS y evita llamar a Redis si viene vacío")
+    void shouldReturnEmptyOnReuseOrMissOrBlank() {
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any()))
+                .thenReturn(List.of("REUSED", "compromised-family"))
+                .thenReturn(List.of("MISS", ""));
 
-        when(valueOperations.getAndDelete("globalest:auth:refresh:" + oldHash)).thenReturn(null);
-        when(valueOperations.get("globalest:auth:refresh:used:" + oldHash)).thenReturn("compromised-family");
-        when(valueOperations.getAndDelete("globalest:auth:family:compromised-family")).thenReturn(activeHash);
-
-        Optional<RefreshTokenStore.ConsumedRefreshToken> result = store.consumeWithFamily(oldRawToken);
-
-        assertThat(result).isEmpty();
-        verify(redisTemplate).delete("globalest:auth:refresh:" + activeHash);
-    }
-
-    @Test
-    @DisplayName("consumeAndRevoke debe devolver Optional.empty() si no existe o si la entrada está en blanco")
-    void shouldReturnEmptyOnMissOrBlankInput() {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.getAndDelete(anyString())).thenReturn(null);
-        when(valueOperations.get(anyString())).thenReturn(null);
-
+        assertThat(store.consumeWithFamily("already-rotated-token")).isEmpty();
         assertThat(store.consumeAndRevoke("missing-token")).isEmpty();
         assertThat(store.consumeAndRevoke(null)).isEmpty();
         assertThat(store.consumeAndRevoke("   ")).isEmpty();
     }
 
     @Test
-    @DisplayName("revoke debe borrar la clave hasheada y su familia en Redis e ignorar entradas en blanco")
-    void shouldRevokeHashedKeyAndIgnoreBlank() throws Exception {
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+    @DisplayName("revoke ejecuta script Lua de revocación e ignora entradas en blanco")
+    void shouldRevokeHashedKeyAtomicallyAndIgnoreBlank() throws Exception {
         String rawToken = "token-to-revoke";
-        String expectedKey = "globalest:auth:refresh:" + sha256Hex(rawToken);
-        UUID userId = UuidV7.generate();
-        when(valueOperations.getAndDelete(expectedKey)).thenReturn(userId + "|family-logout");
+        String expectedHash = sha256Hex(rawToken);
 
         store.revoke(rawToken);
-        verify(valueOperations).getAndDelete(expectedKey);
-        verify(redisTemplate).delete("globalest:auth:family:family-logout");
+        verify(redisTemplate).execute(
+                any(RedisScript.class),
+                eq(List.of("globalest:auth:refresh:" + expectedHash)),
+                eq(String.valueOf(REFRESH_TTL.toMillis())),
+                eq("globalest:auth:family:"),
+                eq("globalest:auth:family:revoked:")
+        );
 
         store.revoke("   ");
         store.revoke(null);
+    }
+
+    @Test
+    @DisplayName("No interactúa con Redis si el token está vacío en consume")
+    void shouldSkipRedisOnBlankConsume() {
+        assertThat(store.consumeWithFamily("")).isEmpty();
+        verifyNoInteractions(redisTemplate);
     }
 
     private static String sha256Hex(String value) throws Exception {

@@ -2,6 +2,7 @@ package com.sebas.globalest.review.application.service;
 
 import com.sebas.globalest.review.domain.exception.SelfReviewNotAllowedException;
 import com.sebas.globalest.review.domain.model.Review;
+import com.sebas.globalest.review.domain.model.ReviewAuthor;
 import com.sebas.globalest.review.domain.model.TourReviewsSummary;
 import com.sebas.globalest.review.domain.port.in.ReviewUseCase;
 import com.sebas.globalest.review.domain.port.out.ReviewRepository;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -44,6 +46,7 @@ public class ReviewService implements ReviewUseCase {
 
         UUID authorId = reviewRepository.findTourAuthorId(tourId)
                 .orElseThrow(() -> new TourNotFoundException(tourId));
+        // El autor no puede valorar su propio tour para evitar notas infladas artificialmente.
         if (authorId.equals(userId)) {
             throw new SelfReviewNotAllowedException();
         }
@@ -70,6 +73,10 @@ public class ReviewService implements ReviewUseCase {
                 ? List.of()
                 : reviewRepository.findByTourIdOrderByCreatedAtDesc(tourId, limit);
 
-        return new TourReviewsSummary(avg, total, reviews);
+        Map<UUID, ReviewAuthor> authors = reviews.isEmpty()
+                ? Map.of()
+                : reviewRepository.findAuthorsByIds(reviews.stream().map(Review::userId).toList());
+
+        return new TourReviewsSummary(avg, total, reviews, authors);
     }
 }

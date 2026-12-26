@@ -8,6 +8,7 @@ import { dateParts, plural, toClock, toIsoDate } from '../format';
 import { colors, radius } from '../theme';
 import { useToast } from '../toast';
 import { dayText, hoursText, upcoming } from './departures';
+import { tr } from '../i18n';
 
 const DAY = 24 * 60; // minutos que tiene un día
 const DAYS_AHEAD = 60;
@@ -23,8 +24,8 @@ export default function Dates({ tour, dates, isAuthor, selectedId, onSelect, onC
   return (
     <View style={{ gap: 18 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <T variant="heading">Próximas fechas</T>
-        {isAuthor && !adding && <Button small kind="quiet" icon="plus" title="Añadir" onPress={() => setAdding(true)} />}
+        <T variant="heading">{tr('Próximas fechas')}</T>
+        {isAuthor && !adding && <Button small kind="quiet" icon="plus" title={tr('Añadir')} onPress={() => setAdding(true)} />}
       </View>
 
       {adding && (
@@ -41,7 +42,7 @@ export default function Dates({ tour, dates, isAuthor, selectedId, onSelect, onC
       {!next && <Skeleton style={{ height: 96 }} />}
       {next?.length === 0 && (
         <T color="soft">
-          {isAuthor ? 'Todavía no hay fechas. Añade la primera para que se sepa cuándo sales.' : 'Su autor aún no ha publicado fechas.'}
+          {isAuthor ? tr('Todavía no hay fechas. Añade la primera para que se sepa cuándo sales.') : tr('Su autor aún no ha publicado fechas.')}
         </T>
       )}
       {next?.length > 0 && (
@@ -51,7 +52,7 @@ export default function Dates({ tour, dates, isAuthor, selectedId, onSelect, onC
               key={d.id}
               disabled={isAuthor || d.availableSeats === 0}
               aria-pressed={d.id === selectedId}
-              accessibilityLabel={`Elegir ${dayText(d)}, ${hoursText(d)}`}
+              accessibilityLabel={tr('Elegir {date}', { date: `${dayText(d)}, ${hoursText(d)}` })}
               onPress={() => onSelect(d.id)}
               style={[styles.date, d.id === selectedId && styles.dateSelected]}
             >
@@ -68,8 +69,8 @@ export default function Dates({ tour, dates, isAuthor, selectedId, onSelect, onC
 
 /** Al autor le interesa cuánto ha vendido; al viajero, cuánto queda. */
 function seatsText({ availableSeats, capacity }, isAuthor) {
-  if (isAuthor) return `${capacity - availableSeats} de ${capacity} reservadas`;
-  return availableSeats === 0 ? 'Completa' : plural(availableSeats, 'libre');
+  if (isAuthor) return tr('{n} de {total} reservadas', { n: capacity - availableSeats, total: capacity });
+  return availableSeats === 0 ? tr('Completa') : plural(availableSeats, 'libre');
 }
 
 /** "mar / 22 / dic", como una hoja de calendario. */
@@ -113,11 +114,18 @@ function NewDate({ tour, onAdded, onClose }) {
         endTime: `${toClock(end)}:00`,
         capacity,
       });
-      toast('Fecha añadida.');
-      onAdded(await getOccurrences(tour.id));
     } catch (err) {
       setSaving(false);
       toast(err);
+      return;
+    }
+    toast(tr('Fecha añadida.'));
+    try {
+      onAdded(await getOccurrences(tour.id));
+    } catch {
+      // La fecha ya se guardó; si falla el refresco no mostramos error de creación ni arriesgamos duplicarla.
+      setSaving(false);
+      onClose();
     }
   }
 
@@ -131,15 +139,15 @@ function NewDate({ tour, onAdded, onClose }) {
             aria-pressed={iso === day}
             style={[styles.day, iso === day && { backgroundColor: colors.primary, borderColor: colors.primary }]}
           >
-            <DayLabel iso={iso} color={iso === day ? 'white' : 'ink'} />
+            <DayLabel iso={iso} color={iso === day ? 'onPrimary' : 'ink'} />
           </Touch>
         ))}
       </ScrollView>
-      <Stepper label="Empieza" hint={`Acaba a las ${toClock(end)}`} value={start} min={0} max={latest} step={30} format={toClock} onChange={setStart} />
-      <Stepper label="Plazas" value={capacity} max={Math.max(999, tour.capacity)} onChange={setCapacity} />
+      <Stepper label={tr('Empieza')} hint={tr('Acaba a las {time}', { time: toClock(end) })} value={start} min={0} max={latest} step={30} format={toClock} onChange={setStart} />
+      <Stepper label={tr('Plazas')} value={capacity} max={Math.max(999, tour.capacity)} onChange={setCapacity} />
       <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
-        <Button small kind="white" title="Cancelar" onPress={onClose} />
-        <Button small title="Añadir fecha" loading={saving} onPress={save} />
+        <Button small kind="white" title={tr('Cancelar')} onPress={onClose} />
+        <Button small title={tr('Añadir fecha')} loading={saving} onPress={save} />
       </View>
     </Animated.View>
   );
@@ -164,6 +172,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
 });

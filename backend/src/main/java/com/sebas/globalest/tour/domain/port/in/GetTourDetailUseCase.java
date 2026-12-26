@@ -14,4 +14,11 @@ import java.util.UUID;
  */
 public interface GetTourDetailUseCase {
     Tour getById(UUID tourId, ViewerId viewer);
+
+    /**
+     * Lee la ficha pública sin registrar visita en Redis (usado por endpoints SEO para bots).
+     */
+    default Tour getPublicTour(UUID tourId) {
+        return getById(tourId, null);
+    }
 }

@@ -69,6 +69,9 @@ public class UserJpaEntity {
     @Column(name = "company_name", length = 150)
     private String companyName;
 
+    @Column(length = 64)
+    private String photo;
+
     @Column(name = "created_on", nullable = false, updatable = false)
     private Instant createdOn;
 
@@ -89,6 +92,7 @@ public class UserJpaEntity {
             String passwordHash,
             Role role,
             String companyName,
+            String photo,
             Instant createdOn,
             Instant updatedOn
     ) {
@@ -101,8 +105,25 @@ public class UserJpaEntity {
         this.passwordHash = passwordHash;
         this.role = role;
         this.companyName = companyName;
+        this.photo = photo;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
+    }
+
+    /**
+     * Copia los datos que pueden cambiar. Se hace sobre la fila ya leída, porque así Hibernate sabe que
+     * es un UPDATE y sube la versión. El id, el tipo de cuenta y la fecha de alta no cambian nunca.
+     */
+    public void copyEditableFrom(UserJpaEntity other) {
+        this.username = other.username;
+        this.firstName = other.firstName;
+        this.lastName = other.lastName;
+        this.secondLastName = other.secondLastName;
+        this.email = other.email;
+        this.passwordHash = other.passwordHash;
+        this.companyName = other.companyName;
+        this.photo = other.photo;
+        this.updatedOn = other.updatedOn;
     }
 
     public UUID getId() {
@@ -143,6 +164,10 @@ public class UserJpaEntity {
 
     public String getCompanyName() {
         return companyName;
+    }
+
+    public String getPhoto() {
+        return photo;
     }
 
     public Instant getCreatedOn() {

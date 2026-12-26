@@ -1,9 +1,11 @@
 package com.sebas.globalest.tour.infrastructure.adapter.out.cache;
 
+import com.sebas.globalest.shared.infrastructure.cache.CacheRedisClient;
 import com.sebas.globalest.tour.domain.model.ViewerId;
 import com.sebas.globalest.tour.domain.port.out.TourHistoryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -39,6 +41,11 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
 
     public RedisTourHistoryAdapter(StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
+    }
+
+    @Autowired
+    public RedisTourHistoryAdapter(CacheRedisClient cacheRedisClient) {
+        this(cacheRedisClient.template());
     }
 
     // recordView, se nutre de ViewerId, Instant y StringRedisTemplate para enviar (void) a -> GetTourDetailService (vía TourHistoryPort)

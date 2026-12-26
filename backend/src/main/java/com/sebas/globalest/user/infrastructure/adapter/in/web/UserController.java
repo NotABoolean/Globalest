@@ -1,21 +1,33 @@
 package com.sebas.globalest.user.infrastructure.adapter.in.web;
 
+import com.sebas.globalest.media.infrastructure.adapter.in.web.UploadedPhoto;
 import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
+import com.sebas.globalest.user.domain.model.Password;
 import com.sebas.globalest.user.domain.model.User;
+import com.sebas.globalest.user.domain.port.in.ChangePasswordUseCase;
 import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
+import com.sebas.globalest.user.domain.port.in.ProfilePhotoUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
+import com.sebas.globalest.user.domain.port.in.UpdateProfileUseCase;
+import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.ChangePasswordRequestDto;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.RegisterUserRequestDto;
+import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.UpdateProfileRequestDto;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.UserResponseDto;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
@@ -34,13 +46,22 @@ public class UserController {
 
     private final RegisterUserUseCase registerUserUseCase;
     private final GetUserProfileUseCase getUserProfileUseCase;
+    private final UpdateProfileUseCase updateProfileUseCase;
+    private final ChangePasswordUseCase changePasswordUseCase;
+    private final ProfilePhotoUseCase profilePhotoUseCase;
 
     public UserController(
             RegisterUserUseCase registerUserUseCase,
-            GetUserProfileUseCase getUserProfileUseCase
+            GetUserProfileUseCase getUserProfileUseCase,
+            UpdateProfileUseCase updateProfileUseCase,
+            ChangePasswordUseCase changePasswordUseCase,
+            ProfilePhotoUseCase profilePhotoUseCase
     ) {
         this.registerUserUseCase = registerUserUseCase;
         this.getUserProfileUseCase = getUserProfileUseCase;
+        this.updateProfileUseCase = updateProfileUseCase;
+        this.changePasswordUseCase = changePasswordUseCase;
+        this.profilePhotoUseCase = profilePhotoUseCase;
     }
 
     /**
@@ -61,16 +82,67 @@ public class UserController {
     // me, se nutre de Jwt (@AuthenticationPrincipal), GetUserProfileUseCase y UserResponseDto para enviar (ResponseEntity<UserResponseDto>) a -> Clientes HTTP / Frontend (GET /api/v1/users/me)
     @GetMapping("/me")
     public ResponseEntity<UserResponseDto> me(@AuthenticationPrincipal Jwt jwt) {
+        User user = getUserProfileUseCase.getById(extractUserId(jwt));
+        return ResponseEntity.ok(UserResponseDto.from(user));
+    }
+
+    /**
+     * Cambia los datos de quien hace la petición. Si cambia el correo, exige la contraseña actual.
+     */
+    // updateMe, se nutre de Jwt, UpdateProfileRequestDto y UpdateProfileUseCase para enviar (UserResponseDto) a -> Clientes HTTP / Frontend (PUT /api/v1/users/me)
+    @PutMapping("/me")
+    public UserResponseDto updateMe(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody UpdateProfileRequestDto request
+    ) {
+        return UserResponseDto.from(updateProfileUseCase.update(request.toCommand(extractUserId(jwt))));
+    }
+
+    /**
+     * Cambia la contraseña y cierra todas las sesiones, también la de quien lo pide: tiene que volver a
+     * entrar con la nueva.
+     */
+    // changePassword, se nutre de Jwt, ChangePasswordRequestDto y ChangePasswordUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (PUT /api/v1/users/me/password)
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChangePasswordRequestDto request
+    ) {
+        changePasswordUseCase.change(
+                extractUserId(jwt), request.currentPassword(), new Password(request.newPassword())
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Pone o cambia la foto de perfil. La anterior se borra.
+     */
+    // changePhoto, se nutre de Jwt, MultipartFile y ProfilePhotoUseCase para enviar (UserResponseDto) a -> Clientes HTTP / Frontend (POST /api/v1/users/me/photo)
+    @PostMapping(path = "/me/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserResponseDto changePhoto(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(value = "file", required = false) MultipartFile file
+    ) {
+        return UserResponseDto.from(profilePhotoUseCase.change(extractUserId(jwt), new UploadedPhoto(file)));
+    }
+
+    // removePhoto, se nutre de Jwt y ProfilePhotoUseCase para enviar (UserResponseDto) a -> Clientes HTTP / Frontend (DELETE /api/v1/users/me/photo)
+    @DeleteMapping("/me/photo")
+    public UserResponseDto removePhoto(@AuthenticationPrincipal Jwt jwt) {
+        return UserResponseDto.from(profilePhotoUseCase.remove(extractUserId(jwt)));
+    }
+
+    /**
+     * Saca el id del usuario del JWT. Si falta o no es válido, responde 401.
+     */
+    private static UUID extractUserId(Jwt jwt) {
         if (jwt == null || jwt.getSubject() == null) {
             throw new InvalidCredentialsException();
         }
-        UUID userId;
         try {
-            userId = UUID.fromString(jwt.getSubject());
+            return UUID.fromString(jwt.getSubject());
         } catch (IllegalArgumentException _) {
             throw new InvalidCredentialsException();
         }
-        User user = getUserProfileUseCase.getById(userId);
-        return ResponseEntity.ok(UserResponseDto.from(user));
     }
 }

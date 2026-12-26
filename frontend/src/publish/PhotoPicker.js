@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { imageUrl } from '../api';
 import { Icon, IconButton, T, Touch } from '../components/ui';
+import { tr } from '../i18n';
 import { pickPhotos, uploadPhoto } from '../photos';
 import { colors, radius } from '../theme';
 import { useToast } from '../toast';
@@ -36,30 +37,41 @@ export default function PhotoPicker({ photos, onChange }) {
   return (
     <View style={{ gap: 12 }}>
       <View>
-        <T variant="strong">Fotos</T>
+        <T variant="strong">{tr('Fotos')}</T>
         <T variant="small" color="soft">
-          La primera es la portada. Sin fotos, la portada es el dibujo de tu ruta.
+          {tr('La primera es la portada. Sin fotos, la portada es el dibujo de tu ruta.')}
         </T>
       </View>
       <View style={styles.grid}>
         {photos.map((url, i) => (
           <View key={url} style={styles.photo}>
-            <Image source={imageUrl(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} alt={`Foto ${i + 1}`} />
+            <Image source={imageUrl(url, 'mini')} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} alt={tr('Foto {n}', { n: i + 1 })} />
             <IconButton
               name="x"
-              size={32}
-              back={colors.white}
-              label={`Quitar la foto ${i + 1}`}
+              size={44}
+              back={colors.surface}
+              label={tr('Quitar la foto {n}', { n: i + 1 })}
               disabled={uploading > 0}
               onPress={() => onChange(photos.filter((p) => p !== url))}
-              style={{ position: 'absolute', top: 6, right: 6 }}
+              style={{ position: 'absolute', top: 4, right: 4 }}
             />
+            {i > 0 && (
+              <Touch
+                disabled={uploading > 0}
+                accessibilityLabel={tr('Usar la foto {n} como portada', { n: i + 1 })}
+                onPress={() => onChange([url, ...photos.filter((p) => p !== url)])}
+                containerStyle={{ position: 'absolute', left: 6, bottom: 6 }}
+                style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.full, backgroundColor: colors.surface }}
+              >
+                <T variant="small" style={{ fontSize: 12, lineHeight: 16 }}>{tr('Portada')}</T>
+              </Touch>
+            )}
           </View>
         ))}
         {photos.length < MAX_PHOTOS && (
-          <Touch onPress={add} disabled={uploading > 0} accessibilityLabel="Añadir fotos" style={[styles.photo, styles.add]}>
+          <Touch onPress={add} disabled={uploading > 0} accessibilityLabel={tr('Añadir fotos')} style={[styles.photo, styles.add]}>
             {uploading > 0 ? <ActivityIndicator color={colors.primary} /> : <Icon name="image" size={24} color={colors.primary} />}
-            <T variant="small">{uploading > 0 ? `Subiendo ${uploading}…` : 'Añadir fotos'}</T>
+            <T variant="small">{uploading > 0 ? tr('Subiendo {n}…', { n: uploading }) : tr('Añadir fotos')}</T>
           </Touch>
         )}
       </View>
@@ -76,6 +88,6 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: '#B0B0B0',
+    borderColor: colors.control,
   },
 });

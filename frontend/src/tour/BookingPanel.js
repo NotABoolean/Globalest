@@ -11,6 +11,7 @@ import { colors, radius, shadow } from '../theme';
 import { useToast } from '../toast';
 import { createBookingAttempt } from './bookingAttempt';
 import { canStillCancel, dayText, hoursText, isOtherZone, upcoming } from './departures';
+import { tr } from '../i18n';
 
 const SHOWN = 4; // salidas a la vista antes de pulsar "Ver todas"
 
@@ -21,10 +22,10 @@ const SHOWN = 4; // salidas a la vista antes de pulsar "Ver todas"
  * "flat" quita el marco, para usarlo dentro del panel del móvil. "onLeave" avisa de que se va a otra
  * pantalla y "onChanged" de que las plazas libres pueden haber cambiado.
  */
-export default function BookingPanel({ tour, dates, selectedId, onSelect, isAuthor, flat, onLeave, onChanged }) {
+export default function BookingPanel({ tour, dates, selectedId, initialSeats = 1, onSelect, isAuthor, flat, onLeave, onChanged }) {
   const { user } = useSession();
   const toast = useToast();
-  const [wanted, setWanted] = useState(1);
+  const [wanted, setWanted] = useState(initialSeats);
   const [sending, setSending] = useState(false);
   const [booked, setBooked] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -42,7 +43,14 @@ export default function BookingPanel({ tour, dates, selectedId, onSelect, isAuth
 
   async function book() {
     if (!user) {
-      go({ pathname: '/cuenta', params: { volver: tour.id } });
+      go({
+        pathname: '/cuenta',
+        params: {
+          volver: tour.id,
+          ...(selected?.id ? { salida: selected.id } : {}),
+          plazas: String(seats),
+        },
+      });
       return;
     }
     setSending(true);
@@ -66,12 +74,12 @@ export default function BookingPanel({ tour, dates, selectedId, onSelect, isAuth
     return (
       <Animated.View entering={FadeIn.duration(250)} style={[frame, { alignItems: 'center' }]} accessibilityLiveRegion="polite">
         <View style={styles.check}><Icon name="check" size={30} color={colors.ok} /></View>
-        <T variant="heading">Reserva confirmada</T>
+        <T variant="heading">{tr('Reserva confirmada')}</T>
         <T style={{ textAlign: 'center' }}>{dayText(booked.departure)}, {hoursText(booked.departure)}</T>
         <T color="soft" style={{ textAlign: 'center' }}>
           {plural(booked.seats, 'plaza')} · {formatPrice(booked.totalPrice)}
         </T>
-        <Button title="Ver mis reservas" onPress={() => go('/reservas')} style={{ alignSelf: 'stretch' }} />
+        <Button title={tr('Ver mis reservas')} onPress={() => go('/reservas')} style={{ alignSelf: 'stretch' }} />
       </Animated.View>
     );
   }
@@ -80,41 +88,41 @@ export default function BookingPanel({ tour, dates, selectedId, onSelect, isAuth
     <View style={frame}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
         <T variant="title">{formatPrice(tour.price)}</T>
-        {Number(tour.price) > 0 && <T variant="small" color="soft">por persona</T>}
+        {Number(tour.price) > 0 && <T variant="small" color="soft">{tr('por persona')}</T>}
       </View>
 
-      {isAuthor && <T color="soft">Es tu tour: puedes añadirle fechas más abajo.</T>}
+      {isAuthor && <T color="soft">{tr('Es tu tour: puedes añadirle fechas más abajo.')}</T>}
       {!isAuthor && !departures && <Skeleton style={{ height: 120 }} />}
       {!isAuthor && departures?.length === 0 && (
-        <T color="soft">Todavía no se puede reservar: su autor no ha publicado próximas fechas.</T>
+        <T color="soft">{tr('Todavía no se puede reservar: su autor no ha publicado próximas fechas.')}</T>
       )}
 
       {!isAuthor && departures?.length > 0 && (
         <>
-          <View style={{ gap: 8 }} role="radiogroup" aria-label="Elige una fecha">
-            <T variant="strong">Elige una fecha</T>
+          <View style={{ gap: 8 }} role="radiogroup" aria-label={tr('Elige una fecha')}>
+            <T variant="strong">{tr('Elige una fecha')}</T>
             {(showAll ? departures : departures.slice(0, SHOWN)).map((d) => (
               <DepartureRow key={d.id} departure={d} selected={d.id === selected?.id} onPress={() => onSelect(d.id)} />
             ))}
             {!showAll && departures.length > SHOWN && (
-              <Button small kind="quiet" title={`Ver las ${departures.length} fechas`} onPress={() => setShowAll(true)} />
+              <Button small kind="quiet" title={tr('Ver las {n} fechas', { n: departures.length })} onPress={() => setShowAll(true)} />
             )}
             {isOtherZone(departures[0]) && (
-              <T variant="small" color="soft">Las horas son las del lugar del tour.</T>
+              <T variant="small" color="soft">{tr('Las horas son las del lugar del tour.')}</T>
             )}
           </View>
 
-          <Stepper label="Personas" value={seats} max={selected?.availableSeats ?? tour.capacity} onChange={setWanted} />
+          <Stepper label={tr('Personas')} value={seats} max={selected?.availableSeats ?? tour.capacity} onChange={setWanted} />
           <View style={styles.total}>
-            <T variant="strong">Total</T>
+            <T variant="strong">{tr('Total')}</T>
             <T variant="heading">{formatPrice(tour.price * seats)}</T>
           </View>
-          <Button title={user ? 'Reservar' : 'Entrar y reservar'} disabled={!selected} loading={sending} onPress={book} />
+          <Button title={user ? tr('Reservar') : tr('Entrar y reservar')} disabled={!selected} loading={sending} onPress={book} />
           {selected && (
-            <T variant="small" color={canStillCancel(selected) ? 'soft' : 'routeDark'} style={{ textAlign: 'center' }}>
+            <T variant="small" color={canStillCancel(selected) ? 'soft' : 'routeText'} style={{ textAlign: 'center' }}>
               {canStillCancel(selected)
-                ? 'Puedes cancelar hasta 24 horas antes.'
-                : 'Sale en menos de 24 horas: no podrás cancelar.'}
+                ? tr('Puedes cancelar hasta 24 horas antes.')
+                : tr('Sale en menos de 24 horas: no podrás cancelar.')}
             </T>
           )}
         </>
@@ -132,7 +140,7 @@ function DepartureRow({ departure, selected, onPress }) {
       aria-checked={selected}
       disabled={full}
       onPress={onPress}
-      accessibilityLabel={`${dayText(departure)}, ${hoursText(departure)}, ${full ? 'completa' : `quedan ${departure.availableSeats}`}`}
+      accessibilityLabel={`${dayText(departure)}, ${hoursText(departure)}, ${full ? tr('Completa') : tr('quedan {n}', { n: departure.availableSeats })}`}
       style={({ hovered }) => [
         styles.row,
         hovered && !full && { borderColor: colors.primary },
@@ -144,7 +152,7 @@ function DepartureRow({ departure, selected, onPress }) {
         <T variant="strong">{dayText(departure)}</T>
         <T variant="small" color="soft">{hoursText(departure)}</T>
       </View>
-      <T variant="small" color="soft">{full ? 'Completa' : `${plural(departure.availableSeats, 'libre')}`}</T>
+      <T variant="small" color="soft">{full ? tr('Completa') : plural(departure.availableSeats, 'libre')}</T>
     </Touch>
   );
 }
@@ -161,7 +169,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   total: {
     flexDirection: 'row',

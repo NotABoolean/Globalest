@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { lang, tr, trError, trField } from './i18n';
 import { inTurn } from './tokenStore';
 
 // Este archivo reúne todas las llamadas al backend. Las pantallas no hacen fetch por su cuenta: usan
@@ -13,7 +14,7 @@ function resolveApiUrl() {
     if (!IS_DEV && !configured.startsWith('https://')) {
       throw new Error('EXPO_PUBLIC_API_URL debe usar https:// en producción.');
     }
-    return configured;
+    return configured.replace(/\/+$/, '');
   }
   if (!IS_DEV) {
     throw new Error('Falta EXPO_PUBLIC_API_URL en producción.');
@@ -34,14 +35,20 @@ function defaultApiUrl() {
  * El backend guarda cada foto subida con la dirección que usó quien la subió, que desde un ordenador es
  * "localhost" y desde un móvil otra. Esta función la cambia por la del backend actual, para que se vea
  * en todos los dispositivos. Las fotos de otras webs no se tocan.
+ *
+ * "size" pide una copia reducida: 'mini' para pines y filas de lista, 'media' para tarjetas grandes.
  */
-export function imageUrl(url) {
+export function imageUrl(url, size) {
   if (!url) return url;
   if (/^https?:\/\/[^/]+\/api\/v1\/media\/tours\//.test(url)) {
-    return url.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/media\/tours\/)/, API_URL);
+    const own = url.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/media\/tours\/)/, API_URL);
+    return size ? `${own}?size=${size}` : own;
   }
   return /^https:\/\//.test(url) ? url : null;
 }
+
+/** La foto de perfil de alguien, a partir del nombre de archivo que guarda el backend. */
+export const profilePhotoUrl = (photo) => (photo ? `${API_URL}/api/v1/media/tours/${photo}?size=mini` : null);
 
 // --- Tokens de la sesión ---
 // El token de acceso dura 15 minutos. El de renovación sirve para pedir otro sin volver a entrar. En la
@@ -103,44 +110,60 @@ async function readResponse(res) {
   }
 
   if (!res.ok) {
-    const err = new Error(data?.detail || data?.title || 'Algo ha fallado en el servidor. Inténtalo otra vez.');
+    const err = new Error(trError(data?.errorCode, data?.detail || data?.title));
     err.status = res.status;
     err.code = data?.errorCode || `HTTP_${res.status}`;
-    err.violations = Array.isArray(data?.violations) ? data.violations : [];
+    err.violations = Array.isArray(data?.violations)
+      ? data.violations.map((v) => ({ ...v, message: trField(v.message) }))
+      : [];
     throw err;
   }
   return data;
 }
 
-/** Hace una petición. "credentials: include" envía la cookie de invitado. */
-async function call(path, { method = 'GET', body, headers = {}, credentials = 'include' } = {}) {
+/** Hace una petición con timeout. "credentials: include" envía la cookie de invitado en web. */
+async function call(path, { method = 'GET', body, headers = {}, credentials = 'include', timeoutMs = 15000, signal } = {}) {
   const isForm = body instanceof FormData;
+  const controller = !signal && typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       credentials,
+      signal: signal ?? controller?.signal,
       headers: {
         ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         // Le dice al backend que use la cookie. Los móviles envían el token en los datos.
         ...(IS_WEB ? { 'X-Globalest-Client': 'web' } : {}),
+        'Accept-Language': lang,
         ...headers,
       },
       body: body === undefined || isForm ? body : JSON.stringify(body),
     });
-  } catch {
-    const err = new Error('No hay conexión con Globalest. Comprueba que el backend está en marcha.');
-    err.code = 'NETWORK';
+  } catch (cause) {
+    const timedOut = cause?.name === 'AbortError' && controller?.signal?.aborted;
+    const err = new Error(
+      timedOut
+        ? tr('El servidor ha tardado demasiado en responder. Inténtalo de nuevo.')
+        : tr('No hay conexión con Globalest. Comprueba que el backend está en marcha.')
+    );
+    err.code = timedOut ? 'TIMEOUT' : 'NETWORK';
     throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   return readResponse(res);
 }
 
 /**
  * Como call(), pero demostrando quién eres. Si el token de acceso ha caducado (401), lo renueva y
- * repite la petición una vez. Si ya no se puede renovar, la repite como invitado.
+ * repite la petición una vez. Si ya no se puede renovar, solo las lecturas GET siguen como invitado;
+ * las mutaciones (POST/PUT/PATCH/DELETE) propagan el error de sesión.
  */
 async function request(path, options = {}) {
+  const method = (options.method ?? 'GET').toUpperCase();
+  const retryAsGuest = options.retryAsGuest ?? method === 'GET';
   const send = () =>
     call(path, {
       ...options,
@@ -154,7 +177,7 @@ async function request(path, options = {}) {
   } catch (err) {
     if (err.status !== 401 || !tokens) throw err;
     await refreshTokens().catch((refreshErr) => {
-      if (tokens) throw refreshErr;
+      if (tokens || !retryAsGuest) throw refreshErr;
     });
     return send();
   }
@@ -182,20 +205,21 @@ export const loginUser = (identifier, password) =>
 export const logoutUser = (refreshToken) =>
   call('/api/v1/auth/logout', { method: 'POST', body: IS_WEB ? undefined : { refreshToken } });
 export const getMe = () => request('/api/v1/users/me');
+export const updateMe = (payload) => request('/api/v1/users/me', { method: 'PUT', body: payload });
+/** Cierra todas las sesiones, también esta: después hay que volver a entrar con la nueva. */
+export const changePassword = (currentPassword, newPassword) =>
+  request('/api/v1/users/me/password', { method: 'PUT', body: { currentPassword, newPassword } });
+export const uploadMyPhoto = (formData) => request('/api/v1/users/me/photo', { method: 'POST', body: formData });
+export const removeMyPhoto = () => request('/api/v1/users/me/photo', { method: 'DELETE' });
 
 // --- Tours ---
-/** Tours alrededor de un punto. Devuelve cada tour con su distancia dentro (distanceMeters). */
-export async function getNearbyTours({ lat, lon, radiusMeters, q, category }) {
-  const radius = Math.min(100000, Math.max(1, Math.round(radiusMeters)));
-  const items = await request(
-    `/api/v1/tours/nearby${query({ lat, lon, radiusMeters: radius, limit: 50, q, category })}`
-  );
-  return items.map(({ tour, distanceMeters }) => ({ ...tour, distanceMeters }));
-}
-
-/** Tours de todo el mundo por texto o categoría. */
-export const searchTours = ({ q, category }) =>
-  request(`/api/v1/tours/search${query({ limit: 50, q, category })}`);
+/**
+ * Los tours de un recuadro del mapa, [latMin, lonMin, latMax, lonMax], de más a menos importante.
+ * Devuelve { total, tours }: cada tour trae solo lo que cabe en un pin y en una tarjeta. Si "total" es
+ * mayor que los que llegan, al acercarse saldrán más.
+ */
+export const getMapTours = ({ box: [minLat, minLon, maxLat, maxLon], q, category }) =>
+  request(`/api/v1/tours/map${query({ minLat, minLon, maxLat, maxLon, limit: 300, q, category })}`);
 
 const pathPart = (value) => encodeURIComponent(String(value));
 

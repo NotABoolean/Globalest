@@ -1,94 +1,92 @@
 import { useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut } from 'react-native-reanimated';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInLeft } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { findPlace, getNearbyTours, getTourHistory, searchTours } from '../../api';
+import { findPlace, getTourHistory } from '../../api';
 import Logo from '../../components/Logo';
-import SearchBar from '../../components/SearchBar';
-import { CardSkeleton } from '../../components/Skeleton';
-import StatusScrim, { usePast } from '../../components/StatusScrim';
+import MapSearch from '../../components/MapSearch';
+import MobileTourSheet, { COLLAPSED_HEIGHT, PEEK_HEIGHT, SHEET_MODES } from '../../components/MobileTourSheet';
+import { Skeleton } from '../../components/Skeleton';
+import StatusScrim from '../../components/StatusScrim';
 import TourCard from '../../components/TourCard';
-import { Button, Chip, Empty, LoadError, T } from '../../components/ui';
-import { capitalize, plural } from '../../format';
+import { Button, Chip, IconButton, LoadError, T } from '../../components/ui';
+import { onExploreReset } from '../../exploreReset';
+import { categoryName, plural } from '../../format';
+import { tr } from '../../i18n';
+import { inBox, placeCorners, WORLD } from '../../map/box';
 import MapView from '../../map/MapView';
-import { colors, MAX_WIDTH, radius, shadow, useLayout } from '../../theme';
+import { useMapTours } from '../../map/useMapTours';
+import SeoHead from '../../seo/SeoHead';
+import { colors, radius, shadow, useLayout } from '../../theme';
 import { useToast } from '../../toast';
 import { rememberTours } from '../../tourCache';
 
-
 const NO_TOURS = [];
+const START = { text: '', category: '', chips: NO_TOURS };
+const PANEL_WIDTH = 360;
+const HEADER = 132; // lo que ocupan arriba el buscador y los filtros
 
-/** Todo el mundo, sin texto ni categoría. "area" es null o { name, lat, lon, radiusMeters }. */
-const START = { area: null, text: '', category: '' };
+/** Filtros que solo salen a la altura de un barrio, cuando ya se compara un tour con otro. */
+const QUICK = [
+  { id: 'free', label: tr('Gratis'), test: (t) => Number(t.price) === 0 },
+  { id: 'short', label: tr('Menos de 2 h'), test: (t) => t.durationMinutes < 120 },
+];
 
 /**
- * Explorar: el buscador, los tours en tarjetas y los mismos tours en el mapa.
+ * Explorar: el mapa es la pantalla. De lejos es un globo con los tours agrupados; al acercarse salen la
+ * lista de lo que se ve, después las categorías y, en un barrio, los filtros rápidos.
  *
- * "search" es lo que se está buscando. Cuando cambia, un solo efecto pide los tours. Así, el buscador,
- * las categorías y el mapa no necesitan saber unos de otros: solo cambian "search".
+ * El mapa manda: avisa de qué zona se ve y a qué nivel de zoom ("view": 0 mundo, 1 país, 2 ciudad,
+ * 3 barrio), y con eso se piden los tours.
  */
 export default function Explore() {
-  const { wide, medium, gutter, width, height } = useLayout();
+  const { wide } = useLayout();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const focused = useIsFocused();
-  const [heroHeight, setHeroHeight] = useState(0);
-  const { past, onScroll } = usePast(heroHeight - insets.top);
   const { guia } = useLocalSearchParams();
 
-  // Al pulsar el nombre de un guía en una ficha se llega aquí con ?guia=usuario.
   const [search, setSearch] = useState(START);
-  const [guide, setGuide] = useState(null);
-  if (guia && guia !== guide) {
-    setGuide(guia);
-    setSearch({ ...START, text: `@${guia}` });
-  }
-
-  const [result, setResult] = useState(null); // { search, tours } de la última respuesta
-  const [failed, setFailed] = useState(false);
-  const [reload, setReload] = useState(0);
-  const [finding, setFinding] = useState(false); // buscando el lugar escrito en "Dónde"
-  const [categories, setCategories] = useState([]);
+  const [camera, setCamera] = useState({ world: true });
+  const [view, setView] = useState({ level: 0, box: WORLD, place: null, front: null });
+  const [quick, setQuick] = useState([]);
+  const [finding, setFinding] = useState(false); // buscando un lugar por su nombre
   const [history, setHistory] = useState([]);
-  const [selectedId, setSelectedId] = useState(null); // tour elegido en el mapa
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState(null); // pin elegido
   const [hoveredId, setHoveredId] = useState(null); // tarjeta que tiene el ratón encima
-  const [mapOpen, setMapOpen] = useState(false); // solo en móvil: el mapa tapa la lista
-  const [movedArea, setMovedArea] = useState(null); // zona del mapa a la que se ha ido el usuario
-  const [camera, setCamera] = useState(null);
-  const keepCamera = useRef(false);
+  const [sheetHeight, setSheetHeight] = useState(210);
+  const [sheetMode, setSheetMode] = useState(SHEET_MODES.PEEK);
+  const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT);
+  const [containerHeight, setContainerHeight] = useState(0);
 
-  const tours = result?.tours ?? NO_TOURS;
-  const loading = finding || (result?.search !== search && !failed);
+  const [listOpen, setListOpen] = useState(false); // permite abrir la lista accesible desde el globo
 
+  // Al pulsar el nombre de un guía en una ficha se llega aquí con ?guia=usuario.
+  const guideRef = useRef(null);
   useEffect(() => {
-    let current = true; // si llega una búsqueda más nueva, esta respuesta se ignora
-    const { area, text, category } = search;
-    (area ? getNearbyTours({ ...area, q: text, category }) : searchTours({ q: text, category }))
-      .then((found) => {
-        if (!current) return;
-        rememberTours(found);
-        setResult({ search, tours: found });
-        setFailed(false);
-        setSelectedId(null);
-        setMovedArea(null);
-        if (!category) setCategories(topCategories(found));
-        // Si se ha buscado "en esta zona", el mapa ya está donde quiere el usuario.
-        if (!keepCamera.current) {
-          if (found.length) setCamera({ points: found.map((t) => [Number(t.latitude), Number(t.longitude)]) });
-          else if (area) setCamera({ lat: area.lat, lon: area.lon, zoom: 11 });
-        }
-        keepCamera.current = false;
-      })
-      .catch((err) => {
-        if (!current) return;
-        setFailed(true);
-        toast(err);
-      });
-    return () => {
-      current = false;
-    };
-  }, [search, reload, toast]);
+    const rawGuia = Array.isArray(guia) ? guia[0] : guia;
+    if (rawGuia && rawGuia !== guideRef.current) {
+      guideRef.current = rawGuia;
+      setSearch({ ...START, text: `@${rawGuia}` });
+      setCamera({ world: true });
+    }
+  }, [guia]);
+
+  const { tours, total, loading, failed, retry } = useMapTours({
+    text: search.text,
+    category: search.category,
+    box: view.box,
+  });
+
+  // "shown" son todos los tours descargados que pasan los filtros rápidos (en nivel 3, barrio).
+  // "visible" recorta además a los que caen dentro del recuadro que el usuario ve ahora mismo.
+  const shown = useMemo(() => {
+    const active = view.level === 3 ? QUICK.filter((f) => quick.includes(f.id)) : [];
+    return (tours ?? NO_TOURS).filter((tour) => active.every((f) => f.test(tour)));
+  }, [tours, quick, view.level]);
+  const visible = useMemo(() => shown.filter((tour) => inBox(tour, view.box)), [shown, view.box]);
 
   // El historial cambia cada vez que vuelves de una ficha.
   useFocusEffect(
@@ -103,26 +101,41 @@ export default function Explore() {
     }, [])
   );
 
-  function changeSearch(next) {
-    setFailed(false);
-    setSearch(next);
+  const browsing = view.level > 0 || !!search.text || historyOpen || listOpen;
+  const { top } = insets;
+  const inset = useMemo(() => {
+    if (wide) return { top: HEADER, right: 0, bottom: 0, left: PANEL_WIDTH + 40 };
+    const bottom = !browsing
+      ? sheetHeight
+      : sheetMode === SHEET_MODES.COLLAPSED
+        ? COLLAPSED_HEIGHT
+        : peekHeight;
+    return { top: top + HEADER - 8, right: 0, bottom, left: 0 };
+  }, [wide, top, browsing, sheetHeight, sheetMode, peekHeight]);
+
+  function moved(next) {
+    setView(next);
+    if (next.level > 0) setHistoryOpen(false);
   }
 
-  function retry() {
-    setFailed(false);
-    setReload((n) => n + 1);
+  function searchTours(text) {
+    setHistoryOpen(false);
+    setSearch({ ...START, text });
   }
 
-  async function runSearch({ where, what }) {
-    if (!where) {
-      changeSearch({ ...START, text: what });
-      return;
-    }
+  // Si el texto es un lugar conocido (ej. "Madrid"), movemos la cámara allí. Si no lo es, caemos a
+  // buscar tours por ese texto (ej. "tapas") para que el usuario siempre obtenga algo útil.
+  async function goToPlace(name) {
     setFinding(true);
     try {
-      const area = where === search.area?.name ? search.area : await findPlace(where);
-      if (area) changeSearch({ area, text: what, category: '' });
-      else toast(new Error(`No encontramos «${where}». Prueba con otra ciudad o revisa cómo está escrita.`));
+      const place = await findPlace(name);
+      if (place) {
+        setSearch(START);
+        setCamera({ points: placeCorners(place), maxZoom: 13 });
+      } else {
+        toast(tr('No encontramos el lugar «{name}». Mostrando tours con ese texto.', { name }));
+        searchTours(name); // no es un lugar conocido: quizá era el nombre de un tour
+      }
     } catch (err) {
       toast(err);
     } finally {
@@ -130,228 +143,275 @@ export default function Explore() {
     }
   }
 
-  function showTour(tour) {
-    setSelectedId(tour.id);
-    setCamera({ lat: Number(tour.latitude), lon: Number(tour.longitude), zoom: 12 });
-  }
+  const backToWorld = useCallback(() => {
+    setHistoryOpen(false);
+    setListOpen(false);
+    setSelectedId(null);
+    setSheetMode(SHEET_MODES.PEEK);
+    setQuick([]);
+    setSearch(START);
+    setCamera({ world: true });
+  }, []);
 
-  /** Abre o cierra el mapa del móvil. Los tours de todo el mundo no caben: se empieza por el primero. */
-  function toggleMap() {
-    if (!mapOpen && !search.area && !selectedId && tours.length) showTour(tours[0]);
-    setMapOpen(!mapOpen);
-  }
+  useEffect(() => onExploreReset(backToWorld), [backToWorld]);
 
-  function searchHere() {
-    keepCamera.current = true;
-    changeSearch({ ...search, area: { ...movedArea, name: 'Esta zona' } });
-  }
+  // Con una categoría puesta se conservan las que había: si no, desaparecerían todas menos esa.
+  const chips = search.category ? search.chips : topCategories(visible);
+  const toggleCategory = (name) =>
+    setSearch({ ...search, chips, category: search.category === name ? '' : name });
+  const toggleQuick = (id) => setQuick(quick.includes(id) ? quick.filter((q) => q !== id) : [...quick, id]);
+  const filtering = !!search.category || (view.level === 3 && quick.length > 0);
 
-  const columns = medium ? 2 : 1;
-  const contentWidth = Math.min(width - gutter * 2, MAX_WIDTH);
-  const mapProps = { tours, camera, onMoved: setMovedArea, onSelectTour: setSelectedId };
-  const searchHereButton = movedArea && (
-    <Animated.View
-      entering={FadeInUp.duration(200)}
-      exiting={FadeOut.duration(120)}
-      style={[styles.searchHere, !wide && { top: insets.top + 16 }]}
-    >
-      <Button
-        small
-        kind="white"
-        icon="refresh-cw"
-        title="Buscar en esta zona"
-        loading={loading}
-        onPress={searchHere}
-        style={styles.floating}
-      />
-    </Animated.View>
-  );
-  const chosen = tours.find((t) => t.id === selectedId);
+  const list = historyOpen ? history : visible;
+  const place = view.level > 1 ? view.place : null;
+  const title = historyOpen
+    ? tr('Vistos hace poco')
+    : place ?? (view.level > 0 ? tr('En esta zona') : tr('En todo el mundo'));
+  const subtitle =
+    !historyOpen && tours
+      ? [
+          plural(visible.length, 'tour'),
+          search.text && tr('para «{text}»', { text: search.text }),
+          total > (tours?.length ?? 0) && tr('Acércate para ver más'),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.white }}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        onScroll={onScroll}
-        scrollEventThrottle={32}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={retry} />}
-      >
-        {/* La franja gris: el buscador manda y los filtros van justo debajo. Sin titulares: la foto
-            de cada tour es lo que vende. */}
-        <View
-          style={[styles.hero, { paddingTop: wide ? 4 : insets.top + 16 }]}
-          onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}
-        >
-          <View style={[styles.inner, { paddingHorizontal: gutter, gap: 20, alignItems: medium ? 'center' : 'stretch' }]}>
-            {!wide && <Logo />}
-            {/* "key" vacía o rellena el buscador cuando la búsqueda cambia desde otro sitio. */}
-            <SearchBar
-              key={`${search.area?.name ?? ''}|${search.text}`}
-              place={search.area?.name ?? ''}
-              text={search.text}
-              loading={loading}
-              onSearch={runSearch}
-            />
-            {categories.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ marginHorizontal: -gutter, alignSelf: 'stretch', flexGrow: 0 }}
-                contentContainerStyle={[
-                  { gap: 8, paddingHorizontal: gutter, paddingVertical: 2 },
-                  medium && { flexGrow: 1, justifyContent: 'center' },
-                ]}
-              >
-                {['', ...categories].map((name) => (
-                  <Chip
-                    key={name}
-                    label={name ? capitalize(name) : 'Todo'}
-                    selected={search.category === name}
-                    onPress={() => changeSearch({ ...search, category: name })}
-                  />
-                ))}
-              </ScrollView>
-            )}
-          </View>
-        </View>
-
-        <View style={[styles.inner, { paddingHorizontal: gutter, paddingVertical: 32, gap: 24 }]}>
-          <View style={{ flexDirection: 'row', gap: 32, alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 20 }}>
-              {!(failed && !result) && (
-                // Es el título de la pantalla: sin cabecera con texto, este es el h1.
-                <T variant="heading" aria-level={1} accessibilityLiveRegion="polite">{resultTitle(result)}</T>
-              )}
-
-              {!result && !failed && (
-                <Grid columns={columns}>
-                  {[1, 2, 3, 4].map((n) => <CardSkeleton key={n} />)}
-                </Grid>
-              )}
-
-              {!result && failed && (
-                <LoadError onRetry={retry} />
-              )}
-
-              {result?.tours.length === 0 && (
-                <Empty
-                  icon="map"
-                  title="Aquí todavía no hay tours"
-                  text="Prueba con otra palabra, quita la categoría o busca en todo el mundo."
-                  action={<Button title="Ver todos los tours" onPress={() => changeSearch({ ...START })} />}
-                />
-              )}
-
-              {tours.length > 0 && (
-                <View style={{ opacity: loading ? 0.5 : 1 }}>
-                  <Grid columns={columns}>
-                    {tours.map((tour, i) => (
-                      <Animated.View
-                        key={tour.id}
-                        entering={FadeInDown.duration(320).delay(Math.min(i, 8) * 45)}
-                      >
-                        <TourCard
-                          tour={tour}
-                          onHover={wide ? setHoveredId : undefined}
-                          highlighted={wide && selectedId === tour.id}
-                        />
-                      </Animated.View>
-                    ))}
-                  </Grid>
-                </View>
-              )}
-            </View>
-
-            {wide && (
-              <View style={[styles.sideMap, { width: contentWidth * 0.42, height: height - 116 }]}>
-                <MapView {...mapProps} selectedTourId={hoveredId ?? selectedId} style={StyleSheet.absoluteFill} />
-                {searchHereButton}
-                {chosen && (
-                  <Animated.View key={chosen.id} entering={FadeInDown.duration(200)} style={styles.selectedCard}>
-                    <TourCard row tour={chosen} />
-                  </Animated.View>
-                )}
-              </View>
-            )}
-          </View>
-
-          {history.length > 0 && (
-            <View style={{ gap: 8, marginTop: 16 }}>
-              <T variant="heading">Vistos hace poco</T>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ marginHorizontal: -gutter }}
-                contentContainerStyle={{ gap: 16, paddingHorizontal: gutter, paddingVertical: 10 }}
-              >
-                {history.map((tour) => (
-                  <View key={tour.id} style={{ width: 320 }}>
-                    <TourCard row tour={tour} />
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-        </View>
-      </ScrollView>
-
-      {focused && !wide && <StatusScrim past={past || mapOpen} />}
-
-      {!wide && mapOpen && (
-        <Animated.View
-          entering={FadeIn.duration(180)}
-          exiting={FadeOut.duration(150)}
-          style={StyleSheet.absoluteFill}
-        >
-          <MapView {...mapProps} selectedTourId={selectedId} style={{ flex: 1 }} />
-          {searchHereButton}
-          <Carousel tours={tours} selectedId={selectedId} onSelect={showTour} />
-        </Animated.View>
+  const header = (
+    <View style={wide ? styles.panelHead : styles.sheetHead}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <T variant="heading" aria-level={1} numberOfLines={1} accessibilityLiveRegion="polite" style={{ flex: 1 }}>
+          {title}
+        </T>
+        {historyOpen && (
+          <IconButton name="x" size={44} label={tr('Cerrar')} onPress={() => setHistoryOpen(false)} />
+        )}
+      </View>
+      {!historyOpen && tours && (
+        <T variant="small" color="soft">
+          {plural(visible.length, 'tour')}
+          {search.text && ` ${tr('para «{text}»', { text: search.text })}`}
+          {total > (tours?.length ?? 0) && `. ${tr('Acércate para ver más')}`}
+        </T>
       )}
-      {!wide && (mapOpen || tours.length > 0) && (
-        <View style={[styles.toggle, mapOpen && tours.length > 0 && { bottom: 156 }]}>
+    </View>
+  );
+
+  const nothing =
+    !historyOpen && failed && !tours ? (
+      <LoadError onRetry={retry} />
+    ) : !historyOpen && !tours ? (
+      <View style={{ gap: 12, padding: 16 }}>
+        <Skeleton style={{ height: 112, borderRadius: radius.md }} />
+        {wide && <Skeleton style={{ height: 112, borderRadius: radius.md }} />}
+      </View>
+    ) : list.length === 0 && !loading ? (
+      <View style={{ gap: 12, padding: 20, alignItems: 'flex-start' }}>
+        <T color="soft">
+          {search.text || filtering ? tr('Nada de lo que ves encaja con la búsqueda.') : tr('Aquí todavía no hay tours.')}
+        </T>
+        {search.text || filtering ? (
           <Button
             small
-            icon={mapOpen ? 'list' : 'map'}
-            title={mapOpen ? 'Lista' : 'Mapa'}
-            onPress={toggleMap}
-            style={styles.floating}
+            kind="quiet"
+            title={tr('Quitar la búsqueda')}
+            onPress={() => {
+              setQuick([]);
+              setSearch(START);
+            }}
+          />
+        ) : (
+          <Button small kind="quiet" title={tr('Ver el mundo')} onPress={backToWorld} />
+        )}
+      </View>
+    ) : null;
+
+  return (
+    <View
+      style={{ flex: 1, backgroundColor: colors.sky, overflow: 'hidden' }}
+      onLayout={(e) => setContainerHeight(Math.round(e.nativeEvent.layout.height))}
+    >
+      <SeoHead
+        title={tr('Explorar tours en el mapa')}
+        description={tr('Descubre y reserva tours locales sobre un globo interactivo que se convierte en mapa de calles.')}
+      />
+      <MapView
+        tours={shown}
+        selectedTourId={hoveredId ?? selectedId}
+        camera={camera}
+        inset={inset}
+        onMoved={moved}
+        onSelectTour={setSelectedId}
+        style={StyleSheet.absoluteFill}
+      />
+
+      {focused && !wide && <StatusScrim darkHeader past={view.level > 0 && sheetMode !== SHEET_MODES.FULL} />}
+
+      <View style={[styles.top, { top: wide ? 20 : top + 12 }, wide && browsing && { left: PANEL_WIDTH + 40 }]}>
+        <View style={[styles.search, wide && { width: 460, maxWidth: '100%' }]}>
+          <MapSearch
+            value={search.text}
+            placeholder={view.level === 0 ? tr('¿Adónde vas?') : place ? tr('Busca en {place}', { place }) : tr('Busca en esta zona')}
+            placesFirst={view.level === 0}
+            loading={finding || loading}
+            leading={
+              wide ? undefined : (
+                <Pressable
+                  role="button"
+                  accessibilityLabel={tr('Globalest, volver a la vista inicial')}
+                  hitSlop={10}
+                  onPress={backToWorld}
+                >
+                  <Logo symbolOnly size={30} />
+                </Pressable>
+              )
+            }
+            onPlace={goToPlace}
+            onTours={searchTours}
           />
         </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chips}
+          contentContainerStyle={[styles.chipsInner, wide && { justifyContent: 'center' }]}
+        >
+          {view.level === 0 && (tours?.length ?? 0) > 0 && (
+            <Chip icon="list" label={tr('Ver lista')} selected={listOpen} onPress={() => setListOpen(!listOpen)} />
+          )}
+          {view.level === 0 && history.length > 0 && (
+            <Chip icon="clock" label={tr('Vistos hace poco')} selected={historyOpen} onPress={() => setHistoryOpen(!historyOpen)} />
+          )}
+          {view.level > 1 &&
+            chips.map((name) => (
+              <Chip key={name} label={categoryName(name)} selected={search.category === name} onPress={() => toggleCategory(name)} />
+            ))}
+          {view.level === 3 &&
+            QUICK.map(({ id, label }) => (
+              <Chip key={id} label={label} selected={quick.includes(id)} onPress={() => toggleQuick(id)} />
+            ))}
+        </ScrollView>
+      </View>
+
+      {!browsing && (
+        <Front
+          front={view.front}
+          loading={!tours && !failed}
+          failed={failed && !tours}
+          wide={wide}
+          onRetry={retry}
+          onLayout={!wide ? (e) => setSheetHeight(Math.round(e.nativeEvent.layout.height)) : undefined}
+          onGo={(points) => setCamera({ points, maxZoom: 13 })}
+        />
+      )}
+
+      {browsing && wide && (
+        <Animated.View entering={FadeInLeft.duration(260)} style={styles.panel}>
+          {header}
+          {nothing ?? <Column tours={list} selectedId={selectedId} onHover={setHoveredId} />}
+        </Animated.View>
+      )}
+
+      {browsing && !wide && (
+        <MobileTourSheet
+          containerHeight={containerHeight}
+          topInset={top}
+          mode={sheetMode}
+          onModeChange={setSheetMode}
+          peekHeight={peekHeight}
+          onPeekHeight={setPeekHeight}
+          title={title}
+          subtitle={subtitle}
+          historyOpen={historyOpen}
+          onCloseHistory={() => setHistoryOpen(false)}
+          tours={list}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          emptyContent={nothing}
+          carouselContent={<Carousel tours={list} selectedId={selectedId} onSelect={setSelectedId} />}
+        />
       )}
     </View>
   );
 }
 
-/** Reparte sus hijos en columnas iguales. */
-function Grid({ columns, children }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -10, rowGap: 32 }}>
-      {children.map((child) => (
-        <View key={child.key} style={{ width: `${100 / columns}%`, paddingHorizontal: 10 }}>
-          {child}
+/** La portada del globo: propone el sitio que tienes delante. Al girarlo, cambia. */
+function Front({ front, loading, failed, wide, onRetry, onGo, onLayout }) {
+  let content = null;
+  if (failed) {
+    content = (
+      <>
+        <T variant="strong">{tr('No se han podido cargar los tours')}</T>
+        <Button kind="brand" title={tr('Reintentar')} onPress={onRetry} />
+      </>
+    );
+  } else if (front) {
+    content = (
+      <>
+        <View style={{ gap: 2 }}>
+          <T variant="heading" aria-level={1} numberOfLines={2} accessibilityLiveRegion="polite">{front.name}</T>
+          {front.count > 1 && (
+            <T color="soft">
+              {front.count === 2 ? tr('y otro tour por la zona') : tr('y otros {n} tours por la zona', { n: front.count - 1 })}
+            </T>
+          )}
         </View>
-      ))}
-    </View>
+        <Button
+          kind="brand"
+          title={front.count > 1 ? tr('Ver {n} tours', { n: front.count }) : tr('Ver el tour')}
+          onPress={() => onGo(front.points)}
+        />
+      </>
+    );
+  } else {
+    content = <T color="soft">{loading ? tr('Buscando tours…') : tr('Gira el globo: por este lado todavía no hay tours.')}</T>;
+  }
+  return (
+    <Animated.View entering={FadeIn.duration(200)} onLayout={onLayout} style={[wide ? styles.frontWide : styles.sheet, styles.front]}>
+      {content}
+    </Animated.View>
+  );
+}
+
+/** En el ordenador, la lista en vertical. El tour elegido en el mapa sube al principio. */
+function Column({ tours, selectedId, onHover }) {
+  const list = useRef(null);
+  const chosen = tours.find((t) => t.id === selectedId);
+  const ordered = chosen ? [chosen, ...tours.filter((t) => t !== chosen)] : tours;
+
+  useEffect(() => {
+    if (selectedId) list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [selectedId]);
+
+  return (
+    <FlatList
+      ref={list}
+      data={ordered}
+      keyExtractor={(tour) => tour.id}
+      initialNumToRender={6}
+      renderItem={({ item }) => <TourCard row tour={item} onHover={onHover} />}
+      contentContainerStyle={{ gap: 14, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 20 }}
+    />
   );
 }
 
 /**
- * En el móvil, tarjetas que se pasan con el dedo sobre el mapa. Pasar a una mueve el mapa a ese tour,
- * y pulsar un precio del mapa trae su tarjeta.
+ * En el móvil, tarjetas que se pasan con el dedo. Pasar a una señala su pin, y pulsar un pin trae su
+ * tarjeta. El mapa no se mueve: lo que ves y lo que hay en la lista siguen siendo lo mismo.
  */
 function Carousel({ tours, selectedId, onSelect }) {
   const { width } = useLayout();
   const scroll = useRef(null);
   const shown = useRef(null); // el tour que está centrado ahora
   const settle = useRef(null);
-  const step = Math.min(width - 40, 360) + 12;
+  const step = Math.min(width - 56, 340) + 12;
 
   useEffect(() => {
     const index = tours.findIndex((t) => t.id === selectedId);
     if (index >= 0 && shown.current !== selectedId) {
       shown.current = selectedId;
-      scroll.current?.scrollTo({ x: index * step, animated: true });
+      scroll.current?.scrollToOffset({ offset: index * step, animated: true });
     }
   }, [selectedId, tours, step]);
 
@@ -365,32 +425,34 @@ function Carousel({ tours, selectedId, onSelect }) {
       const tour = tours[Math.round(x / step)];
       if (!tour || shown.current === tour.id) return;
       shown.current = tour.id;
-      onSelect(tour);
+      onSelect(tour.id);
     }, 140);
   }
 
   return (
-    <ScrollView
+    <FlatList
       ref={scroll}
       horizontal
+      data={tours}
+      keyExtractor={(tour) => tour.id}
+      getItemLayout={(_, index) => ({ length: step, offset: 16 + step * index, index })}
+      initialNumToRender={3}
       showsHorizontalScrollIndicator={false}
       snapToInterval={step}
       decelerationRate="fast"
       onScroll={onScroll}
       scrollEventThrottle={32}
-      style={styles.carousel}
-      contentContainerStyle={{ gap: 12, paddingHorizontal: 20, paddingVertical: 14 }}
-    >
-      {tours.map((tour) => (
-        <View key={tour.id} style={{ width: step - 12 }}>
-          <TourCard row tour={tour} />
+      renderItem={({ item }) => (
+        <View style={{ width: step, paddingRight: 12 }}>
+          <TourCard row tour={item} />
         </View>
-      ))}
-    </ScrollView>
+      )}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 }}
+    />
   );
 }
 
-/** Las doce categorías más repetidas en los resultados. */
+/** Las ocho categorías más repetidas en los tours que se ven. */
 function topCategories(tours) {
   const counts = new Map();
   for (const tour of tours) {
@@ -398,53 +460,47 @@ function topCategories(tours) {
   }
   return [...counts]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 12)
+    .slice(0, 8)
     .map(([name]) => name);
 }
 
-/** "8 tours en Madrid", "20 tours en todo el mundo", "3 tours en Kioto para «té»"... */
-function resultTitle(result) {
-  if (!result) return 'Buscando tours…';
-  const { area, text } = result.search;
-  let place = 'en todo el mundo';
-  if (area) place = area.name === 'Esta zona' ? 'en esta zona' : `en ${area.name}`;
-  return `${plural(result.tours.length, 'tour')} ${place}${text ? ` para «${text}»` : ''}`;
-}
-
 const styles = StyleSheet.create({
-  hero: {
-    backgroundColor: colors.mist,
-    paddingBottom: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EBEBEB',
-  },
-  inner: { width: '100%', maxWidth: MAX_WIDTH + 64, alignSelf: 'center' },
-  // "sticky": el mapa se queda a la vista mientras la lista se desplaza. Solo existe en la web, y
-  // esta columna solo se enseña en pantallas anchas.
-  sideMap: {
-    position: Platform.OS === 'web' ? 'sticky' : 'relative',
-    top: 24,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: colors.mist,
-  },
-  searchHere: {
+  // "box-none": entre el buscador y los filtros, el dedo llega al mapa.
+  top: { position: 'absolute', left: 0, right: 0, gap: 12, zIndex: 2, pointerEvents: 'box-none' },
+  search: { alignSelf: 'center', width: '100%', paddingHorizontal: 16, zIndex: 2 },
+  chips: { flexGrow: 0, pointerEvents: 'box-none' },
+  chipsInner: { flexGrow: 1, gap: 8, paddingHorizontal: 16, pointerEvents: 'box-none' },
+  panel: {
     position: 'absolute',
-    top: 16,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    pointerEvents: 'box-none',
-  },
-  floating: { borderRadius: radius.full, ...shadow },
-  selectedCard: { position: 'absolute', left: 16, right: 16, bottom: 28 },
-  carousel: { position: 'absolute', left: 0, right: 0, bottom: 10, flexGrow: 0 },
-  toggle: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
+    left: 20,
+    top: 20,
     bottom: 20,
-    alignItems: 'center',
-    pointerEvents: 'box-none',
+    width: PANEL_WIDTH,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+    ...shadow,
+  },
+  panelHead: { gap: 2, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14 },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: colors.surface,
+    ...shadow,
+  },
+  sheetHead: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 10 },
+  front: { gap: 16, padding: 20 },
+  frontWide: {
+    position: 'absolute',
+    left: 20,
+    bottom: 20,
+    width: PANEL_WIDTH,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    ...shadow,
   },
 });

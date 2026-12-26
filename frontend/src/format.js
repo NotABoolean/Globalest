@@ -1,11 +1,19 @@
+import { lang, tr } from './i18n';
+
 // Funciones para escribir datos de forma legible. No dependen de ninguna pantalla.
 
-/** 25 -> "25 €", 25.5 -> "25,50 €", 0 -> "Gratis". */
+/** 4.5 -> "4,5", y en inglés "4.5". */
+export function formatDecimal(number, digits) {
+  const text = number.toFixed(digits);
+  return lang === 'en' ? text : text.replace('.', ',');
+}
+
+/** 25 -> "25 €", 25.5 -> "25,50 €", 0 -> "Gratis". En inglés el símbolo va delante: "€25". */
 export function formatPrice(value) {
   const number = Number(value) || 0;
-  if (number === 0) return 'Gratis';
-  const text = Number.isInteger(number) ? String(number) : number.toFixed(2).replace('.', ',');
-  return `${text} €`;
+  if (number === 0) return tr('Gratis');
+  const text = Number.isInteger(number) ? String(number) : formatDecimal(number, 2);
+  return lang === 'en' ? `€${text}` : `${text} €`;
 }
 
 /** 150 -> "2 h 30 min". */
@@ -19,12 +27,12 @@ export function formatMinutes(total) {
 export function formatDistance(meters) {
   if (meters < 1000) return `${Math.round(meters)} m`;
   const km = meters / 1000;
-  return `${km < 10 ? km.toFixed(1).replace('.', ',') : Math.round(km)} km`;
+  return `${km < 10 ? formatDecimal(km, 1) : Math.round(km)} km`;
 }
 
-/** plural(1, 'parada') -> "1 parada", plural(3, 'parada') -> "3 paradas". */
+/** plural(1, 'parada') -> "1 parada", plural(3, 'parada') -> "3 paradas". Las dos formas se traducen. */
 export function plural(count, word, many = `${word}s`) {
-  return `${count} ${count === 1 ? word : many}`;
+  return `${count} ${tr(count === 1 ? word : many)}`;
 }
 
 /**
@@ -37,8 +45,8 @@ export function parseNumber(text) {
   return Number(clean);
 }
 
-const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const DAYS = tr('dom lun mar mié jue vie sáb').split(' ');
+const MONTHS = tr('ene feb mar abr may jun jul ago sep oct nov dic').split(' ');
 const pad = (n) => String(n).padStart(2, '0');
 
 /** Fecha en el formato del backend, "2026-12-22", con el día de aquí y no el de Londres. */
@@ -60,3 +68,6 @@ export function toClock(minutes) {
 
 /** "gastronomia" -> "Gastronomia". */
 export const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Una categoría para enseñarla: las conocidas se traducen y las que inventa cada autor se dejan igual. */
+export const categoryName = (name) => capitalize(tr(name));

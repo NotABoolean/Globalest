@@ -127,6 +127,7 @@ class TourExtrasAndReviewsIntegrationTest {
         JsonNode reviewsJson = jsonMapper.readTree(listReviewsResp.body());
         assertThat(reviewsJson.get("totalReviews").asLong()).isEqualTo(1L);
         assertThat(reviewsJson.get("averageRating").asDouble()).isEqualTo(5.0);
+        assertThat(reviewsJson.get("reviews").get(0).get("authorUsername").asString()).isNotBlank();
     }
 
     private static String companyNameJson(String role, String username) {

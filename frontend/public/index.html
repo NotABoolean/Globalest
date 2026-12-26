@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- La página que Expo rellena al exportar la web ("output": "single" en app.json). El idioma sale de "web.lang". -->
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- Lo que necesita react-native-web para ocupar toda la ventana. -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+    <!-- El fondo hasta que arranca la app: los mismos valores que "page" en src/theme.js. Sin esto, en oscuro
+         la página se abre con un destello blanco. Si se ha elegido un tema en los ajustes, manda ese. -->
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('globalest.tema') || '';
+      } catch {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        background-color: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          background-color: #0d0d0d;
+        }
+      }
+      :root[data-theme='light'] {
+        background-color: #ffffff;
+      }
+      :root[data-theme='dark'] {
+        background-color: #0d0d0d;
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Globalest necesita JavaScript para funcionar.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

@@ -48,7 +48,7 @@ test('varias peticiones caducadas a la vez renuevan una sola vez', async () => {
   expect(calls.filter(([path]) => path === '/auth/refresh')).toHaveLength(1);
 });
 
-test('si la sesión ya no vale, se cierra y se sigue como invitado', async () => {
+test('si la sesión ya no vale, una lectura GET sigue como invitado', async () => {
   const calls = fakeBackend({ refresh: () => answer(401, {}) });
   const onChange = jest.fn();
   api.listenTokens(onChange);
@@ -58,6 +58,21 @@ test('si la sesión ya no vale, se cierra y se sigue como invitado', async () =>
 
   expect(onChange).toHaveBeenCalledWith(null);
   expect(calls.at(-1)).toEqual(['/tours/history', null]);
+});
+
+test('si la sesión ya no vale, una mutación POST no se repite como invitado', async () => {
+  const calls = fakeBackend({ refresh: () => answer(401, {}) });
+  const onChange = jest.fn();
+  api.listenTokens(onChange);
+  api.setTokens({ accessToken: 'viejo', refreshToken: 'r1' });
+
+  await expect(api.createBooking({ occurrenceId: '1', seats: 1 }, 'idem-1')).rejects.toMatchObject({ status: 401 });
+
+  expect(onChange).toHaveBeenCalledWith(null);
+  expect(calls).toEqual([
+    ['/bookings', 'Bearer viejo'],
+    ['/auth/refresh', null],
+  ]);
 });
 
 test('en la web el token de renovación va en la cookie: nunca se envía ni se guarda aquí', async () => {
@@ -103,6 +118,17 @@ test('las fotos subidas apuntan al backend actual y las de fuera solo se permite
   expect(api.imageUrl('data:image/svg+xml,<svg/>')).toBeNull();
   expect(api.imageUrl('http://inseguro.ejemplo/foto.jpg')).toBeNull();
   expect(api.imageUrl(undefined)).toBeUndefined();
+});
+
+test('las copias reducidas solo se piden de las fotos propias', () => {
+  expect(api.imageUrl('http://10.0.2.2:8080/api/v1/media/tours/a.jpg', 'mini')).toBe(`${api.API_URL}/api/v1/media/tours/a.jpg?size=mini`);
+  expect(api.imageUrl('https://otra.web/foto.jpg', 'mini')).toBe('https://otra.web/foto.jpg');
+});
+
+test('el mapa pide su recuadro y no envía los filtros vacíos', async () => {
+  const calls = fakeBackend();
+  await api.getMapTours({ box: [40.3, -3.8, 40.5, -3.6], q: '', category: 'cultura' });
+  expect(calls[0][0]).toBe('/tours/map?minLat=40.3&minLon=-3.8&maxLat=40.5&maxLon=-3.6&limit=300&category=cultura');
 });
 
 test('los identificadores en la ruta se codifican para evitar path traversal', async () => {

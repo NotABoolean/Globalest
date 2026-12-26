@@ -14,4 +14,8 @@ import java.util.Optional;
  */
 public interface PlaceProvider {
     Optional<Place> lookUp(String query);
+
+    default Optional<Place> lookUp(String query, String language) {
+        return lookUp(query);
+    }
 }

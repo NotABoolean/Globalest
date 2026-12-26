@@ -13,4 +13,12 @@ import java.util.Optional;
 public interface PlaceCache {
     Optional<PlaceLookup> get(String query);
     void put(String query, PlaceLookup lookup);
+
+    default Optional<PlaceLookup> get(String query, String language) {
+        return get(query);
+    }
+
+    default void put(String query, String language, PlaceLookup lookup) {
+        put(query, lookup);
+    }
 }

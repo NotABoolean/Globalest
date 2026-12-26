@@ -2,26 +2,29 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { createReview, getReviews } from '../api';
+import Avatar from '../components/Avatar';
 import { Skeleton } from '../components/Skeleton';
 import { Button, Field, T } from '../components/ui';
-import { plural } from '../format';
+import { formatDecimal, plural } from '../format';
+import { locale, tr } from '../i18n';
 import { colors, radius } from '../theme';
 import { useToast } from '../toast';
 
 const STAR = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z';
-const WORDS = ['', 'Malo', 'Regular', 'Bien', 'Muy bien', 'Excelente'];
+const WORDS = ['', tr('Malo'), tr('Regular'), tr('Bien'), tr('Muy bien'), tr('Excelente')];
 
 /** Estrellas. Con "onChange" se pueden pulsar para puntuar. */
 export function Stars({ value, count = 5, size = 20, onChange }) {
   return (
     <View
+      role={onChange ? 'radiogroup' : undefined}
       style={{ flexDirection: 'row', gap: onChange ? 4 : 2 }}
-      accessibilityLabel={onChange ? undefined : `${value} de ${count} estrellas`}
+      accessibilityLabel={onChange ? tr('Elige una puntuación') : tr('{n} de {total} estrellas', { n: formatDecimal(value, 1), total: count })}
     >
       {Array.from({ length: count }, (_, i) => {
         const star = (
           <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-            <Path d={STAR} fill={i < Math.round(value) ? colors.star : colors.line} />
+            <Path d={STAR} fill={i < Math.round(value) ? colors.star : colors.control} />
           </Svg>
         );
         if (!onChange) return <View key={i}>{star}</View>;
@@ -31,7 +34,7 @@ export function Stars({ value, count = 5, size = 20, onChange }) {
             role="radio"
             aria-checked={value === i + 1}
             accessibilityLabel={`${plural(i + 1, 'estrella')}: ${WORDS[i + 1]}`}
-            hitSlop={4}
+            hitSlop={6}
             onPress={() => onChange(i + 1)}
           >
             {star}
@@ -55,7 +58,7 @@ export default function Reviews({ tourId, summary, canWrite, onChange }) {
       await createReview(tourId, { rating, comment: comment.trim() || null });
       setRating(0);
       setComment('');
-      toast('Gracias por tu opinión.');
+      toast(tr('Gracias por tu opinión.'));
       onChange(await getReviews(tourId));
     } catch (err) {
       toast(err);
@@ -66,12 +69,12 @@ export default function Reviews({ tourId, summary, canWrite, onChange }) {
 
   return (
     <View style={{ gap: 18 }}>
-      <T variant="heading">Opiniones</T>
+      <T variant="heading">{tr('Opiniones')}</T>
       {!summary && <Skeleton style={{ height: 80 }} />}
-      {summary?.totalReviews === 0 && <T color="soft">Nadie ha opinado todavía.</T>}
+      {summary?.totalReviews === 0 && <T color="soft">{tr('Nadie ha opinado todavía.')}</T>}
       {summary?.totalReviews > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <T variant="hero" style={{ fontSize: 46 }}>{summary.averageRating.toFixed(1).replace('.', ',')}</T>
+          <T variant="hero" style={{ fontSize: 46 }}>{formatDecimal(summary.averageRating, 1)}</T>
           <View>
             <Stars value={summary.averageRating} />
             <T variant="small" color="soft">{plural(summary.totalReviews, 'opinión', 'opiniones')}</T>
@@ -83,12 +86,12 @@ export default function Reviews({ tourId, summary, canWrite, onChange }) {
         <View style={styles.form}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <Stars value={rating} size={34} onChange={setRating} />
-            <T variant="small" color="soft">{WORDS[rating] || '¿Cómo fue?'}</T>
+            <T variant="small" color="soft">{WORDS[rating] || tr('¿Cómo fue?')}</T>
           </View>
           {rating > 0 && (
             <>
-              <Field label="Cuéntalo (opcional)" value={comment} onChangeText={setComment} multiline maxLength={1000} placeholder="Qué te gustó, qué mejorarías…" />
-              <Button small title="Publicar opinión" loading={sending} onPress={send} style={{ alignSelf: 'flex-start' }} />
+              <Field label={tr('Cuéntalo (opcional)')} value={comment} onChangeText={setComment} multiline maxLength={1000} placeholder={tr('Qué te gustó, qué mejorarías…')} />
+              <Button small title={tr('Publicar opinión')} loading={sending} onPress={send} style={{ alignSelf: 'flex-start' }} />
             </>
           )}
         </View>
@@ -96,11 +99,17 @@ export default function Reviews({ tourId, summary, canWrite, onChange }) {
 
       {summary?.reviews.map((review) => (
         <View key={review.id} style={styles.review}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Stars value={review.rating} size={16} />
-            <T variant="small" color="soft">
-              {new Date(review.createdAt).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
-            </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar name={review.authorUsername} photo={review.authorPhoto} size={40} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              {review.authorUsername && <T variant="strong" numberOfLines={1}>@{review.authorUsername}</T>}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Stars value={review.rating} size={16} />
+                <T variant="small" color="soft">
+                  {new Date(review.createdAt).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+                </T>
+              </View>
+            </View>
           </View>
           {review.comment && <T style={{ maxWidth: 680 }}>{review.comment}</T>}
         </View>
@@ -111,5 +120,5 @@ export default function Reviews({ tourId, summary, canWrite, onChange }) {
 
 const styles = StyleSheet.create({
   form: { gap: 16, padding: 18, borderRadius: radius.lg, backgroundColor: colors.mist },
-  review: { gap: 6, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.line },
+  review: { gap: 10, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.line },
 });

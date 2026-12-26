@@ -2,20 +2,23 @@ package com.sebas.globalest.review.infrastructure.adapter.out.persistence;
 
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.review.domain.model.Review;
+import com.sebas.globalest.review.domain.model.ReviewAuthor;
 import com.sebas.globalest.review.domain.port.out.ReviewRepository;
 import com.sebas.globalest.review.infrastructure.adapter.out.persistence.entity.ReviewJpaEntity;
 import com.sebas.globalest.review.infrastructure.adapter.out.persistence.repository.SpringDataReviewRepository;
+import com.sebas.globalest.shared.infrastructure.persistence.ConstraintViolationTranslator;
 import jakarta.persistence.EntityManager;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Qué es: la pieza que guarda y busca reseñas en PostgreSQL.
@@ -69,7 +72,10 @@ public class ReviewPostgresAdapter implements ReviewRepository {
         try {
             return springDataReviewRepository.saveAndFlush(ReviewJpaEntity.fromDomain(review)).toDomain();
         } catch (DataIntegrityViolationException ex) {
-            throw translateConstraintViolation(ex, review.tourId());
+            throw ConstraintViolationTranslator.translate(
+                    ex,
+                    Map.of(UK_REVIEWS_TOUR_USER, () -> new DuplicateReviewException(review.tourId()))
+            );
         }
     }
 
@@ -93,22 +99,15 @@ public class ReviewPostgresAdapter implements ReviewRepository {
         return springDataReviewRepository.countByTourId(tourId);
     }
 
-    private RuntimeException translateConstraintViolation(DataIntegrityViolationException ex, UUID tourId) {
-        Throwable current = ex;
-        while (current != null) {
-            if (current instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
-                if (cve.getConstraintName().toLowerCase(Locale.ROOT).contains(UK_REVIEWS_TOUR_USER)) {
-                    return new DuplicateReviewException(tourId);
-                }
-            }
-            current = current.getCause();
-        }
-
-        String rootMsg = ex.getMostSpecificCause().getMessage();
-        if (rootMsg != null && rootMsg.toLowerCase(Locale.ROOT).contains(UK_REVIEWS_TOUR_USER)) {
-            return new DuplicateReviewException(tourId);
-        }
-
-        return ex;
+    @Override
+    public Map<UUID, ReviewAuthor> findAuthorsByIds(Collection<UUID> userIds) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery("SELECT id, username, photo FROM users WHERE id IN (:ids)")
+                .setParameter("ids", userIds)
+                .getResultList();
+        return rows.stream().collect(Collectors.toMap(
+                row -> (UUID) row[0],
+                row -> new ReviewAuthor((String) row[1], (String) row[2])
+        ));
     }
 }

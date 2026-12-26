@@ -6,6 +6,9 @@ import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourPin;
+import com.sebas.globalest.tour.domain.model.TourPins;
+import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -96,5 +99,46 @@ class FindToursByRegionServiceTest {
         assertThatThrownBy(() -> service.findInBoundingBox(null, 10))
                 .isInstanceOf(NullPointerException.class);
         verifyNoInteractions(tourRepository);
+    }
+
+    @Test
+    @DisplayName("findPins usa la consulta ligera sin texto y, con texto, filtra y deja fuera lo que queda lejos")
+    void shouldFindPinsWithAndWithoutText() {
+        var box = new GeoBoundingBox(
+                new BigDecimal("40.3"), new BigDecimal("-3.8"),
+                new BigDecimal("40.5"), new BigDecimal("-3.6")
+        );
+        Tour tapas = tourAt("Tapas por Madrid", MADRID);
+        Tour museum = tourAt("Museo del Prado", MADRID);
+        // Encaja con el texto y tiene una parada en la zona, pero se queda en Toledo: su pin no toca aquí.
+        Tour faraway = tourAt("Tapas en Toledo", new GeoLocation(new BigDecimal("39.86"), new BigDecimal("-4.02")));
+        var light = new TourPins(List.of(TourPin.from(museum)), 7);
+        when(tourRepository.findPinsWithinBoundingBox(box, 50)).thenReturn(light);
+        when(tourRepository.findWithinBoundingBox(box, 200)).thenReturn(List.of(museum, faraway, tapas));
+
+        assertThat(service.findPins(box, TourSearchFilter.empty(), 50)).isSameAs(light);
+        TourPins found = service.findPins(box, TourSearchFilter.parse("tapas", null, null), 50);
+        assertThat(found.pins()).extracting(TourPin::id).containsExactly(tapas.getId());
+        assertThat(found.total()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 301})
+    @DisplayName("findPins debe rechazar límites fuera del rango 1..300")
+    void shouldRejectInvalidPinLimits(int invalidLimit) {
+        var box = new GeoBoundingBox(
+                new BigDecimal("40.3"), new BigDecimal("-3.8"),
+                new BigDecimal("40.5"), new BigDecimal("-3.6")
+        );
+        assertThatThrownBy(() -> service.findPins(box, TourSearchFilter.empty(), invalidLimit))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(tourRepository);
+    }
+
+    private static Tour tourAt(String name, GeoLocation location) {
+        return Tour.create(
+                UuidV7.generate(), AuthorRole.TRAVELER, name, "Descripción", BigDecimal.ZERO,
+                Duration.ofHours(1), location, 10, false, Instant.parse("2026-12-17T12:00:00Z")
+        );
     }
 }

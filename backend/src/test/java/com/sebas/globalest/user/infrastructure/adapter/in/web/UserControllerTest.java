@@ -8,12 +8,17 @@ import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandl
 import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
+import com.sebas.globalest.user.domain.exception.WrongPasswordException;
 import com.sebas.globalest.user.domain.model.Email;
 import com.sebas.globalest.user.domain.model.PasswordHash;
 import com.sebas.globalest.user.domain.model.Role;
 import com.sebas.globalest.user.domain.model.User;
+import com.sebas.globalest.user.domain.model.UserTestDataBuilder;
+import com.sebas.globalest.user.domain.port.in.ChangePasswordUseCase;
 import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
+import com.sebas.globalest.user.domain.port.in.ProfilePhotoUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
+import com.sebas.globalest.user.domain.port.in.UpdateProfileUseCase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,12 +44,16 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -68,6 +77,15 @@ class UserControllerTest {
     @MockitoBean
     private GetUserProfileUseCase getUserProfileUseCase;
 
+    @MockitoBean
+    private UpdateProfileUseCase updateProfileUseCase;
+
+    @MockitoBean
+    private ChangePasswordUseCase changePasswordUseCase;
+
+    @MockitoBean
+    private ProfilePhotoUseCase profilePhotoUseCase;
+
     @Test
     @DisplayName("POST /api/v1/users/register con datos válidos debe devolver 201 Created sin exponer passwordHash")
     void shouldRegisterUserAndReturn201WithoutPasswordHash() throws Exception {
@@ -82,6 +100,7 @@ class UserControllerTest {
                 new Email("sebas@globalest.com"),
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
+                null,
                 null,
                 createdOn,
                 createdOn
@@ -129,6 +148,7 @@ class UserControllerTest {
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.COMPANY,
                 "Explora Madrid S.L.",
+                null,
                 createdOn,
                 createdOn
         );
@@ -428,6 +448,7 @@ class UserControllerTest {
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
                 null,
+                null,
                 createdOn,
                 createdOn
         );
@@ -475,6 +496,7 @@ class UserControllerTest {
                 new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secret"),
                 Role.TRAVELER,
                 null,
+                null,
                 createdOn,
                 createdOn
         );
@@ -489,6 +511,67 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"));
 
         verifyNoInteractions(getUserProfileUseCase);
+    }
+
+    private static final String PROFILE_BODY = """
+            {
+              "username": "sebas_travel",
+              "firstName": "Sebastián",
+              "lastName": "Tovar",
+              "email": "nuevo@globalest.com",
+              "currentPassword": "Globalest2026!"
+            }
+            """;
+
+    @Test
+    @DisplayName("PUT /api/v1/users/me cambia los datos del dueño del token y no los de otro")
+    void shouldUpdateTheProfileOfTheTokenOwner() throws Exception {
+        User user = UserTestDataBuilder.aUser().withPhoto("0193f0a0-0000-7000-8000-000000000001.jpg").build();
+        when(updateProfileUseCase.update(any())).thenReturn(user);
+
+        mockMvc.perform(put("/api/v1/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PROFILE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photo").value("0193f0a0-0000-7000-8000-000000000001.jpg"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        verify(updateProfileUseCase).update(argThat(command ->
+                command.userId().equals(user.getId()) && command.email().value().equals("nuevo@globalest.com")));
+    }
+
+    @Test
+    @DisplayName("Editar el perfil, la contraseña o la foto sin sesión devuelve 401")
+    void shouldRequireSessionToEditTheAccount() throws Exception {
+        mockMvc.perform(put("/api/v1/users/me").contentType(MediaType.APPLICATION_JSON).content(PROFILE_BODY))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/users/me/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"a\",\"newPassword\":\"Globalest2027!\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart("/api/v1/users/me/photo"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(updateProfileUseCase, changePasswordUseCase, profilePhotoUseCase);
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/users/me/password con la contraseña actual mal devuelve 422, no 401")
+    void shouldReturn422WhenCurrentPasswordIsWrong() throws Exception {
+        User user = UserTestDataBuilder.aUser().build();
+        doThrow(new WrongPasswordException()).when(changePasswordUseCase).change(eq(user.getId()), any(), any());
+
+        mockMvc.perform(put("/api/v1/users/me/password")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"mala\",\"newPassword\":\"Globalest2027!\"}"))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.errorCode").value("WRONG_PASSWORD"));
+    }
+
+    private String bearer(User user) {
+        Instant now = Instant.now();
+        return "Bearer " + encodeJwt(user.getId(), user, now, now.plus(Duration.ofMinutes(15)));
     }
 
     private String encodeJwt(UUID userId, User user, Instant issuedAt, Instant expiresAt) {

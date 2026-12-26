@@ -4,15 +4,17 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { imageUrl } from '../api';
-import { formatDistance, formatMinutes, formatPrice, plural } from '../format';
+import { formatMinutes, formatPrice, plural } from '../format';
+import { tr } from '../i18n';
 import { colors, fonts, radius, shadowSmall } from '../theme';
 import RouteSketch, { sketchPoints } from './RouteSketch';
 import { T, Touch } from './ui';
 
 export const openTour = (id) => router.push({ pathname: '/tour/[id]', params: { id } });
 
-// Colores para los tours sin foto: cálidos y apagados, para que no parezcan huecos vacíos.
-const COVER_COLORS = ['#C9744A', '#3E7C8C', '#2C6E9B', '#B5894A', '#6B8E5A', '#8C5A7A', '#4F6D8F', '#A0604A'];
+// Colores para los tours sin foto: granates y grises, para que no parezcan huecos vacíos. Encima va una
+// ruta en blanco, así que ninguno es claro.
+const COVER_COLORS = ['#7B1126', '#3A3A3A', '#94485A', '#6E6E6E', '#5C2A35', '#1F1F1F', '#A8455A', '#57494C'];
 
 /** El mismo tour siempre saca el mismo color: sale de su id. */
 function coverColor(id) {
@@ -23,11 +25,11 @@ function coverColor(id) {
 
 /**
  * Portada: la foto. Sin foto, un color propio del tour con su ruta dibujada en blanco o, si no tiene
- * varias paradas, un paisaje sencillo.
+ * varias paradas, un paisaje sencillo. "photoSize" es 'mini' para portadas pequeñas.
  */
-export function TourCover({ tour, style, children, sketchKey }) {
+export function TourCover({ tour, style, children, sketchKey, photoSize = 'media' }) {
   const [size, setSize] = useState(null);
-  const photo = imageUrl(tour.imageUrls?.[0]);
+  const photo = imageUrl(tour.imageUrls?.[0], photoSize);
   const points = useMemo(
     () => (tour.stops?.length > 1 ? sketchPoints(tour.stops) : null),
     [tour.stops]
@@ -85,12 +87,11 @@ export function TourCover({ tour, style, children, sketchKey }) {
   );
 }
 
-/** Los datos cortos de un tour: "2 h 30 min · 5 paradas · a 1,2 km". */
+/** Los datos cortos de un tour: "2 h 30 min · 5 paradas". */
 export function tourFacts(tour) {
   return [
     formatMinutes(tour.durationMinutes),
     tour.stops?.length > 1 && plural(tour.stops.length, 'parada'),
-    tour.distanceMeters !== undefined && `a ${formatDistance(tour.distanceMeters)}`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -117,24 +118,26 @@ export default function TourCard({ tour, row, onHover, highlighted }) {
     >
       <TourCover
         tour={tour}
+        photoSize={row ? 'mini' : 'media'}
         sketchKey={plays}
         style={[row ? styles.coverRow : styles.coverTall, highlighted && styles.highlighted]}
       >
         {tour.promoted && !row && (
           <View style={styles.promoted}>
-            <T variant="small" style={styles.promotedText}>Promocionado</T>
+            <T variant="small" style={styles.promotedText}>{tr('Promocionado')}</T>
           </View>
         )}
       </TourCover>
       <View style={[styles.info, row && styles.infoRow]}>
-        <T variant="strong" numberOfLines={row ? 1 : 2} style={styles.name}>{tour.name}</T>
+        <T variant="strong" numberOfLines={2} style={styles.name}>{tour.name}</T>
         <T variant="small" color="soft" numberOfLines={1}>
           {[tourFacts(tour), !row && tour.authorUsername && `@${tour.authorUsername}`].filter(Boolean).join(' · ')}
         </T>
         <T variant="small" style={styles.price}>
           {Number(tour.price) > 0 ? (
             <>
-              Desde <T variant="small" style={styles.priceValue}>{formatPrice(tour.price)}</T> por persona
+              {tr('Desde')} <T variant="small" style={styles.priceValue}>{formatPrice(tour.price)}</T>
+              {!row && ` ${tr('por persona')}`}
             </>
           ) : (
             <T variant="small" style={styles.priceValue}>{formatPrice(tour.price)}</T>
@@ -146,9 +149,9 @@ export default function TourCard({ tour, row, onHover, highlighted }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, backgroundColor: colors.white },
-  cardRow: { flexDirection: 'row', gap: 12, borderRadius: radius.md, ...shadowSmall },
-  highlighted: { boxShadow: `0 0 0 3px ${colors.white}, 0 0 0 6px ${colors.primary}` },
+  card: { borderRadius: radius.lg },
+  cardRow: { flexDirection: 'row', gap: 12, borderRadius: radius.md, backgroundColor: colors.surface, ...shadowSmall },
+  highlighted: { boxShadow: `0 0 0 3px ${colors.page}, 0 0 0 6px ${colors.primary}` },
   cover: { overflow: 'hidden', backgroundColor: colors.tint },
   coverTall: { aspectRatio: 1, borderRadius: radius.lg },
   coverRow: {
@@ -162,7 +165,7 @@ const styles = StyleSheet.create({
     left: 10,
     bottom: 10,
     borderRadius: radius.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     ...shadowSmall,
   },
   promoted: {
@@ -172,7 +175,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: radius.full,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     ...shadowSmall,
   },
   promotedText: { fontFamily: fonts.display, fontSize: 13, lineHeight: 17 },

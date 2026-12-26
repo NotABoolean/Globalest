@@ -1,5 +1,6 @@
 package com.sebas.globalest.shared.infrastructure.security;
 
+import com.sebas.globalest.shared.infrastructure.web.ProblemDetailWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,13 +14,11 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 
@@ -48,12 +47,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
     }
 
+    // Cupos por IP y minuto: más estrictos en operaciones caras (Argon2id en login/registro y
+    // recodificación de imágenes) o limitadas por terceros (Nominatim).
     private static final List<Rule> RULES = List.of(
             new Rule("auth-login", HttpMethod.POST, "/api/v1/auth/login", 10, Duration.ofMinutes(1)),
             new Rule("users-register", HttpMethod.POST, "/api/v1/users/register", 5, Duration.ofMinutes(1)),
             new Rule("auth-refresh", HttpMethod.POST, "/api/v1/auth/refresh", 30, Duration.ofMinutes(1)),
             new Rule("places-search", HttpMethod.GET, "/api/v1/places", 20, Duration.ofMinutes(1)),
-            new Rule("media-upload", HttpMethod.POST, "/api/v1/media/tours", 15, Duration.ofMinutes(1))
+            new Rule("media-upload", HttpMethod.POST, "/api/v1/media/tours", 15, Duration.ofMinutes(1)),
+            new Rule("profile-photo", HttpMethod.POST, "/api/v1/users/me/photo", 15, Duration.ofMinutes(1)),
+            new Rule("profile-update", HttpMethod.PUT, "/api/v1/users/me", 10, Duration.ofMinutes(1)),
+            new Rule("password-change", HttpMethod.PUT, "/api/v1/users/me/password", 5, Duration.ofMinutes(1))
     );
 
     private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
@@ -113,6 +117,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 }
             }
         } catch (RuntimeException ex) {
+            // Fallo abierto (fail-open): preferimos arriesgar el límite un momento antes que tumbar
+            // toda la API si Redis sufre un corte puntual.
             log.warn("No se pudo aplicar rate limit en Redis para {} (se permite la petición): {}",
                     rule.bucket(), ex.getMessage());
         }
@@ -139,35 +145,26 @@ public class RateLimitFilter extends OncePerRequestFilter {
             String requestUri,
             long retryAfterSeconds
     ) throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        ProblemDetail problem = ProblemDetailWriter.create(
                 HttpStatus.TOO_MANY_REQUESTS,
-                "Demasiadas peticiones. Espera unos segundos antes de volver a intentarlo."
+                "Too Many Requests",
+                "Demasiadas peticiones. Espera unos segundos antes de volver a intentarlo.",
+                "RATE_LIMIT_EXCEEDED"
         );
-        problem.setType(URI.create("https://api.globalest.com/errors/rate_limit_exceeded"));
-        problem.setTitle("Too Many Requests");
-        problem.setInstance(safeUri(requestUri));
-        problem.setProperty("errorCode", "RATE_LIMIT_EXCEEDED");
+        problem.setInstance(ProblemDetailWriter.safeUri(requestUri));
         problem.setProperty("retryAfterSeconds", retryAfterSeconds);
 
-        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
-        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        jsonMapper.writeValue(response.getWriter(), problem);
-    }
-
-    private static URI safeUri(String requestUri) {
-        try {
-            return URI.create(requestUri);
-        } catch (IllegalArgumentException | NullPointerException _) {
-            return URI.create("/");
-        }
+        ProblemDetailWriter.writeBody(response, jsonMapper, HttpStatus.TOO_MANY_REQUESTS, problem);
     }
 
     @SuppressWarnings("rawtypes")
     private static DefaultRedisScript<List> buildScript() {
         DefaultRedisScript<List> script = new DefaultRedisScript<>();
         script.setResultType(List.class);
+        // Se ejecuta en Lua dentro de Redis para que incrementar el contador y fijar su caducidad
+        // ocurran como un solo paso indivisible. El segundo "if" evita claves eternas si alguna perdió
+        // el TTL por un fallo anterior.
         script.setScriptText("""
                 local current = redis.call('INCR', KEYS[1])
                 if current == 1 then

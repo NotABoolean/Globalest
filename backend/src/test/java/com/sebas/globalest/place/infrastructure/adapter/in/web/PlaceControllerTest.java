@@ -56,4 +56,14 @@ class PlaceControllerTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.errorCode").value("PLACE_SEARCH_UNAVAILABLE"));
     }
+
+    @Test
+    @DisplayName("Propaga Accept-Language al caso de uso")
+    void shouldForwardAcceptLanguageHeader() throws Exception {
+        when(findPlaceUseCase.find("barcelona", "ca-ES")).thenReturn(new Place("Barcelona", 41.38, 2.17, 15_000));
+
+        mockMvc.perform(get("/api/v1/places").param("q", "barcelona").header("Accept-Language", "ca-ES"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Barcelona"));
+    }
 }

@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { tr } from '../i18n';
 import { colors, fonts, radius } from '../theme';
 
 /**
@@ -77,11 +78,11 @@ export function Touch({ children, style, scale = 0.97, containerStyle, disabled,
 }
 
 const BUTTONS = {
-  primary: { back: colors.primary, hover: colors.primaryDark, text: colors.white },
-  quiet: { back: colors.tint, hover: '#E8E8E8', text: colors.ink },
-  brand: { back: colors.route, hover: colors.routeDark, text: colors.white },
-  danger: { back: colors.dangerTint, hover: '#F8DAD7', text: colors.danger },
-  white: { back: colors.white, hover: colors.mist, text: colors.ink },
+  primary: { back: colors.primary, hover: colors.primaryDark, text: colors.onPrimary },
+  quiet: { back: colors.tint, hover: colors.press, text: colors.ink },
+  brand: { back: colors.action, hover: colors.actionPress, text: colors.white },
+  danger: { back: colors.dangerTint, hover: colors.dangerPress, text: colors.danger },
+  white: { back: colors.surface, hover: colors.mist, text: colors.ink },
 };
 
 /** Botón. Mientras "loading" es true no se puede volver a pulsar: evita enviar algo dos veces. */
@@ -165,7 +166,7 @@ export function Field({ label, error, hint, suffix, style, inputStyle, multiline
         <TextInput
           accessibilityLabel={label}
           aria-invalid={!!error}
-          placeholderTextColor="#717171"
+          placeholderTextColor={colors.soft}
           multiline={multiline}
           {...props}
           onFocus={() => setFocused(true)}
@@ -191,11 +192,38 @@ export function Stepper({ label, hint, value, onChange, min = 1, max = 99, step 
         <T variant="strong">{label}</T>
         {hint && <T variant="small" color="soft">{hint}</T>}
       </View>
-      <IconButton name="minus" size={40} label={`Menos: ${label}`} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
+      <IconButton name="minus" size={44} label={tr('Menos: {name}', { name: label })} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
       <T variant="strong" style={{ minWidth: 44, textAlign: 'center' }} accessibilityLiveRegion="polite">
         {format(value)}
       </T>
-      <IconButton name="plus" size={40} label={`Más: ${label}`} disabled={value >= max} onPress={() => onChange(Math.min(max, value + step))} />
+      <IconButton name="plus" size={44} label={tr('Más: {name}', { name: label })} disabled={value >= max} onPress={() => onChange(Math.min(max, value + step))} />
+    </View>
+  );
+}
+
+/** Elegir una opción entre pocas, todas a la vista. "options" son { id, label }. */
+export function Choice({ label, options, value, onChange }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <T variant="small" style={{ fontFamily: fonts.bold }}>{label}</T>
+      <View role="radiogroup" aria-label={label} style={styles.choice}>
+        {options.map((option) => {
+          const selected = option.id === value;
+          return (
+            <Touch
+              key={option.id ?? 'auto'}
+              role="radio"
+              aria-checked={selected}
+              accessibilityLabel={option.label}
+              onPress={() => !selected && onChange(option.id)}
+              containerStyle={{ flex: 1 }}
+              style={({ hovered }) => [styles.choiceItem, hovered && { backgroundColor: colors.press }, selected && styles.choiceOn]}
+            >
+              <Text numberOfLines={1} style={[styles.chipText, selected && { fontFamily: fonts.bold }]}>{option.label}</Text>
+            </Touch>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -217,9 +245,9 @@ export function LoadError({ onRetry }) {
   return (
     <Empty
       icon="wifi-off"
-      title="No se ha podido cargar"
-      text="Comprueba tu conexión y vuelve a intentarlo."
-      action={<Button title="Reintentar" onPress={onRetry} />}
+      title={tr('No se ha podido cargar')}
+      text={tr('Comprueba tu conexión y vuelve a intentarlo.')}
+      action={<Button title={tr('Reintentar')} onPress={onRetry} />}
     />
   );
 }
@@ -234,28 +262,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     borderRadius: 10,
   },
-  buttonSmall: { minHeight: 40, paddingHorizontal: 16 },
+  buttonSmall: { minHeight: 44, paddingHorizontal: 16 },
   buttonText: { fontFamily: fonts.bold, fontSize: 16 },
   buttonTextSmall: { fontSize: 14 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.white,
+    borderColor: colors.control,
+    backgroundColor: colors.surface,
   },
+  choice: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.md, backgroundColor: colors.tint },
+  choiceItem: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.sm },
+  choiceOn: { backgroundColor: colors.surface, boxShadow: `inset 0 0 0 1px ${colors.control}` },
   chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   input: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#B0B0B0',
+    borderColor: colors.control,
     borderRadius: radius.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   inputFocused: { borderColor: colors.ink, boxShadow: `inset 0 0 0 1px ${colors.ink}` },
   inputText: {

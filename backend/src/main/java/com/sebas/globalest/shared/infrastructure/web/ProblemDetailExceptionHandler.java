@@ -6,13 +6,15 @@ import com.sebas.globalest.booking.domain.exception.DepartureAlreadyStartedExcep
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
+import com.sebas.globalest.media.domain.exception.InvalidImageException;
+import com.sebas.globalest.media.domain.exception.MediaProcessingBusyException;
 import com.sebas.globalest.place.domain.exception.PlaceNotFoundException;
 import com.sebas.globalest.place.domain.exception.PlaceSearchUnavailableException;
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.review.domain.exception.SelfReviewNotAllowedException;
-import com.sebas.globalest.tour.domain.exception.InvalidImageException;
 import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.exception.TourOwnershipRequiredException;
 import com.sebas.globalest.tour.domain.exception.TourPromotionNotAllowedException;
 import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
@@ -21,8 +23,11 @@ import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
 import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
 import com.sebas.globalest.user.domain.exception.InvalidRefreshTokenException;
 import com.sebas.globalest.user.domain.exception.UserNotFoundException;
+import com.sebas.globalest.user.domain.exception.WeakPasswordException;
+import com.sebas.globalest.user.domain.exception.WrongPasswordException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,9 +41,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.net.URI;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -56,7 +59,6 @@ import java.util.Objects;
 public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ProblemDetailExceptionHandler.class);
-    private static final String ERROR_TYPE_BASE = "https://api.globalest.com/errors/";
 
     /**
      * Datos repetidos al registrarse: responde 409 e indica cuál era el repetido (correo, usuario o
@@ -178,6 +180,18 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         return createProblemDetail(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), "INVALID_IMAGE");
     }
 
+    /**
+     * Demasiadas fotos procesándose a la vez: responde 503 y dice cuándo volver a intentarlo.
+     */
+    @ExceptionHandler(MediaProcessingBusyException.class)
+    public ResponseEntity<ProblemDetail> handleMediaProcessingBusy(MediaProcessingBusyException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "2")
+                .body(createProblemDetail(
+                        HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", ex.getMessage(), "MEDIA_PROCESSING_BUSY"
+                ));
+    }
+
     // handleInvalidCredentials, se nutre de InvalidCredentialsException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (errores de LoginService, UserController, TourController y GuestViewerSupport)
     @ExceptionHandler(InvalidCredentialsException.class)
     public ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
@@ -245,6 +259,46 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
     }
 
+    @ExceptionHandler(WeakPasswordException.class)
+    public ProblemDetail handleWeakPassword(WeakPasswordException ex) {
+        return createProblemDetail(
+                HttpStatus.valueOf(422),
+                "Unprocessable Content",
+                ex.getMessage(),
+                "WEAK_PASSWORD"
+        );
+    }
+
+    @ExceptionHandler(WrongPasswordException.class)
+    public ProblemDetail handleWrongPassword(WrongPasswordException ex) {
+        return createProblemDetail(
+                HttpStatus.valueOf(422),
+                "Unprocessable Content",
+                ex.getMessage(),
+                "WRONG_PASSWORD"
+        );
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleOptimisticLocking(OptimisticLockingFailureException ex) {
+        return createProblemDetail(
+                HttpStatus.CONFLICT,
+                "Conflict",
+                "El recurso ha sido modificado por otra operación concurrente. Actualiza e inténtalo de nuevo.",
+                "CONCURRENT_MODIFICATION"
+        );
+    }
+
+    @ExceptionHandler(TourOwnershipRequiredException.class)
+    public ProblemDetail handleTourOwnershipRequired(TourOwnershipRequiredException ex) {
+        return createProblemDetail(
+                HttpStatus.FORBIDDEN,
+                "Forbidden",
+                ex.getMessage(),
+                "ACCESS_DENIED"
+        );
+    }
+
     // handleAccessDenied, se nutre de AccessDeniedException y createProblemDetail para enviar (ProblemDetail) a -> Spring MVC / Clientes HTTP (denegaciones de acceso en controladores)
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
@@ -277,10 +331,6 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
      */
     // createProblemDetail, se nutre de HttpStatus, ProblemDetail y ERROR_TYPE_BASE para enviar (ProblemDetail) a -> ProblemDetailExceptionHandler (todos los @ExceptionHandler y handleMethodArgumentNotValid)
     private ProblemDetail createProblemDetail(HttpStatus status, String title, String detail, String errorCode) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create(ERROR_TYPE_BASE + errorCode.toLowerCase(Locale.ROOT)));
-        problem.setTitle(title);
-        problem.setProperty("errorCode", errorCode);
-        return problem;
+        return ProblemDetailWriter.create(status, title, detail, errorCode);
     }
 }

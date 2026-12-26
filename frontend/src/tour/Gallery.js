@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { imageUrl } from '../api';
 import { TourCover } from '../components/TourCard';
 import { IconButton, T } from '../components/ui';
+import { tr } from '../i18n';
 import { colors, radius, useLayout } from '../theme';
 
 /** Las fotos del tour, una tras otra. Se pasan con el dedo, con la rueda o con las flechas. */
@@ -12,12 +13,13 @@ export default function Gallery({ tour, rounded }) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const scroll = useRef(null);
-  const photos = (tour.imageUrls ?? []).map(imageUrl);
+  // En el móvil basta la copia media. En el ordenador la foto ocupa más de lo que mide esa copia.
+  const photos = (tour.imageUrls ?? []).map((url) => imageUrl(url, wide ? undefined : 'media'));
   const height = wide ? 440 : medium ? 380 : 300;
   const shape = { height, borderRadius: rounded ? radius.lg : 0, overflow: 'hidden' };
 
   // Sin fotos, la portada es el dibujo de la ruta. Con una sola, no hace falta carrusel.
-  if (photos.length < 2) return <TourCover tour={tour} style={shape} />;
+  if (photos.length < 2) return <TourCover tour={tour} photoSize={wide ? null : 'media'} style={shape} />;
 
   const goTo = (next) => scroll.current?.scrollTo({ x: next * width, animated: true });
 
@@ -38,19 +40,19 @@ export default function Gallery({ tour, rounded }) {
             style={{ width, height }}
             contentFit="cover"
             transition={250}
-            alt={`Foto ${i + 1} de ${tour.name}`}
+            alt={tr('Foto {n} de {name}', { n: i + 1, name: tour.name })}
           />
         ))}
       </ScrollView>
       <View style={styles.controls}>
         {wide && (
-          <IconButton name="chevron-left" label="Foto anterior" back={colors.white} disabled={index === 0} onPress={() => goTo(index - 1)} />
+          <IconButton name="chevron-left" label={tr('Foto anterior')} back={colors.surface} disabled={index === 0} onPress={() => goTo(index - 1)} />
         )}
         <View style={styles.count}>
           <T variant="small" color="white">{index + 1} / {photos.length}</T>
         </View>
         {wide && (
-          <IconButton name="chevron-right" label="Foto siguiente" back={colors.white} disabled={index === photos.length - 1} onPress={() => goTo(index + 1)} />
+          <IconButton name="chevron-right" label={tr('Foto siguiente')} back={colors.surface} disabled={index === photos.length - 1} onPress={() => goTo(index + 1)} />
         )}
       </View>
     </View>
@@ -70,6 +72,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(14, 42, 51, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
 });

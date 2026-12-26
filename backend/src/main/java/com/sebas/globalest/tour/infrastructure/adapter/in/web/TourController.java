@@ -5,6 +5,7 @@ import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourAuthor;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
@@ -18,6 +19,7 @@ import com.sebas.globalest.tour.domain.port.in.ManageTourOccurrencesUseCase;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.CreateOccurrenceRequestDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.NearbyTourResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.OccurrenceResponseDto;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourMapResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourRequestDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourResponseDto;
 import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
@@ -124,13 +126,13 @@ public class TourController {
         var query = new GeoRadiusQuery(new GeoLocation(lat, lon), radiusMeters);
         var filter = TourSearchFilter.parse(q, category, null);
         List<TourWithDistance> items = findToursByRegionUseCase.findNearby(query, filter, limit);
-        Map<UUID, String> usernames = items.isEmpty()
+        Map<UUID, TourAuthor> authors = items.isEmpty()
                 ? Map.of()
-                : findToursByRegionUseCase.resolveAuthorUsernames(
+                : findToursByRegionUseCase.resolveAuthors(
                         items.stream().map(item -> item.tour().getAuthorId()).distinct().toList()
                 );
         List<NearbyTourResponseDto> response = items.stream()
-                .map(item -> NearbyTourResponseDto.from(item, usernames.get(item.tour().getAuthorId())))
+                .map(item -> NearbyTourResponseDto.from(item, authors.get(item.tour().getAuthorId())))
                 .toList();
         return ResponseEntity.ok(response);
     }
@@ -158,6 +160,29 @@ public class TourController {
         var filter = TourSearchFilter.parse(q, category, null);
         List<Tour> tours = findToursByRegionUseCase.findInBoundingBox(box, filter, limit);
         return ResponseEntity.ok(toTourResponses(tours));
+    }
+
+    /**
+     * Los pines del mapa: a diferencia de /bbox y /nearby, devuelve solo los campos que se pintan en
+     * el pin/tarjeta y además el "total" real de la zona. Así la aplicación sabe si ya llegaron todos
+     * los tours y evita volver a preguntar al mover el mapa unos píxeles. No deja cookie de invitado,
+     * porque mover el mapa no equivale a abrir la ficha de un tour.
+     */
+    // findPins, se nutre de GeoBoundingBox, TourSearchFilter, FindToursByRegionUseCase y TourMapResponseDto para enviar (TourMapResponseDto) a -> Clientes HTTP / Frontend (GET /api/v1/tours/map)
+    @GetMapping("/map")
+    public TourMapResponseDto findPins(
+            @RequestParam BigDecimal minLat,
+            @RequestParam BigDecimal minLon,
+            @RequestParam BigDecimal maxLat,
+            @RequestParam BigDecimal maxLon,
+            @RequestParam(defaultValue = "200") int limit,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category
+    ) {
+        var box = new GeoBoundingBox(minLat, minLon, maxLat, maxLon);
+        return TourMapResponseDto.from(
+                findToursByRegionUseCase.findPins(box, TourSearchFilter.parse(q, category, null), limit)
+        );
     }
 
     /**
@@ -232,9 +257,9 @@ public class TourController {
     ) {
         ViewerId viewer = GuestViewerSupport.resolveOrCreateViewer(jwt, guestCookie, httpRequest, httpResponse);
         Tour tour = getTourDetailUseCase.getById(id, viewer);
-        String authorUsername = findToursByRegionUseCase.resolveAuthorUsernames(List.of(tour.getAuthorId()))
+        TourAuthor author = findToursByRegionUseCase.resolveAuthors(List.of(tour.getAuthorId()))
                 .get(tour.getAuthorId());
-        return ResponseEntity.ok(TourResponseDto.from(tour, authorUsername));
+        return ResponseEntity.ok(TourResponseDto.from(tour, author));
     }
 
     /**
@@ -269,17 +294,17 @@ public class TourController {
     }
 
     /**
-     * Convierte los tours en JSON y les añade el nombre de su autor.
+     * Convierte los tours en JSON y les añade el nombre y la foto de su autor.
      */
     private List<TourResponseDto> toTourResponses(List<Tour> tours) {
         if (tours.isEmpty()) {
             return List.of();
         }
-        Map<UUID, String> usernames = findToursByRegionUseCase.resolveAuthorUsernames(
+        Map<UUID, TourAuthor> authors = findToursByRegionUseCase.resolveAuthors(
                 tours.stream().map(Tour::getAuthorId).distinct().toList()
         );
         return tours.stream()
-                .map(tour -> TourResponseDto.from(tour, usernames.get(tour.getAuthorId())))
+                .map(tour -> TourResponseDto.from(tour, authors.get(tour.getAuthorId())))
                 .toList();
     }
 

@@ -1,5 +1,4 @@
-import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { colors, radius } from '../theme';
 
 const pulse = {
@@ -11,19 +10,10 @@ const pulse = {
 
 /** Bloque gris que late: ocupa el sitio de algo que todavía se está descargando. */
 export function Skeleton({ style }) {
+  const reducedMotion = useReducedMotion();
   return (
     <Animated.View
-      style={[{ backgroundColor: colors.mist, borderRadius: radius.sm }, pulse, style]}
+      style={[{ backgroundColor: colors.mist, borderRadius: radius.sm }, !reducedMotion && pulse, style]}
     />
-  );
-}
-
-export function CardSkeleton() {
-  return (
-    <View style={{ gap: 10 }} aria-hidden>
-      <Skeleton style={{ aspectRatio: 4 / 3, borderRadius: radius.lg }} />
-      <Skeleton style={{ height: 20, width: '80%' }} />
-      <Skeleton style={{ height: 16, width: '50%' }} />
-    </View>
   );
 }

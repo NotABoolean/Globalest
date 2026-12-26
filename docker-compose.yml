@@ -17,14 +17,14 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4-alpine
     container_name: redis_cache
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-change-this-redis-password}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     command:
       - "redis-server"
       - "--requirepass"
-      - "${REDIS_PASSWORD:-change-this-redis-password}"
+      - "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
       - "--maxmemory"
       - "256mb"
       - "--maxmemory-policy"
@@ -32,7 +32,7 @@ services:
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -45,7 +45,7 @@ services:
         condition: service_healthy
     environment:
       REDIS_ADDR: redis://redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-change-this-redis-password}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     # Sin puertos expuestos al host: solo accesible por Prometheus en la red interna de Docker
 
   prometheus:
@@ -66,7 +66,7 @@ services:
       - "printf '%s' \"$METRICS_SCRAPE_TOKEN\" > /tmp/metrics_scrape_token && exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.retention.time=15d"
 
   grafana:
-    image: grafana/grafana-oss:11.5.2
+    image: grafana/grafana-oss:11.5.6
     container_name: globalest_grafana
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"

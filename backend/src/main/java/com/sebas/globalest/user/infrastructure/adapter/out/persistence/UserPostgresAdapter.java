@@ -1,18 +1,21 @@
 package com.sebas.globalest.user.infrastructure.adapter.out.persistence;
 
+import com.sebas.globalest.shared.infrastructure.persistence.ConstraintViolationTranslator;
 import com.sebas.globalest.user.domain.exception.DuplicateCompanyNameException;
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
+import com.sebas.globalest.user.domain.exception.UserNotFoundException;
 import com.sebas.globalest.user.domain.model.Email;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.domain.port.out.UserRepository;
+import com.sebas.globalest.user.infrastructure.adapter.out.persistence.entity.UserJpaEntity;
 import com.sebas.globalest.user.infrastructure.adapter.out.persistence.mapper.UserPersistenceMapper;
 import com.sebas.globalest.user.infrastructure.adapter.out.persistence.repository.SpringDataUserRepository;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -63,69 +66,38 @@ public class UserPostgresAdapter implements UserRepository {
 
     // save, se nutre de User, UserPersistenceMapper y SpringDataUserRepository para enviar (User) a -> RegisterUserService (vía UserRepository)
     @Override
+    @Transactional
     public User save(User user) {
+        return saveNow(UserPersistenceMapper.toEntity(user), user);
+    }
+
+    // update, se nutre de User, UserPersistenceMapper y SpringDataUserRepository para enviar (User) a -> UpdateProfileService, ChangePasswordService y ProfilePhotoService (vía UserRepository)
+    @Override
+    @Transactional
+    public User update(User user) {
+        UserJpaEntity stored = springDataUserRepository.findById(user.getId())
+                .orElseThrow(() -> new UserNotFoundException("Usuario no encontrado."));
+        stored.copyEditableFrom(UserPersistenceMapper.toEntity(user));
+        return saveNow(stored, user);
+    }
+
+    private User saveNow(UserJpaEntity entity, User user) {
         try {
-            // saveAndFlush manda el INSERT ahora mismo. Con save a secas, el error de "repetido"
+            // saveAndFlush manda el cambio ahora mismo. Con save a secas, el error de "repetido"
             // podría saltar más tarde, fuera de este try.
-            var savedEntity = springDataUserRepository.saveAndFlush(UserPersistenceMapper.toEntity(user));
-            return UserPersistenceMapper.toDomain(savedEntity);
+            return UserPersistenceMapper.toDomain(springDataUserRepository.saveAndFlush(entity));
         } catch (DataIntegrityViolationException ex) {
-            throw translateConstraintViolation(ex, user);
+            throw ConstraintViolationTranslator.translate(ex, Map.of(
+                    UK_USERS_EMAIL, () -> new DuplicateEmailException(
+                            "Ya existe un usuario registrado con el correo: " + user.getEmail().value()
+                    ),
+                    UK_USERS_USERNAME, () -> new DuplicateUsernameException(
+                            "Ya existe un usuario registrado con el nombre de usuario: " + user.getUsername()
+                    ),
+                    UK_USERS_COMPANY_NAME, () -> new DuplicateCompanyNameException(
+                            "Ya existe una empresa registrada con el nombre: " + user.getCompanyName()
+                    )
+            ));
         }
-    }
-
-    /**
-     * Convierte el error técnico de PostgreSQL en uno con significado, como "ese correo ya existe".
-     * Busca el nombre de la restricción en la cadena de errores y, si no aparece, en el texto del
-     * mensaje. Si no lo reconoce, devuelve el error original sin ocultarlo.
-     */
-    // translateConstraintViolation, se nutre de DataIntegrityViolationException (ConstraintViolationException), User y matchConstraint para enviar (RuntimeException) a -> UserPostgresAdapter.save
-    private RuntimeException translateConstraintViolation(DataIntegrityViolationException ex, User user) {
-        Throwable current = ex;
-        while (current != null) {
-            if (current instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
-                var matched = matchConstraint(cve.getConstraintName(), user);
-                if (matched != null) {
-                    return matched;
-                }
-            }
-            current = current.getCause();
-        }
-
-        Throwable rootCause = ex.getMostSpecificCause();
-        String message = rootCause.getMessage();
-        if (message != null) {
-            var matched = matchConstraint(message, user);
-            if (matched != null) {
-                return matched;
-            }
-        }
-
-        return ex;
-    }
-
-    /**
-     * Mira qué restricción saltó y devuelve su excepción. Devuelve null si no es ninguna de las
-     * conocidas.
-     */
-    // matchConstraint, se nutre de String, User y UK_USERS_EMAIL/UK_USERS_USERNAME/UK_USERS_COMPANY_NAME para enviar (RuntimeException) a -> UserPostgresAdapter.translateConstraintViolation
-    private RuntimeException matchConstraint(String text, User user) {
-        String normalized = text.toLowerCase(Locale.ROOT);
-        if (normalized.contains(UK_USERS_EMAIL)) {
-            return new DuplicateEmailException(
-                    "Ya existe un usuario registrado con el correo: " + user.getEmail().value()
-            );
-        }
-        if (normalized.contains(UK_USERS_USERNAME)) {
-            return new DuplicateUsernameException(
-                    "Ya existe un usuario registrado con el nombre de usuario: " + user.getUsername()
-            );
-        }
-        if (normalized.contains(UK_USERS_COMPANY_NAME)) {
-            return new DuplicateCompanyNameException(
-                    "Ya existe una empresa registrada con el nombre: " + user.getCompanyName()
-            );
-        }
-        return null;
     }
 }

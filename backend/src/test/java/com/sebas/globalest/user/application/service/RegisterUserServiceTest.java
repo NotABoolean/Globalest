@@ -2,6 +2,7 @@ package com.sebas.globalest.user.application.service;
 
 import com.sebas.globalest.user.domain.exception.DuplicateEmailException;
 import com.sebas.globalest.user.domain.exception.DuplicateUsernameException;
+import com.sebas.globalest.user.domain.exception.WeakPasswordException;
 import com.sebas.globalest.user.domain.model.Email;
 import com.sebas.globalest.user.domain.model.Password;
 import com.sebas.globalest.user.domain.model.PasswordHash;
@@ -173,6 +174,26 @@ class RegisterUserServiceTest {
         assertThatThrownBy(() -> registerUserService.register(command))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nombre de la empresa");
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Debe rechazar contraseñas comunes o iguales al usuario/email sin llamar a Argon2 ni BD")
+    void shouldRejectWeakPasswordsBeforeHashing() {
+        var common = new RegisterUserCommand(
+                "sebas_travel", "Sebastián", "Tovar", null,
+                new Email("sebas@globalest.com"), new Password("12345678"), Role.TRAVELER, null
+        );
+        var sameAsUser = new RegisterUserCommand(
+                "sebas_travel", "Sebastián", "Tovar", null,
+                new Email("sebas@globalest.com"), new Password("sebas_travel"), Role.TRAVELER, null
+        );
+
+        assertThatThrownBy(() -> registerUserService.register(common))
+                .isInstanceOf(WeakPasswordException.class);
+        assertThatThrownBy(() -> registerUserService.register(sameAsUser))
+                .isInstanceOf(WeakPasswordException.class);
+        verify(passwordHasher, never()).hash(any());
         verify(userRepository, never()).save(any(User.class));
     }
 }

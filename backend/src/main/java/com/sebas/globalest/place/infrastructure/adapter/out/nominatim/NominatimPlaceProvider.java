@@ -50,6 +50,12 @@ public class NominatimPlaceProvider implements PlaceProvider {
 
     @Override
     public Optional<Place> lookUp(String query) {
+        return lookUp(query, "es");
+    }
+
+    @Override
+    public Optional<Place> lookUp(String query, String language) {
+        String lang = (language == null || language.isBlank()) ? "es" : language;
         try {
             List<Hit> hits = client.get()
                     .uri(uri -> uri
@@ -57,6 +63,7 @@ public class NominatimPlaceProvider implements PlaceProvider {
                             .queryParam("format", "jsonv2")
                             .queryParam("limit", 1)
                             .build(query))
+                    .header(HttpHeaders.ACCEPT_LANGUAGE, lang)
                     .retrieve()
                     .body(new ParameterizedTypeReference<List<Hit>>() {
                     });
@@ -69,13 +76,23 @@ public class NominatimPlaceProvider implements PlaceProvider {
 
     /**
      * Un resultado de Nominatim. boundingbox es el recuadro que ocupa el lugar: sur, norte, oeste y este.
+     * Calcula el radio con el mayor entre alto (latitud) y ancho (longitud corregida por el coseno).
      */
     private record Hit(String name, double lat, double lon, List<Double> boundingbox) {
 
         Place toPlace(String query) {
-            double radius = boundingbox == null || boundingbox.size() < 2
-                    ? Place.MIN_RADIUS_METERS
-                    : (boundingbox.get(1) - boundingbox.get(0)) / 2 * METERS_PER_LATITUDE_DEGREE;
+            double radius;
+            if (boundingbox == null || boundingbox.size() < 2) {
+                radius = Place.MIN_RADIUS_METERS;
+            } else {
+                double latRadius = Math.abs(boundingbox.get(1) - boundingbox.get(0)) / 2 * METERS_PER_LATITUDE_DEGREE;
+                double lonRadius = boundingbox.size() >= 4
+                        ? Math.abs(boundingbox.get(3) - boundingbox.get(2)) / 2
+                                * METERS_PER_LATITUDE_DEGREE
+                                * Math.max(0.1, Math.cos(Math.toRadians(lat)))
+                        : 0.0;
+                radius = Math.max(latRadius, lonRadius);
+            }
             return new Place(name == null || name.isBlank() ? query : name, lat, lon, radius);
         }
     }

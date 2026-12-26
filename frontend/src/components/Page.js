@@ -10,7 +10,7 @@ export default function Page({ children, width = MAX_WIDTH, refreshControl, scro
     <ScrollView
       ref={scrollRef}
       // El margen de arriba va fuera del desplazamiento: nada pasa por debajo de la hora del móvil.
-      style={{ flex: 1, marginTop: wide ? 0 : insets.top, backgroundColor: colors.white }}
+      style={{ flex: 1, marginTop: wide ? 0 : insets.top, backgroundColor: colors.page }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       refreshControl={refreshControl}

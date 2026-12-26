@@ -1,13 +1,13 @@
 package com.sebas.globalest.tour.application.service;
 
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.exception.TourOwnershipRequiredException;
 import com.sebas.globalest.tour.domain.model.Tour;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 import com.sebas.globalest.tour.domain.port.in.ManageTourOccurrencesUseCase;
 import com.sebas.globalest.tour.domain.port.out.TimeZoneResolver;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,8 +45,9 @@ public class ManageTourOccurrencesService implements ManageTourOccurrencesUseCas
         this.clock = clock;
     }
 
+    // Sin @Transactional en todo el método: así timeZoneResolver.zoneAt() (Timeshape ~200 MB si está
+    // frío) nunca retiene una conexión HikariCP durante segundos.
     @Override
-    @Transactional
     public TourOccurrence addOccurrence(
             UUID tourId,
             UUID requesterId,
@@ -62,9 +63,11 @@ public class ManageTourOccurrencesService implements ManageTourOccurrencesUseCas
                 .orElseThrow(() -> new TourNotFoundException(tourId));
 
         if (!tour.getAuthorId().equals(requesterId)) {
-            throw new AccessDeniedException("Solo el autor del tour puede añadir horarios.");
+            throw new TourOwnershipRequiredException("Solo el autor del tour puede añadir horarios.");
         }
 
+        // La zona horaria se deduce sola a partir del punto de encuentro del tour con Timeshape,
+        // así el autor no puede equivocarse al elegirla a mano.
         TourOccurrence occurrence = TourOccurrence.create(
                 tourId,
                 date,
@@ -81,9 +84,11 @@ public class ManageTourOccurrencesService implements ManageTourOccurrencesUseCas
     @Transactional(readOnly = true)
     public List<TourOccurrenceAvailability> listOccurrences(UUID tourId) {
         Objects.requireNonNull(tourId, "El identificador del tour es obligatorio.");
-        if (tourRepository.findById(tourId).isEmpty()) {
+        if (!tourRepository.existsById(tourId)) {
             throw new TourNotFoundException(tourId);
         }
+        // Se piden las plazas reservadas de todas las salidas del tour en una sola consulta para
+        // evitar una consulta por fecha (N+1) y calcular el cupo libre de cada una.
         Map<UUID, Integer> reserved = tourRepository.countReservedSeatsByOccurrence(tourId);
         return tourRepository.findOccurrencesByTourId(tourId).stream()
                 .map(o -> new TourOccurrenceAvailability(o, reserved.getOrDefault(o.id(), 0)))

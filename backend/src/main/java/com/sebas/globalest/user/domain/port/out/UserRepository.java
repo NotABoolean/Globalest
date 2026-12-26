@@ -23,4 +23,10 @@ public interface UserRepository {
      * DuplicateCompanyNameException si ese dato ya pertenece a otra cuenta.
      */
     User save(User user);
+
+    /**
+     * Cambia los datos de un usuario que ya existe. Lanza UserNotFoundException si no está, y las mismas
+     * excepciones "Duplicate..." que save.
+     */
+    User update(User user);
 }

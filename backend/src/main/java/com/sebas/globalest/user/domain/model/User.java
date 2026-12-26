@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Qué es: un usuario de Globalest, con sus datos y sus reglas.
@@ -19,22 +20,25 @@ import java.util.UUID;
  */
 public class User {
     public static final int MAX_COMPANY_NAME_LENGTH = 150;
+    // La foto es el nombre de un archivo nuestro, nunca una dirección de otra web.
+    private static final Pattern PHOTO_FILENAME = Pattern.compile("^[0-9a-f-]{36}\\.(png|jpg)$");
 
     private final UUID id;
-    private String username;
-    private String firstName;
-    private String lastName;
-    private String secondLastName;
-    private Email email;
-    private PasswordHash passwordHash;
-    private Role role;
-    private String companyName;
+    private final String username;
+    private final String firstName;
+    private final String lastName;
+    private final String secondLastName;
+    private final Email email;
+    private final PasswordHash passwordHash;
+    private final Role role;
+    private final String companyName;
+    private final String photo;
     private final Instant createdOn;
-    private Instant updatedOn;
+    private final Instant updatedOn;
 
     public User(UUID id, String username, String firstName,
                 String lastName, String secondLastName, Email email,
-                PasswordHash passwordHash, Role role, String companyName,
+                PasswordHash passwordHash, Role role, String companyName, String photo,
                 Instant createdOn, Instant updatedOn) {
 
         if (id == null ||
@@ -48,6 +52,9 @@ public class User {
                 updatedOn == null) {
             throw new IllegalArgumentException("Los campos obligatorios del usuario no pueden ser nulos ni estar vacíos.");
         }
+        if (photo != null && !PHOTO_FILENAME.matcher(photo).matches()) {
+            throw new IllegalArgumentException("La foto de perfil no es válida.");
+        }
 
         this.id = id;
         this.username = username.strip();
@@ -58,6 +65,7 @@ public class User {
         this.passwordHash = passwordHash;
         this.role = role;
         this.companyName = normalizeCompanyName(role, companyName);
+        this.photo = photo;
         this.createdOn = createdOn;
         this.updatedOn = updatedOn;
     }
@@ -136,9 +144,39 @@ public class User {
                 passwordHash,
                 role,
                 companyName,
+                null,
                 now,
                 now
         );
+    }
+
+    /**
+     * El mismo usuario con otros datos. Devuelve uno nuevo en vez de cambiar este: así vuelve a pasar por
+     * el constructor y se le aplican las mismas reglas que al registrarse.
+     */
+    // withProfile, se nutre de los datos editables, Email e Instant para enviar (User) a -> UpdateProfileService
+    public User withProfile(String username, String firstName, String lastName, String secondLastName,
+                            Email email, String companyName, Instant now) {
+        return new User(id, username, firstName, lastName, secondLastName, email, passwordHash, role,
+                companyName, photo, createdOn, now);
+    }
+
+    /**
+     * El mismo usuario con otra contraseña. Solo acepta un hash, así que aquí nunca entra la real.
+     */
+    // withPassword, se nutre de PasswordHash e Instant para enviar (User) a -> ChangePasswordService
+    public User withPassword(PasswordHash passwordHash, Instant now) {
+        return new User(id, username, firstName, lastName, secondLastName, email, passwordHash, role,
+                companyName, photo, createdOn, now);
+    }
+
+    /**
+     * El mismo usuario con otra foto, o sin ella si es null.
+     */
+    // withPhoto, se nutre de String (nombre de archivo) e Instant para enviar (User) a -> ProfilePhotoService
+    public User withPhoto(String photo, Instant now) {
+        return new User(id, username, firstName, lastName, secondLastName, email, passwordHash, role,
+                companyName, photo, createdOn, now);
     }
 
     public UUID getId() {
@@ -177,31 +215,16 @@ public class User {
         return companyName;
     }
 
+    public String getPhoto() {
+        return photo;
+    }
+
     public Instant getCreatedOn() {
         return createdOn;
     }
 
     public Instant getUpdatedOn() {
         return updatedOn;
-    }
-
-    /**
-     * Cambia el correo. La validación la hace Email al crearse.
-     */
-    // changeEmail, se nutre de String (rawEmail) y Email para enviar (void / muta this.email) a -> consumidores del dominio User (verificado en UserTest)
-    public void changeEmail(String rawEmail) {
-        this.email = new Email(rawEmail);
-    }
-
-    /**
-     * Cambia la contraseña. Solo acepta un hash, así que aquí nunca entra la contraseña real.
-     */
-    // changePassword, se nutre de PasswordHash para enviar (void / muta this.passwordHash) a -> consumidores del dominio User (método de actualización de contraseña)
-    public void changePassword(PasswordHash passwordHash) {
-        if (passwordHash == null) {
-            throw new IllegalArgumentException("El hash de la contraseña no puede ser nulo.");
-        }
-        this.passwordHash = passwordHash;
     }
 
     /**

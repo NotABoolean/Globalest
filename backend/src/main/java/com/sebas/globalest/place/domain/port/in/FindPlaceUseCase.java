@@ -9,4 +9,8 @@ import com.sebas.globalest.place.domain.model.Place;
  */
 public interface FindPlaceUseCase {
     Place find(String text);
+
+    default Place find(String text, String language) {
+        return find(text);
+    }
 }

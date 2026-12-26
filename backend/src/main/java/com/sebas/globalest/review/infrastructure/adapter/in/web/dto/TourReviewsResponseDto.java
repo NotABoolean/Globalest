@@ -18,7 +18,9 @@ public record TourReviewsResponseDto(
         return new TourReviewsResponseDto(
                 summary.averageRating(),
                 summary.totalReviews(),
-                summary.reviews().stream().map(ReviewResponseDto::from).toList()
+                summary.reviews().stream()
+                        .map(review -> ReviewResponseDto.from(review, summary.authors().get(review.userId())))
+                        .toList()
         );
     }
 }

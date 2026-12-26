@@ -1,5 +1,62 @@
 # Changelog
 
+## 2026-12-26 — Del globo al mapa (sin commit todavía)
+
+### Copias reducidas de las fotos
+- **Archivos:** `PhotoSize.java`, `ImageSanitizer.java`, `TourMediaController.java`, `frontend/src/api.js`, `TourCard.js`, `Gallery.js`
+- **Por qué:** Hasta ahora cada tarjeta descargaba la foto original, de hasta 5 MB. Al subirla se crean dos copias JPG, `mini` (256 px, cuadrada) y `media` (1200 px), que se piden con `?size=mini` o `?size=media`. Si no existe la copia, porque la foto es antigua o ya era pequeña, se sirve la original.
+
+### Consulta ligera para los pines: `GET /api/v1/tours/map`
+- **Archivos:** `TourPin.java`, `TourPins.java`, `TourMapResponseDto.java`, `FindToursByRegionService.java`, `TourPostgresAdapter.java`, `TourController.java`
+- **Por qué:** `/bbox` devolvía tours enteros y hacía varias consultas. Esta trae solo lo que se dibuja, en una consulta, hasta 300 tours, y dice cuántos hay en total: si han llegado todos, la aplicación no vuelve a preguntar al mover el mapa. Con texto se filtra en Java sobre 200 tours como mucho, igual que en las demás búsquedas.
+
+### MapLibre en lugar de Leaflet, y el mapa como pantalla de Explorar
+- **Archivos:** `frontend/src/map/` (`mapPage.js`, `mapStyle.js`, `useMapTours.js`, `box.js`), `MapSearch.js`, `src/app/(tabs)/index.js`; se eliminan `leafletPage.js` y `SearchBar.js`
+- **Por qué:** El globo se convierte en mapa al acercarse, y con el zoom aparecen más tours y más filtros. Se usa también en las rutas y en el editor, para no mantener dos librerías. Las teselas pasan de OpenStreetMap, que puede bloquear sin avisar, a OpenFreeMap, que permite uso comercial pero no garantiza el servicio.
+- **Lo que se paga:** la librería pesa 277 KB en vez de 43, y el nivel de calles más detallado solo se descarga en las rutas.
+
+### Granate, logo «La salida» e iconos nuevos
+- **Archivos:** `frontend/src/theme.js`, `Logo.js`, `TourCard.js`, `NavBar.js`, `frontend/app.json`, `frontend/assets/`, `marca/`
+- **Por qué:** El naranja pasa a granate (`#7B1126`) sobre blanco y negro, y solo en lo que importa: el punto del logo, los pines, las rutas y la acción principal. Es mucho más oscuro que el naranja, así que los números que iban en negro sobre el color de marca pasan a blanco. El logo se dibuja con trazos, sin descargar otra letra, y se deja de cargar la variante ExtraBold, que solo usaba el logo anterior.
+
+### Cielo de estrellas y modo oscuro
+- **Archivos:** `frontend/src/map/skyScript.js`, `mapPage.js`, `mapStyle.js`, `frontend/src/theme.js`, `app.json` y las pantallas que fijaban blanco o negro
+- **Por qué:** El globo flotaba en un blanco vacío. Ahora detrás hay un cielo que se mueve al girarlo, con la Osa Mayor, Casiopea, Orión y la Cruz del Sur en su forma real; las demás estrellas son inventadas. Es de noche en los dos modos: unas estrellas negras sobre blanco parecían motas de polvo.
+- **Modo oscuro:** sigue al móvil o al navegador. `colors.white` queda solo para lo que es blanco siempre; los fondos usan `page` y `surface`. En oscuro el granate sube de tono, porque `#7B1126` no se distingue sobre negro.
+- **Límite conocido:** el modo se mira al abrir la aplicación. Si se cambia mientras está abierta, se nota al volver a abrirla.
+
+### Pantalla de arranque y modo oscuro en Android
+- **Archivos:** `frontend/package.json`, `app.json`, `src/app/_layout.js`, `assets/splash-icon.png`, `public/index.html`
+- **Por qué:** Dos dependencias de Expo. `expo-splash-screen` pone el logo sobre el color del cielo (`#060607`) hasta que la letra está lista; antes había un hueco vacío. Es igual en claro y en oscuro porque lo primero que se ve después es el globo, y en los dos modos es de noche. `expo-system-ui` hace que Android siga el modo del móvil y pinta el fondo de detrás de las pantallas, que por defecto es blanco.
+- **En la web:** Expo solo usa `src/app/+html.js` cuando exporta páginas estáticas, y aquí se exporta una sola (`"output": "single"`). El idioma y el fondo oscuro que declaraba no llegaban al navegador. Ahora el idioma sale de `web.lang` y el fondo, de `public/index.html`.
+- **Límite conocido:** Expo Go enseña su propia pantalla de arranque. Esto se ve en una app compilada, y todavía no se ha compilado ninguna.
+
+### Panel de tours sin botón del globo ni hueco inferior
+- **Archivos:** `MobileTourSheet.js`, `sheetSnap.js`, `src/app/(tabs)/index.js`
+- **Por qué:** El logo ya vuelve a la vista inicial, así que el botón del globo sobraba. El panel tenía una altura fija mayor que sus tarjetas; ahora se ajusta a su contenido, también con letra grande.
+
+### Varias fotos por tour a pantalla completa
+- **Archivos:** `MobileTourSheet.js`, `tourCache.js`
+- **Por qué:** Si el tour tiene más de una foto, se pasan deslizando hacia la izquierda, con puntos que indican cuál se ve. `/tours/map` sigue trayendo solo la portada para no pesar más: el resto se pide a la ficha solo para el tour que se ve y sus vecinos.
+
+### 20 tours de ejemplo en ciudades populares
+- **Archivos:** `DevDataSeeder.java`
+- **Por qué:** Faltaban ciudades muy buscadas, como Barcelona, Roma o Nueva York. Son datos de desarrollo: se cargan con `.\dev.cmd seed`, que no duplica los que ya existen.
+
+### Perfil, foto y ajustes
+- **Archivos (backend):** `user/` (`UpdateProfileService`, `ChangePasswordService`, `ProfilePhotoService`, `UserController`), `V13__add_users_photo.sql`, módulo nuevo `media/`, `TourAuthor.java`, `ReviewAuthor.java`, `RedisRefreshTokenStore.java`
+- **Archivos (frontend):** `components/Settings.js`, `Avatar.js`, `NavBar.js`, `src/app/ajustes.js`, `perfil.js`, `informacion.js`
+- **Por qué:** Se puede poner foto, cambiar los datos y la contraseña, y elegir tema e idioma. En el ordenador sale todo al pulsar el botón del menú; en el móvil, en una pantalla con la misma lista.
+- **Seguridad:** Cambiar el correo pide la contraseña, porque es la llave de la cuenta. Cambiar la contraseña cierra todas las sesiones. La foto se borra del disco al quitarla, y su nombre lo pone el servidor: si lo eligiera el cliente, alguien podría borrar la foto de otro.
+- **Módulo `media`:** Guardar y limpiar fotos estaba dentro de `tour`. Como `tour` ya depende de `user`, usarlo desde `user` habría creado un ciclo entre módulos.
+- **La foto es pública:** sale en las fichas y en las opiniones, que ahora llevan también el nombre de usuario. Antes eran anónimas.
+
+### Tema e idioma a elegir
+- **Archivos:** `frontend/src/prefs.js`, `restart.js`, `i18n/`, `theme.js`, `public/index.html` y todas las pantallas con texto
+- **Por qué:** Español, catalán e inglés. Los textos se escriben en español dentro de `tr()` y ese texto es la clave de su traducción, así que el código se sigue leyendo igual. `i18n.test.js` falla si a un texto le falta traducción. No hace falta ninguna librería nueva.
+- **Cómo se aplica:** El tema y el idioma se leen al arrancar, y al cambiarlos la aplicación se recarga. La alternativa era rehacer los estilos de todas las pantallas.
+- **Límite conocido:** Los tours y las opiniones se quedan en el idioma en que se escribieron. En el iPhone, los permisos del sistema siguen saliendo en español.
+
 ## 2026-12-20 — Rama `perf/concurrency-and-k6-load-tests`
 
 ### Virtual Threads (Java 25) y ajuste de HikariCP / Tomcat

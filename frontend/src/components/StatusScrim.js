@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../theme';
+import { colors, isDark } from '../theme';
 
 /**
  * Cuida la franja del móvil donde salen la hora y la batería. Mientras se ve la cabecera, el contenido
@@ -20,7 +20,7 @@ export default function StatusScrim({ past, darkHeader }) {
   const insets = useSafeAreaInsets();
   return (
     <>
-      <StatusBar style={darkHeader && !past ? 'light' : 'dark'} />
+      <StatusBar style={isDark || (darkHeader && !past) ? 'light' : 'dark'} />
       {past && (
         <View
           style={{
@@ -29,7 +29,7 @@ export default function StatusScrim({ past, darkHeader }) {
             left: 0,
             right: 0,
             height: insets.top,
-            backgroundColor: colors.white,
+            backgroundColor: colors.page,
           }}
         />
       )}

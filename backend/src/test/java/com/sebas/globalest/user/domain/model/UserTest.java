@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Instant;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,14 +15,50 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UserTest {
 
+    private static final Instant LATER = Instant.parse("2026-12-26T10:00:00Z");
+    private static final String PHOTO = "0193f0a0-0000-7000-8000-000000000001.jpg";
+
     @Test
-    @DisplayName("Debe permitir cambiar el email del usuario")
-    void shouldChangeUserEmail() {
+    @DisplayName("Cambiar el perfil conserva lo que no se edita y actualiza la fecha")
+    void shouldChangeProfileKeepingTheRest() {
+        var user = UserTestDataBuilder.aUser().withPhoto(PHOTO).build();
+
+        var updated = user.withProfile(
+                "nuevo", "Ana", "Ruiz", " ", new Email("nuevo@globalest.com"), null, LATER
+        );
+
+        assertThat(updated.getUsername()).isEqualTo("nuevo");
+        assertThat(updated.getSecondLastName()).isNull();
+        assertThat(updated.getEmail()).isEqualTo(new Email("nuevo@globalest.com"));
+        assertThat(updated.getPhoto()).isEqualTo(PHOTO);
+        assertThat(updated.getPasswordHash()).isEqualTo(user.getPasswordHash());
+        assertThat(updated.getCreatedOn()).isEqualTo(user.getCreatedOn());
+        assertThat(updated.getUpdatedOn()).isEqualTo(LATER);
+    }
+
+    @Test
+    @DisplayName("Cambiar el perfil aplica las mismas reglas que el registro")
+    void shouldApplyDomainRulesWhenChangingProfile() {
+        var traveler = UserTestDataBuilder.aUser().build();
+        var company = UserTestDataBuilder.aUser().asCompany("Llama").build();
+        var email = new Email("nuevo@globalest.com");
+
+        assertThatThrownBy(() -> traveler.withProfile(" ", "Ana", "Ruiz", null, email, null, LATER))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> traveler.withProfile("ana", "Ana", "Ruiz", null, email, "Mi empresa", LATER))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> company.withProfile("ana", "Ana", "Ruiz", null, email, null, LATER))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://otra.web/foto.jpg", "../../.env", "foto.jpg", "0193f0a0-0000-7000-8000-000000000001.svg", ""})
+    @DisplayName("La foto solo puede ser el nombre de un archivo nuestro")
+    void shouldRejectPhotosThatAreNotOurs(String photo) {
         var user = UserTestDataBuilder.aUser().build();
 
-        user.changeEmail("nuevo@globalest.com");
-
-        assertThat(user.getEmail()).isEqualTo(new Email("nuevo@globalest.com"));
+        assertThatThrownBy(() -> user.withPhoto(photo, LATER)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(user.withPhoto(PHOTO, LATER).withPhoto(null, LATER).getPhoto()).isNull();
     }
 
     @Test
@@ -32,13 +70,11 @@ class UserTest {
                 .withUsername("otro_username")
                 .withEmail(new Email("otro@globalest.com"))
                 .build();
-        int initialHashCode = user.hashCode();
 
-        user.changeEmail("nuevo@globalest.com");
+        var updated = user.withProfile("ana", "Ana", "Ruiz", null, new Email("nuevo@globalest.com"), null, LATER);
 
-        assertThat(user).isEqualTo(sameIdUser);
-        assertThat(user.hashCode()).isEqualTo(initialHashCode);
-        assertThat(user.hashCode()).isEqualTo(sameIdUser.hashCode());
+        assertThat(updated).isEqualTo(user).isEqualTo(sameIdUser);
+        assertThat(updated.hashCode()).isEqualTo(user.hashCode()).isEqualTo(sameIdUser.hashCode());
     }
 
     @Test

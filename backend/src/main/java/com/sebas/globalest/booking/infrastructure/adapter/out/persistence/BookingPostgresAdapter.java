@@ -9,8 +9,8 @@ import com.sebas.globalest.booking.domain.port.out.BookingRepository;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity.BookingJpaEntity;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.mapper.BookingPersistenceMapper;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.repository.SpringDataBookingRepository;
+import com.sebas.globalest.shared.infrastructure.persistence.ConstraintViolationTranslator;
 import jakarta.persistence.EntityManager;
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
@@ -21,7 +21,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -197,26 +196,11 @@ public class BookingPostgresAdapter implements BookingRepository {
      * excepción con significado. Cualquier otro error se devuelve tal cual.
      */
     private RuntimeException translateConstraintViolation(DataIntegrityViolationException ex) {
-        Throwable current = ex;
-        while (current != null) {
-            if (current instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
-                if (cve.getConstraintName().toLowerCase(Locale.ROOT).contains(UK_BOOKINGS_USER_IDEMPOTENCY)) {
-                    return new IdempotencyConflictException(
-                            "Ya existe una reserva procesada con esta clave de idempotencia."
-                    );
-                }
-            }
-            current = current.getCause();
-        }
-
-        Throwable rootCause = ex.getMostSpecificCause();
-        String message = rootCause.getMessage();
-        if (message != null && message.toLowerCase(Locale.ROOT).contains(UK_BOOKINGS_USER_IDEMPOTENCY)) {
-            return new IdempotencyConflictException(
-                    "Ya existe una reserva procesada con esta clave de idempotencia."
-            );
-        }
-
-        return ex;
+        return ConstraintViolationTranslator.translate(
+                ex,
+                Map.of(UK_BOOKINGS_USER_IDEMPOTENCY, () -> new IdempotencyConflictException(
+                        "Ya existe una reserva procesada con esta clave de idempotencia."
+                ))
+        );
     }
 }

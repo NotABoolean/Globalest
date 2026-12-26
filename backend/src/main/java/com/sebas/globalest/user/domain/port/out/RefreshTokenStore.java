@@ -29,4 +29,9 @@ public interface RefreshTokenStore {
     }
 
     void revoke(String rawRefreshToken);
+
+    /**
+     * Cierra todas las sesiones de un usuario, en todos sus dispositivos.
+     */
+    void revokeAll(UUID userId);
 }

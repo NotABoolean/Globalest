@@ -21,6 +21,7 @@ public record UserResponseDto(
         String email,
         Role role,
         String companyName,
+        String photo,
         Instant createdOn
 ) {
     // from, se nutre de User para enviar (UserResponseDto) a -> UserController
@@ -34,6 +35,7 @@ public record UserResponseDto(
                 user.getEmail().value(),
                 user.getRole(),
                 user.getCompanyName(),
+                user.getPhoto(),
                 user.getCreatedOn()
         );
     }

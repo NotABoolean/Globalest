@@ -107,6 +107,17 @@ class FindPlaceServiceTest {
     }
 
     @Test
+    @DisplayName("Normaliza tildes y separa caché e idioma cuando llega Accept-Language")
+    void shouldNormalizeAccentsAndPassLanguage() {
+        when(cache.get("malaga", "ca")).thenReturn(Optional.empty());
+        when(turn.await()).thenReturn(true);
+        when(provider.lookUp("malaga", "ca")).thenReturn(Optional.of(MADRID));
+
+        assertThat(service.find("  Málaga ", "ca-ES,ca;q=0.9,en;q=0.8")).isEqualTo(MADRID);
+        verify(cache).put("malaga", "ca", new PlaceLookup(Optional.of(MADRID)));
+    }
+
+    @Test
     @DisplayName("Rechaza más de 100 caracteres")
     void shouldRejectTooLongText() {
         assertThatThrownBy(() -> service.find("a".repeat(101))).isInstanceOf(IllegalArgumentException.class);
