@@ -29,4 +29,15 @@ public interface UserRepository {
      * excepciones "Duplicate..." que save.
      */
     User update(User user);
+
+    /**
+     * Bloquea al usuario hasta que acabe la transacción: nadie puede guardar nada nuevo a su nombre. Lanza
+     * UserNotFoundException si ya no existe.
+     */
+    void lockForDeletion(UUID id);
+
+    /**
+     * Borra al usuario y sus reservas, y deja sin autor sus reseñas. Devuelve su foto de perfil, si tenía.
+     */
+    Optional<String> delete(UUID id);
 }

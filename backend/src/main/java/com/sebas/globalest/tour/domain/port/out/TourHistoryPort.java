@@ -16,4 +16,5 @@ import java.util.UUID;
 public interface TourHistoryPort {
     void recordView(ViewerId viewer, UUID tourId, Instant viewedAt);
     List<UUID> getRecentTourIds(ViewerId viewer, int limit);
+    void forget(ViewerId viewer);
 }

@@ -1,5 +1,6 @@
 package com.sebas.globalest.booking.infrastructure.adapter.in.web;
 
+import com.sebas.globalest.booking.domain.model.BookedTour;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.port.in.CancelBookingUseCase;
 import com.sebas.globalest.booking.domain.port.in.CreateBookingCommand;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -78,8 +80,10 @@ public class BookingController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         UUID userId = extractUserId(jwt);
-        List<BookingResponseDto> response = getMyBookingsUseCase.findByUser(userId, limit).stream()
-                .map(BookingResponseDto::from)
+        List<Booking> bookings = getMyBookingsUseCase.findByUser(userId, limit);
+        Map<UUID, BookedTour> tours = getMyBookingsUseCase.findTours(bookings);
+        List<BookingResponseDto> response = bookings.stream()
+                .map(booking -> BookingResponseDto.from(booking, tours.get(booking.getTourId())))
                 .toList();
         return ResponseEntity.ok(response);
     }

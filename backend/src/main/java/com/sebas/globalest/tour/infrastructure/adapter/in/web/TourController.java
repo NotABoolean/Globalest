@@ -12,6 +12,7 @@ import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.model.ViewerId;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
+import com.sebas.globalest.tour.domain.port.in.DeleteTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
@@ -30,6 +31,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,19 +65,22 @@ public class TourController {
     private final FindToursByRegionUseCase findToursByRegionUseCase;
     private final GetTourHistoryUseCase getTourHistoryUseCase;
     private final ManageTourOccurrencesUseCase manageTourOccurrencesUseCase;
+    private final DeleteTourUseCase deleteTourUseCase;
 
     public TourController(
             CreateTourUseCase createTourUseCase,
             GetTourDetailUseCase getTourDetailUseCase,
             FindToursByRegionUseCase findToursByRegionUseCase,
             GetTourHistoryUseCase getTourHistoryUseCase,
-            ManageTourOccurrencesUseCase manageTourOccurrencesUseCase
+            ManageTourOccurrencesUseCase manageTourOccurrencesUseCase,
+            DeleteTourUseCase deleteTourUseCase
     ) {
         this.createTourUseCase = createTourUseCase;
         this.getTourDetailUseCase = getTourDetailUseCase;
         this.findToursByRegionUseCase = findToursByRegionUseCase;
         this.getTourHistoryUseCase = getTourHistoryUseCase;
         this.manageTourOccurrencesUseCase = manageTourOccurrencesUseCase;
+        this.deleteTourUseCase = deleteTourUseCase;
     }
 
     /**
@@ -260,6 +265,16 @@ public class TourController {
         TourAuthor author = findToursByRegionUseCase.resolveAuthors(List.of(tour.getAuthorId()))
                 .get(tour.getAuthorId());
         return ResponseEntity.ok(TourResponseDto.from(tour, author));
+    }
+
+    /**
+     * Elimina un tour y cancela sus reservas próximas. Solo puede hacerlo su autor.
+     */
+    // delete, se nutre de Jwt y DeleteTourUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (DELETE /api/v1/tours/{id})
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        deleteTourUseCase.delete(id, extractUserId(jwt));
+        return ResponseEntity.noContent().build();
     }
 
     /**

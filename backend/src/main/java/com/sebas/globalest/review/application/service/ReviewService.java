@@ -73,9 +73,11 @@ public class ReviewService implements ReviewUseCase {
                 ? List.of()
                 : reviewRepository.findByTourIdOrderByCreatedAtDesc(tourId, limit);
 
-        Map<UUID, ReviewAuthor> authors = reviews.isEmpty()
+        // Las reseñas de cuentas eliminadas no tienen autor.
+        List<UUID> authorIds = reviews.stream().map(Review::userId).filter(Objects::nonNull).toList();
+        Map<UUID, ReviewAuthor> authors = authorIds.isEmpty()
                 ? Map.of()
-                : reviewRepository.findAuthorsByIds(reviews.stream().map(Review::userId).toList());
+                : reviewRepository.findAuthorsByIds(authorIds);
 
         return new TourReviewsSummary(avg, total, reviews, authors);
     }

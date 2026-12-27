@@ -12,6 +12,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.SqlResultSetMapping;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.SQLRestriction;
 import org.locationtech.jts.geom.Point;
 
 import java.math.BigDecimal;
@@ -25,7 +26,8 @@ import java.util.UUID;
  * <p>Para qué sirve: le dice a Hibernate qué campo de Java va en qué columna.
  *
  * <p>Por dentro: @SqlResultSetMapping explica cómo leer la búsqueda por radio, que devuelve un tour
- * más una columna extra con la distancia.
+ * más una columna extra con la distancia. @SQLRestriction hace que los tours eliminados no existan para
+ * Hibernate; en las consultas escritas a mano hay que poner esa condición.
  */
 @Entity
 @Table(
@@ -39,6 +41,7 @@ import java.util.UUID;
         entities = @EntityResult(entityClass = TourJpaEntity.class),
         columns = @ColumnResult(name = "distance_meters", type = Double.class)
 )
+@SQLRestriction("deleted_at IS NULL")
 public class TourJpaEntity {
 
     @Id
@@ -51,7 +54,8 @@ public class TourJpaEntity {
     // guardado falla en lugar de borrar lo que hizo el primero.
     private Long version;
 
-    @Column(name = "author_id", nullable = false, updatable = false)
+    // Solo está vacío en los tours retirados de una cuenta eliminada, que Hibernate no llega a leer.
+    @Column(name = "author_id", updatable = false)
     private UUID authorId;
 
     @Enumerated(EnumType.STRING)

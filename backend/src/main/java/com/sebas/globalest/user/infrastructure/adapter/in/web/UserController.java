@@ -5,11 +5,13 @@ import com.sebas.globalest.user.domain.exception.InvalidCredentialsException;
 import com.sebas.globalest.user.domain.model.Password;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.domain.port.in.ChangePasswordUseCase;
+import com.sebas.globalest.user.domain.port.in.DeleteAccountUseCase;
 import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
 import com.sebas.globalest.user.domain.port.in.ProfilePhotoUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
 import com.sebas.globalest.user.domain.port.in.UpdateProfileUseCase;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.ChangePasswordRequestDto;
+import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.DeleteAccountRequestDto;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.RegisterUserRequestDto;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.UpdateProfileRequestDto;
 import com.sebas.globalest.user.infrastructure.adapter.in.web.dto.UserResponseDto;
@@ -49,19 +51,22 @@ public class UserController {
     private final UpdateProfileUseCase updateProfileUseCase;
     private final ChangePasswordUseCase changePasswordUseCase;
     private final ProfilePhotoUseCase profilePhotoUseCase;
+    private final DeleteAccountUseCase deleteAccountUseCase;
 
     public UserController(
             RegisterUserUseCase registerUserUseCase,
             GetUserProfileUseCase getUserProfileUseCase,
             UpdateProfileUseCase updateProfileUseCase,
             ChangePasswordUseCase changePasswordUseCase,
-            ProfilePhotoUseCase profilePhotoUseCase
+            ProfilePhotoUseCase profilePhotoUseCase,
+            DeleteAccountUseCase deleteAccountUseCase
     ) {
         this.registerUserUseCase = registerUserUseCase;
         this.getUserProfileUseCase = getUserProfileUseCase;
         this.updateProfileUseCase = updateProfileUseCase;
         this.changePasswordUseCase = changePasswordUseCase;
         this.profilePhotoUseCase = profilePhotoUseCase;
+        this.deleteAccountUseCase = deleteAccountUseCase;
     }
 
     /**
@@ -130,6 +135,20 @@ public class UserController {
     @DeleteMapping("/me/photo")
     public UserResponseDto removePhoto(@AuthenticationPrincipal Jwt jwt) {
         return UserResponseDto.from(profilePhotoUseCase.remove(extractUserId(jwt)));
+    }
+
+    /**
+     * Elimina la cuenta de quien hace la petición. Es un POST y no un DELETE porque lleva la contraseña en
+     * los datos, y HTTP no garantiza que los de un DELETE lleguen.
+     */
+    // deleteMe, se nutre de Jwt, DeleteAccountRequestDto y DeleteAccountUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (POST /api/v1/users/me/delete)
+    @PostMapping("/me/delete")
+    public ResponseEntity<Void> deleteMe(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody DeleteAccountRequestDto request
+    ) {
+        deleteAccountUseCase.delete(extractUserId(jwt), request.currentPassword());
+        return ResponseEntity.noContent().build();
     }
 
     /**

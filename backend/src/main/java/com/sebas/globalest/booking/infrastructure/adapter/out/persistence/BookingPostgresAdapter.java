@@ -1,6 +1,7 @@
 package com.sebas.globalest.booking.infrastructure.adapter.out.persistence;
 
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
+import com.sebas.globalest.booking.domain.model.BookedTour;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.BookingStatus;
 import com.sebas.globalest.booking.domain.model.Departure;
@@ -19,12 +20,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Qué es: la pieza que guarda y busca reservas en PostgreSQL.
@@ -40,13 +43,16 @@ public class BookingPostgresAdapter implements BookingRepository {
     private static final String UK_BOOKINGS_USER_IDEMPOTENCY = "uk_bookings_user_idempotency";
     // FOR UPDATE es la llave: otra transacción que quiera bloquear la misma fila tiene que esperar.
     // "OF o" cierra solo la salida: dos personas pueden reservar a la vez salidas distintas del mismo tour.
+    // "FOR SHARE OF t" no estorba a otras reservas, pero hace esperar a quien quiera eliminar el tour; y si ya
+    // lo estaban eliminando, PostgreSQL vuelve a mirar deleted_at al terminar la espera.
     private static final String LOCK_OCCURRENCE_SQL = """
             SELECT t.id, t.author_id, o.capacity, t.price,
                    o.id AS occurrence_id, o.occurrence_date, o.start_time, o.end_time, o.time_zone
             FROM tour_occurrences o
             JOIN tours t ON t.id = o.tour_id
-            WHERE o.id = :occurrenceId
+            WHERE o.id = :occurrenceId AND t.deleted_at IS NULL
             FOR UPDATE OF o
+            FOR SHARE OF t
             """;
     private static final String FIND_DEPARTURES_SQL = """
             SELECT o.id, o.occurrence_date, o.start_time, o.end_time, o.time_zone
@@ -189,6 +195,28 @@ public class BookingPostgresAdapter implements BookingRepository {
         return withDepartures(
                 springDataBookingRepository.findByUserIdOrderByCreatedAtDesc(userId, Limit.of(limit))
         );
+    }
+
+    @Override
+    public List<Booking> findConfirmedByTourId(UUID tourId) {
+        Objects.requireNonNull(tourId, "El identificador del tour no puede ser nulo.");
+        return withDepartures(springDataBookingRepository.findByTourIdAndStatus(tourId, BookingStatus.CONFIRMED));
+    }
+
+    @Override
+    public Map<UUID, BookedTour> findToursByIds(Collection<UUID> tourIds) {
+        if (tourIds == null || tourIds.isEmpty()) {
+            return Map.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager
+                .createNativeQuery("SELECT id, name, deleted_at IS NOT NULL FROM tours WHERE id IN (:ids)")
+                .setParameter("ids", tourIds)
+                .getResultList();
+        return rows.stream().collect(Collectors.toMap(
+                row -> (UUID) row[0],
+                row -> new BookedTour((String) row[1], (Boolean) row[2])
+        ));
     }
 
     /**

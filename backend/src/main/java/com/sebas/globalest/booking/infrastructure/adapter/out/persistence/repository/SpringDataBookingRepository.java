@@ -26,4 +26,6 @@ public interface SpringDataBookingRepository extends JpaRepository<BookingJpaEnt
     Optional<BookingJpaEntity> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 
     List<BookingJpaEntity> findByUserIdOrderByCreatedAtDesc(UUID userId, Limit limit);
+
+    List<BookingJpaEntity> findByTourIdAndStatus(UUID tourId, BookingStatus status);
 }

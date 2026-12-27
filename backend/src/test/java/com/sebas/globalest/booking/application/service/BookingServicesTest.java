@@ -163,6 +163,26 @@ class BookingServicesTest {
     }
 
     @Test
+    @DisplayName("Al eliminar un tour se cancelan las reservas próximas, sin plazo de 24 horas, y no las ya hechas")
+    void shouldCancelOnlyUpcomingBookingsOfRemovedTour() {
+        UUID tourId = UuidV7.generate();
+        var target = BookingTestData.target(tourId, UuidV7.generate(), 10, BigDecimal.TEN);
+        Booking upcoming = Booking.create(target, UuidV7.generate(), 2, 0, FIXED_NOW);
+        Booking done = Booking.create(target, UuidV7.generate(), 1, 0, FIXED_NOW);
+        when(bookingRepository.findConfirmedByTourId(tourId)).thenReturn(List.of(upcoming), List.of(done));
+        var service = new CancelTourBookingsService(bookingRepository);
+
+        // Una hora antes de salir el viajero ya no podría cancelar; el autor sí puede retirarlo.
+        service.cancelUpcoming(tourId, target.departure().startsAt().minusSeconds(3600));
+        assertThat(upcoming.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        verify(bookingRepository).save(upcoming);
+
+        service.cancelUpcoming(tourId, target.departure().startsAt());
+        assertThat(done.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        verify(bookingRepository, never()).save(done);
+    }
+
+    @Test
     @DisplayName("GetMyBookingsService debe devolver reservas con límite válido y rechazar límites inválidos")
     void shouldReturnUserBookingsAndRejectInvalidLimits() {
         UUID userId = UuidV7.generate();

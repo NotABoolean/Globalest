@@ -1,9 +1,12 @@
 package com.sebas.globalest.booking.domain.port.out;
 
+import com.sebas.globalest.booking.domain.model.BookedTour;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.TourBookingTarget;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,4 +28,9 @@ public interface BookingRepository {
     Optional<Booking> findById(UUID bookingId);
     Optional<Booking> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
     List<Booking> findByUserIdOrderByCreatedAtDesc(UUID userId, int limit);
+    List<Booking> findConfirmedByTourId(UUID tourId);
+    /**
+     * El nombre de cada tour y si sigue publicado. Incluye los retirados.
+     */
+    Map<UUID, BookedTour> findToursByIds(Collection<UUID> tourIds);
 }

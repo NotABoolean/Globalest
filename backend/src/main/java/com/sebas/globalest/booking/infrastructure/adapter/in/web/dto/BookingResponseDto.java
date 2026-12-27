@@ -1,5 +1,6 @@
 package com.sebas.globalest.booking.infrastructure.adapter.in.web.dto;
 
+import com.sebas.globalest.booking.domain.model.BookedTour;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.BookingStatus;
 import com.sebas.globalest.booking.domain.model.Departure;
@@ -14,11 +15,14 @@ import java.util.UUID;
  * Qué es: el JSON que devolvemos con los datos de una reserva.
  *
  * <p>Para qué sirve: decide qué se enseña. La clave de idempotencia se queda dentro. departure es null
- * en las reservas antiguas, de cuando no se elegía fecha.
+ * en las reservas antiguas, de cuando no se elegía fecha. tourName y tourRemoved solo van en la lista de
+ * reservas: hacen falta cuando la ficha del tour ya no se puede abrir.
  */
 public record BookingResponseDto(
         UUID id,
         UUID tourId,
+        String tourName,
+        boolean tourRemoved,
         DepartureDto departure,
         UUID userId,
         int seats,
@@ -52,9 +56,15 @@ public record BookingResponseDto(
     }
 
     public static BookingResponseDto from(Booking booking) {
+        return from(booking, null);
+    }
+
+    public static BookingResponseDto from(Booking booking, BookedTour tour) {
         return new BookingResponseDto(
                 booking.getId(),
                 booking.getTourId(),
+                tour == null ? null : tour.name(),
+                tour != null && tour.removed(),
                 DepartureDto.from(booking.getDeparture()),
                 booking.getUserId(),
                 booking.getSeats(),

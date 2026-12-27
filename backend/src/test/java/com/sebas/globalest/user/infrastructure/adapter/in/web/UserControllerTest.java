@@ -15,6 +15,7 @@ import com.sebas.globalest.user.domain.model.Role;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.domain.model.UserTestDataBuilder;
 import com.sebas.globalest.user.domain.port.in.ChangePasswordUseCase;
+import com.sebas.globalest.user.domain.port.in.DeleteAccountUseCase;
 import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
 import com.sebas.globalest.user.domain.port.in.ProfilePhotoUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
@@ -85,6 +86,9 @@ class UserControllerTest {
 
     @MockitoBean
     private ProfilePhotoUseCase profilePhotoUseCase;
+
+    @MockitoBean
+    private DeleteAccountUseCase deleteAccountUseCase;
 
     @Test
     @DisplayName("POST /api/v1/users/register con datos válidos debe devolver 201 Created sin exponer passwordHash")

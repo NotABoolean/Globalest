@@ -57,7 +57,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("media-upload", HttpMethod.POST, "/api/v1/media/tours", 15, Duration.ofMinutes(1)),
             new Rule("profile-photo", HttpMethod.POST, "/api/v1/users/me/photo", 15, Duration.ofMinutes(1)),
             new Rule("profile-update", HttpMethod.PUT, "/api/v1/users/me", 10, Duration.ofMinutes(1)),
-            new Rule("password-change", HttpMethod.PUT, "/api/v1/users/me/password", 5, Duration.ofMinutes(1))
+            new Rule("password-change", HttpMethod.PUT, "/api/v1/users/me/password", 5, Duration.ofMinutes(1)),
+            new Rule("account-delete", HttpMethod.POST, "/api/v1/users/me/delete", 5, Duration.ofMinutes(1))
     );
 
     private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;

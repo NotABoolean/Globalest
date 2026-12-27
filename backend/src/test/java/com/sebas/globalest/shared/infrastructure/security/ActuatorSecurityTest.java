@@ -3,6 +3,7 @@ package com.sebas.globalest.shared.infrastructure.security;
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.shared.infrastructure.web.ProblemDetailExceptionHandler;
 import com.sebas.globalest.user.domain.port.in.ChangePasswordUseCase;
+import com.sebas.globalest.user.domain.port.in.DeleteAccountUseCase;
 import com.sebas.globalest.user.domain.port.in.GetUserProfileUseCase;
 import com.sebas.globalest.user.domain.port.in.ProfilePhotoUseCase;
 import com.sebas.globalest.user.domain.port.in.RegisterUserUseCase;
@@ -86,6 +87,9 @@ class ActuatorSecurityTest {
 
     @MockitoBean
     private ProfilePhotoUseCase profilePhotoUseCase;
+
+    @MockitoBean
+    private DeleteAccountUseCase deleteAccountUseCase;
 
     @Test
     @DisplayName("GET /actuator/prometheus sin token debe devolver 401 UNAUTHORIZED en formato ProblemDetail")

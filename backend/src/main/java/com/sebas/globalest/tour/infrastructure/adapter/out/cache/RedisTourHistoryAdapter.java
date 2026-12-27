@@ -89,6 +89,18 @@ public class RedisTourHistoryAdapter implements TourHistoryPort {
         }
     }
 
+    // forget, se nutre de ViewerId y StringRedisTemplate para enviar (void) a -> DeleteAuthorToursService (vía TourHistoryPort)
+    @Override
+    public void forget(ViewerId viewer) {
+        Objects.requireNonNull(viewer, "El identificador del visitante no puede ser nulo.");
+        try {
+            redisTemplate.delete(keyFor(viewer));
+        } catch (RedisConnectionFailureException | QueryTimeoutException ex) {
+            // No impide eliminar la cuenta: el historial caduca solo.
+            log.warn("Redis unavailable while forgetting tour history for viewer {}", viewer.id(), ex);
+        }
+    }
+
     // keyFor, se nutre de ViewerId para enviar (String) a -> RedisTourHistoryAdapter
     private String keyFor(ViewerId viewer) {
         return switch (viewer) {

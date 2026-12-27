@@ -37,6 +37,7 @@ public interface SpringDataTourRepository extends JpaRepository<TourJpaEntity, U
                 WHERE s.location && ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326)
                   AND ST_Intersects(s.location, ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326))
             )
+              AND t.deleted_at IS NULL
             ORDER BY t.promoted DESC, t.created_at DESC, t.id DESC
             LIMIT :limit
             """, nativeQuery = true)

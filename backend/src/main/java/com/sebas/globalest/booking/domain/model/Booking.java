@@ -177,6 +177,21 @@ public class Booking {
     }
 
     /**
+     * Cancela la reserva porque el autor ha retirado el tour. No hay plazo de 24 horas: ese plazo protege al
+     * autor, y aquí es él quien se va.
+     */
+    public void cancelBecauseTourWasRemoved(Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("La fecha de cancelación es obligatoria.");
+        }
+        if (status == BookingStatus.CANCELLED) {
+            throw new BookingCancellationNotAllowedException("La reserva ya se encuentra cancelada.");
+        }
+        this.status = BookingStatus.CANCELLED;
+        this.updatedAt = now;
+    }
+
+    /**
      * Último momento en que se puede cancelar, o null si la reserva no tiene salida.
      */
     public Instant cancellableUntil() {

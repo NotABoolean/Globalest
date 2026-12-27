@@ -1,6 +1,7 @@
 package com.sebas.globalest.tour.infrastructure.adapter.out.persistence;
 
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -93,6 +95,7 @@ public class TourPostgresAdapter implements TourRepository {
                    c.distance_meters
             FROM closest c
             JOIN tours t ON t.id = c.tour_id
+            WHERE t.deleted_at IS NULL
             ORDER BY t.promoted DESC, c.distance_meters ASC, t.id ASC
             LIMIT :limit
             """;
@@ -115,6 +118,7 @@ public class TourPostgresAdapter implements TourRepository {
             FROM tours t
             WHERE t.location && ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326)
               AND ST_Intersects(t.location, ST_MakeEnvelope(:minLon, :minLat, :maxLon, :maxLat, 4326))
+              AND t.deleted_at IS NULL
             ORDER BY t.promoted DESC, t.created_at DESC, t.id DESC
             LIMIT :limit
             """;
@@ -272,6 +276,7 @@ public class TourPostgresAdapter implements TourRepository {
         List<TourJpaEntity> entities = entityManager.createNativeQuery("""
                         SELECT t.*
                         FROM tours t
+                        WHERE t.deleted_at IS NULL
                         ORDER BY t.promoted DESC, t.created_at DESC, t.id DESC
                         LIMIT :limit
                         """, TourJpaEntity.class)
@@ -348,6 +353,67 @@ public class TourPostgresAdapter implements TourRepository {
             result.put((UUID) row[0], ((Number) row[1]).intValue());
         }
         return result;
+    }
+
+    @Override
+    public void markDeleted(UUID tourId, Instant now) {
+        Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
+        int updated = entityManager.createNativeQuery("""
+                        UPDATE tours
+                        SET deleted_at = :now, updated_at = :now, version = version + 1
+                        WHERE id = :tourId AND deleted_at IS NULL
+                        """)
+                .setParameter("now", now)
+                .setParameter("tourId", tourId)
+                .executeUpdate();
+        if (updated == 0) {
+            throw new TourNotFoundException(tourId);
+        }
+    }
+
+    @Override
+    @Transactional
+    public List<String> purgeDeletedByAuthor(UUID authorId) {
+        Objects.requireNonNull(authorId, "El id del autor no puede ser nulo.");
+        @SuppressWarnings("unchecked")
+        List<String> photos = entityManager.createNativeQuery("""
+                        SELECT DISTINCT substring(i.url FROM '/api/v1/media/tours/([0-9a-f-]{36}[.][a-z]{3})$')
+                        FROM tour_images i
+                        JOIN tours t ON t.id = i.tour_id
+                        WHERE t.author_id = :authorId AND t.deleted_at IS NOT NULL
+                          AND i.url ~ '/api/v1/media/tours/[0-9a-f-]{36}[.][a-z]{3}$'
+                        """)
+                .setParameter("authorId", authorId)
+                .getResultList();
+
+        for (String sql : List.of(
+                "DELETE FROM tour_images WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
+                "DELETE FROM tour_stops WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
+                "UPDATE tours SET description = '' WHERE author_id = :authorId AND deleted_at IS NOT NULL",
+                """
+                DELETE FROM tours t
+                WHERE t.author_id = :authorId AND t.deleted_at IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.tour_id = t.id)
+                """
+        )) {
+            entityManager.createNativeQuery(sql).setParameter("authorId", authorId).executeUpdate();
+        }
+        if (photos.isEmpty()) {
+            return List.of();
+        }
+
+        // Un tour puede enlazar la foto que subió otra persona. Si alguien la sigue usando, no se borra.
+        @SuppressWarnings("unchecked")
+        List<String> stillUsed = entityManager.createNativeQuery("""
+                        SELECT substring(url FROM '/api/v1/media/tours/([0-9a-f-]{36}[.][a-z]{3})$')
+                        FROM tour_images
+                        WHERE substring(url FROM '/api/v1/media/tours/([0-9a-f-]{36}[.][a-z]{3})$') IN (:photos)
+                        UNION
+                        SELECT photo FROM users WHERE photo IN (:photos)
+                        """)
+                .setParameter("photos", photos)
+                .getResultList();
+        return photos.stream().filter(photo -> !stillUsed.contains(photo)).toList();
     }
 
     /**

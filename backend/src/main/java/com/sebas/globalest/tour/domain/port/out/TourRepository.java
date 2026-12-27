@@ -8,6 +8,7 @@ import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -40,4 +41,14 @@ public interface TourRepository {
      * Plazas reservadas en cada salida del tour. Las salidas sin reservas no aparecen.
      */
     Map<UUID, Integer> countReservedSeatsByOccurrence(UUID tourId);
+    /**
+     * Retira el tour: a partir de aquí ninguna búsqueda lo encuentra. Lanza TourNotFoundException si ya
+     * estaba retirado.
+     */
+    void markDeleted(UUID tourId, Instant now);
+    /**
+     * Borra del todo los tours ya retirados de un autor. De los que tienen reservas solo queda lo justo para
+     * que el viajero sepa qué reservó. Devuelve los archivos de fotos que ya no usa nadie.
+     */
+    List<String> purgeDeletedByAuthor(UUID authorId);
 }

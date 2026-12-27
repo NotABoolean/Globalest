@@ -11,10 +11,12 @@ import com.sebas.globalest.user.domain.port.out.UserRepository;
 import com.sebas.globalest.user.infrastructure.adapter.out.persistence.entity.UserJpaEntity;
 import com.sebas.globalest.user.infrastructure.adapter.out.persistence.mapper.UserPersistenceMapper;
 import com.sebas.globalest.user.infrastructure.adapter.out.persistence.repository.SpringDataUserRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,9 +40,11 @@ public class UserPostgresAdapter implements UserRepository {
     private static final String UK_USERS_COMPANY_NAME = "uk_users_company_name";
 
     private final SpringDataUserRepository springDataUserRepository;
+    private final EntityManager entityManager;
 
-    public UserPostgresAdapter(SpringDataUserRepository springDataUserRepository) {
+    public UserPostgresAdapter(SpringDataUserRepository springDataUserRepository, EntityManager entityManager) {
         this.springDataUserRepository = springDataUserRepository;
+        this.entityManager = entityManager;
     }
 
     // findByEmail, se nutre de Email, SpringDataUserRepository y UserPersistenceMapper para enviar (Optional<User>) a -> LoginService (vía UserRepository)
@@ -79,6 +83,32 @@ public class UserPostgresAdapter implements UserRepository {
                 .orElseThrow(() -> new UserNotFoundException("Usuario no encontrado."));
         stored.copyEditableFrom(UserPersistenceMapper.toEntity(user));
         return saveNow(stored, user);
+    }
+
+    @Override
+    @Transactional
+    public void lockForDeletion(UUID id) {
+        List<?> rows = entityManager.createNativeQuery("SELECT id FROM users WHERE id = :id FOR UPDATE")
+                .setParameter("id", id)
+                .getResultList();
+        if (rows.isEmpty()) {
+            throw new UserNotFoundException("Usuario no encontrado.");
+        }
+    }
+
+    // delete, se nutre de EntityManager para enviar (Optional<String>) a -> DeleteAccountService (vía UserRepository)
+    @Override
+    @Transactional
+    public Optional<String> delete(UUID id) {
+        // Lo que pasa con sus reservas, reseñas y tours lo deciden las claves foráneas (migración V15).
+        List<?> photos = entityManager
+                .createNativeQuery("SELECT photo FROM users WHERE id = :id AND photo IS NOT NULL")
+                .setParameter("id", id)
+                .getResultList();
+        entityManager.createNativeQuery("DELETE FROM users WHERE id = :id")
+                .setParameter("id", id)
+                .executeUpdate();
+        return photos.stream().map(String.class::cast).findFirst();
     }
 
     private User saveNow(UserJpaEntity entity, User user) {

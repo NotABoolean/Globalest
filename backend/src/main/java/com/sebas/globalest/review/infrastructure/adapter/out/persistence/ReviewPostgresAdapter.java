@@ -48,7 +48,7 @@ public class ReviewPostgresAdapter implements ReviewRepository {
     @Override
     public boolean tourExists(UUID tourId) {
         Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
-        return !entityManager.createNativeQuery("SELECT 1 FROM tours WHERE id = :tourId")
+        return !entityManager.createNativeQuery("SELECT 1 FROM tours WHERE id = :tourId AND deleted_at IS NULL")
                 .setParameter("tourId", tourId)
                 .getResultList()
                 .isEmpty();
@@ -57,7 +57,7 @@ public class ReviewPostgresAdapter implements ReviewRepository {
     @Override
     public Optional<UUID> findTourAuthorId(UUID tourId) {
         Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
-        List<?> rows = entityManager.createNativeQuery("SELECT author_id FROM tours WHERE id = :tourId")
+        List<?> rows = entityManager.createNativeQuery("SELECT author_id FROM tours WHERE id = :tourId AND deleted_at IS NULL")
                 .setParameter("tourId", tourId)
                 .getResultList();
         if (rows.isEmpty() || rows.getFirst() == null) {
