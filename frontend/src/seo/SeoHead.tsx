@@ -1,5 +1,6 @@
 import Head from 'expo-router/head';
 import { Platform } from 'react-native';
+import { DEMO_MODE } from '../api';
 import { tr } from '../i18n';
 
 /**
@@ -29,7 +30,8 @@ export default function SeoHead({
     <Head>
       <title>{fullTitle}</title>
       <meta name="description" content={safeDescription} />
-      {noIndex && <meta name="robots" content="noindex, nofollow" />}
+      {/* La demo enseña tours y opiniones inventados: que no salgan en los buscadores. */}
+      {(noIndex || DEMO_MODE) && <meta name="robots" content="noindex, nofollow" />}
       <meta property="og:type" content="website" />
       <meta property="og:site_name" content="Globalest" />
       <meta property="og:title" content={fullTitle} />

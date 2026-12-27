@@ -115,4 +115,4 @@ Para enseñar Globalest a startups, empresas o clientes sin pagar servidor ni de
 - **Variable de entorno (única necesaria):**
   - `EXPO_PUBLIC_DEMO_MODE=true`
 
-En este modo no se necesita `EXPO_PUBLIC_API_URL` ni backend activo: se cargan 12 tours repartidos por el mundo con fechas futuras dinámicas, sesión de ejemplo ya iniciada y persistencia en `localStorage` para probar reservas, cancelaciones, reseñas y publicación de tours, más un aviso discreto con botón **Reiniciar**. El backend Java 25 + PostGIS + Redis permanece intacto en `backend/`.
+En este modo no se necesita `EXPO_PUBLIC_API_URL` ni backend activo: se cargan 22 tours repartidos por el mundo, nueve de ellos en Barcelona, con fechas futuras dinámicas, sesión de ejemplo ya iniciada y persistencia en `localStorage` para probar reservas, cancelaciones, reseñas y publicación de tours, más un aviso discreto con botón **Reiniciar**. El backend Java 25 + PostGIS + Redis permanece intacto en `backend/`.

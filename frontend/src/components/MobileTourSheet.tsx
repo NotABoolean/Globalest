@@ -247,14 +247,9 @@ export default function MobileTourSheet({
               >
                 {title}
               </T>
-              {!!subtitle && !isCollapsed && (
+              {!!subtitle && (
                 <T variant="small" color="soft" numberOfLines={1} style={isDark ? styles.textWhiteSoft : undefined}>
                   {subtitle}
-                </T>
-              )}
-              {!!subtitle && isCollapsed && (
-                <T variant="small" color="soft" numberOfLines={1}>
-                  {` · ${subtitle}`}
                 </T>
               )}
             </View>

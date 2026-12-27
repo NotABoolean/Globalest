@@ -25,14 +25,53 @@ describe('demoApi (modo demo estático)', () => {
     expect(world.total).toBeGreaterThanOrEqual(10);
 
     const bcn = await getMapTours({ box: [41.3, 2.0, 41.5, 2.3] });
-    expect(bcn.total).toBe(3);
+    expect(bcn.total).toBe(9);
 
     const gastro = await getMapTours({ box: [41.3, 2.0, 41.5, 2.3], category: 'gastronomia' });
-    expect(gastro.total).toBe(1);
-    expect(gastro.tours[0].id).toBe('demo-bcn-born');
+    expect(gastro.tours.map((tour) => tour.id).sort()).toEqual(['demo-bcn-born', 'demo-bcn-gracia', 'demo-bcn-montjuic']);
 
     const byAuthor = await getMapTours({ box: [-90, -180, 90, 180], q: '@marta_bcn' });
-    expect(byAuthor.total).toBe(2);
+    expect(byAuthor.total).toBe(4);
+  });
+
+  test('los tours de ejemplo cumplen las reglas del backend', async () => {
+    const { tours } = await getMapTours({ box: [-90, -180, 90, 180] });
+    expect(new Set(tours.map((tour) => tour.id)).size).toBe(tours.length);
+    for (const tour of tours) {
+      if (tour.promoted) expect([tour.id, tour.authorRole]).toEqual([tour.id, 'COMPANY']);
+      for (const stop of tour.stops) expect(Math.hypot(stop.latitude - tour.latitude, stop.longitude - tour.longitude)).toBeLessThan(0.1);
+      expect(tour.imageUrls.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('quien vuelve cuando ya han pasado todas las fechas empieza de nuevo; antes, conserva lo suyo', async () => {
+    const saved = {};
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: (key) => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } },
+    });
+    const visit = () => {
+      jest.resetModules();
+      return require('../demo/demoApi');
+    };
+    try {
+      jest.useFakeTimers({ now: new Date('2027-01-10T09:00:00Z') });
+      const first = visit();
+      await first.updateMe({ ...(await first.getMe()), username: 'alex_nuevo' });
+
+      jest.setSystemTime(new Date('2027-01-15T09:00:00Z'));
+      expect((await visit().getMe()).username).toBe('alex_nuevo');
+
+      jest.setSystemTime(new Date('2027-02-10T09:00:00Z'));
+      const later = visit();
+      expect((await later.getMe()).username).toBe('alex_globalest');
+      expect((await later.getOccurrences('demo-bcn-gotic'))[0].date > '2027-02-10').toBe(true);
+    } finally {
+      jest.useRealTimers();
+      if (before) Object.defineProperty(globalThis, 'localStorage', before);
+      else delete globalThis.localStorage;
+    }
   });
 
   test('findPlace busca ciudades ignorando tildes y mayúsculas', async () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DEMO_MODE } from '../api';
 import { resetDemoState } from '../demo/demoApi';
+import { tr } from '../i18n';
 import { colors, fonts, isWeb, radius } from '../theme';
 import { useToast } from '../toast';
 import { clearTourCache } from '../tourCache';
@@ -24,24 +25,24 @@ export default function DemoBanner() {
     if (isWeb && typeof window !== 'undefined') {
       window.location.reload();
     } else {
-      toast('Demo reiniciada con los datos iniciales.');
+      toast(tr('Demo reiniciada con los datos iniciales.'));
     }
   }
 
   return (
-    <View style={styles.bar} accessibilityRole="region" accessibilityLabel="Aviso de modo demo">
+    <View style={styles.bar} accessibilityRole="region" accessibilityLabel={tr('Modo demo')}>
       <View style={styles.dot} />
       <T variant="small" numberOfLines={2} style={styles.text}>
-        <T variant="small" style={styles.bold}>Modo demo</T>
-        {' · Datos locales en tu navegador · Backend real: Java 25 + PostGIS + Redis'}
+        <T variant="small" style={styles.bold}>{tr('Modo demo')}</T>
+        {` · ${tr('Datos locales en tu navegador')} · ${tr('Backend real: {stack}', { stack: 'Java 25 + PostGIS + Redis' })}`}
       </T>
-      <Pressable role="button" accessibilityLabel="Reiniciar datos de la demo" onPress={reset} style={styles.btn}>
+      <Pressable role="button" accessibilityLabel={tr('Reiniciar datos de la demo')} onPress={reset} style={styles.btn}>
         <Icon name="rotate-ccw" size={14} color={colors.ink} />
-        <T variant="small" style={styles.btnText}>Reiniciar</T>
+        <T variant="small" style={styles.btnText}>{tr('Reiniciar')}</T>
       </Pressable>
       <Pressable
         role="button"
-        accessibilityLabel="Ocultar aviso de demo"
+        accessibilityLabel={tr('Ocultar aviso de demo')}
         hitSlop={8}
         onPress={() => setHidden(true)}
         style={styles.close}

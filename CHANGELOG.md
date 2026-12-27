@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-27 — La demo, lista para enseñarla
+
+- **Archivos:** `demoData.ts`, `demoApi.ts`, `DemoBanner.tsx`, `SeoHead.tsx`, `MobileTourSheet.tsx`
+- **Más tours:** de 12 a 22. Barcelona pasa de 3 a 9 y se añaden Valencia y Granada.
+- **Fotos que no eran del sitio:** Triana enseñaba la Puerta de Brandemburgo y el Eixample, la Gran Vía de Madrid. Se han cambiado seis.
+- **Fechas:** se cuentan desde la primera visita. Quien volvía al cabo de dos semanas no encontraba ninguna; ahora la demo empieza de nuevo.
+- **Buscadores:** en modo demo todas las páginas llevan `noindex`, porque los tours y las opiniones son inventados.
+- **Idiomas:** el aviso y los errores de la demo se traducen. Los textos de los tours siguen en español.
+- **Panel del móvil:** con el panel escondido sobraba un «·» delante de «5 tours». En pantalla completa, el dibujo de la ruta se veía debajo del precio.
+
 ## 2026-12-27 — Barra de seguridad de la contraseña y sitio para el correo
 
 - **Archivos:** `passwordStrength.ts`, `PasswordField.tsx`, `cuenta.tsx`, `perfil.tsx`, `AccountMailer.java`, `NoAccountMailer.java`, `RegisterUserService.java`
@@ -16,7 +26,7 @@
 - **Archivos:** `i18n/it.ts`, `i18n/de.ts`, `i18n/index.ts`, `components/ui.tsx` (`Dropdown`), `Settings.tsx`
 - **Selector de idioma:** con cinco idiomas, los botones en fila no cabían bien en el móvil. Ahora hay un desplegable que abre la lista debajo y empuja el resto. No flota encima, así que funciona igual en el menú del ordenador y en el móvil.
 - **Apariencia:** «Automático» pasa a llamarse «Sistema», que dice de dónde sale el color.
-- **Límite conocido:** las dos traducciones están hechas con IA y falta que las lea alguien nativo. El aviso de la demo sigue solo en español.
+- **Límite conocido:** las dos traducciones están hechas con IA y falta que las lea alguien nativo.
 
 ## 2026-12-27 — Repaso de la demo, los avisos y el mapa
 
@@ -36,9 +46,9 @@
 ## 2026-12-26 — Demo sin backend
 
 - **Archivos:** `frontend/src/demo/`, `DemoBanner.tsx`, `api.ts`, `session.tsx`, `safeId.ts`, `docs/despliegue-web.md`
-- **Por qué:** Para enseñar Globalest sin pagar un servidor. Con `EXPO_PUBLIC_DEMO_MODE=true` al compilar, `api.ts` responde con 12 tours de ejemplo y guarda los cambios en el navegador. Se puede reservar, cancelar, opinar y publicar.
+- **Por qué:** Para enseñar Globalest sin pagar un servidor. Con `EXPO_PUBLIC_DEMO_MODE=true` al compilar, `api.ts` responde con 22 tours de ejemplo y guarda los cambios en el navegador. Se puede reservar, cancelar, opinar y publicar.
 - **De paso:** el filtro de identificadores de las direcciones solo aceptaba UUID, y ninguna ficha de la demo se abría. Ahora está en `safeId.ts` y admite letras, números, guiones y guiones bajos.
-- **Lo que se paga:** `demoApi.ts` repite a mano las reglas del backend y puede quedarse atrás. Además, los datos de ejemplo viajan también en la web normal, unos 37 KB sin comprimir. Y un enlace mal escrito puede llegar al backend, que lo rechaza.
+- **Lo que se paga:** `demoApi.ts` repite a mano las reglas del backend y puede quedarse atrás. Además, los datos de ejemplo viajan también en la web normal, unos 53 KB sin comprimir. Y un enlace mal escrito puede llegar al backend, que lo rechaza.
 
 ## 2026-12-26 — La foto ya no cambia de tamaño al subir el panel del móvil
 

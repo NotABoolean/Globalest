@@ -20,6 +20,7 @@ import type {
   UploadedMedia,
   User,
 } from '../api';
+import { trError } from '../i18n';
 import type { BoundingBox } from '../map/box';
 import {
   buildOccurrence,
@@ -30,7 +31,7 @@ import {
   type DemoState,
 } from './demoData';
 
-const STORAGE_KEY = 'globalest_demo_v1';
+const STORAGE_KEY = 'globalest_demo_v2';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 let state: DemoState | null = null;
@@ -60,8 +61,13 @@ function loadState(): DemoState {
           'reviewsByTour' in parsed &&
           parsed.reviewsByTour
         ) {
-          state = parsed as DemoState;
-          return state;
+          const saved = parsed as DemoState;
+          // Las fechas se cuentan desde la primera visita. Si ya han pasado todas, no se podría reservar nada:
+          // se empieza de nuevo.
+          if (Object.values(saved.occurrencesByTour).flat().some((o) => Date.parse(o.startsAt) > Date.now())) {
+            state = saved;
+            return state;
+          }
         }
       }
     } catch {
@@ -106,7 +112,7 @@ function apiError(
   message: string,
   violations: FieldViolation[] = [],
 ): ApiError {
-  return Object.assign(new Error(message), { status, code, violations });
+  return Object.assign(new Error(trError(code, message)), { status, code, violations });
 }
 
 function inBoundingBox(tour: Tour, [minLat, minLon, maxLat, maxLon]: BoundingBox): boolean {
@@ -316,6 +322,7 @@ export async function createTour(payload: CreateTourInput): Promise<Tour> {
     authorId: s.user.id,
     authorUsername: s.user.username,
     authorPhoto: s.user.photo,
+    authorRole: s.user.role,
   };
 
   s.tours = [tour, ...s.tours];
@@ -448,7 +455,7 @@ export async function createBooking(
 
   const wanted = Math.max(1, Number(seats) || 1);
   if (matchedOcc.availableSeats < wanted) {
-    throw apiError(409, 'NOT_ENOUGH_SEATS', 'No quedan suficientes plazas libres en esa salida.');
+    throw apiError(409, 'INSUFFICIENT_CAPACITY', 'No quedan suficientes plazas libres en esa salida.');
   }
 
   matchedOcc.availableSeats -= wanted;

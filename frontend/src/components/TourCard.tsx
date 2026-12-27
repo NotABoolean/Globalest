@@ -39,8 +39,9 @@ function coverColor(id?: string): string {
 
 /**
  * Portada: la foto. Sin foto, un color propio del tour con su ruta dibujada en blanco o, si no tiene
- * varias paradas, un paisaje sencillo. "photoSize" es 'mini' para portadas pequeñas. "preview" enseña esa copia
- * pequeña mientras llega la grande: solo compensa si ya se había descargado para una tarjeta.
+ * varias paradas, un paisaje sencillo. "photoSize" es 'mini' para portadas pequeñas. "preview" es para la
+ * pantalla completa: enseña esa copia pequeña mientras llega la grande y quita el dibujo de la ruta, que quedaría
+ * debajo del texto.
  */
 export function TourCover({
   tour,
@@ -108,7 +109,7 @@ export function TourCover({
           dotFill={back}
         />
       )}
-      {photo && points && size && size.width > 180 && (
+      {photo && points && !preview && size && size.width > 180 && (
         <View style={styles.badge}>
           <RouteSketch points={points} width={60} height={60} padding={11} strokeWidth={3} dot={3} playKey={sketchKey} />
         </View>
