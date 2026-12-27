@@ -39,6 +39,9 @@
 		<java.version>25</java.version> <!-- Indica al compilador que use las características de Java 25. -->
 		<springdoc.version>3.2.0</springdoc.version>
 		<archunit-junit5.version>1.4.1</archunit-junit5.version>
+		<bouncycastle.version>1.80</bouncycastle.version>
+		<twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+		<timeshape.version>2026f.30</timeshape.version>
 	</properties>
 	<dependencies>
 
@@ -65,16 +68,34 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
 		</dependency>
+
+		<!-- Decodificador WebP puro Java para sanitización/recodificación segura de imágenes -->
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-webp</artifactId>
+			<version>${twelvemonkeys.version}</version>
+		</dependency>
+
+		<!-- Zona horaria de unas coordenadas. Trae dentro el mapa de zonas: no llama a ningún servicio. -->
+		<dependency>
+			<groupId>net.iakovlev</groupId>
+			<artifactId>timeshape</artifactId>
+			<version>${timeshape.version}</version>
+		</dependency>
+
+		<!-- Observabilidad privada: métricas de latencia HTTP, CPU, RAM JVM y pool HikariCP para Prometheus/Grafana -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
 		<!--  -Web y exposición de API's- -->
 
 
 		<!-- Persistencia y Base de Datos  -->
-
-		<!-- Traduce las entidades Java a tablas y filas de base de datos relacional. -->
-		<dependency>
-			<groupId>org.hibernate.orm</groupId>
-			<artifactId>hibernate-core</artifactId>
-		</dependency>
 
 		<!--  Módulo de extensión de Hibernate para soporte de tipos y cálculos geo espaciales -->
 		<dependency>
@@ -108,8 +129,24 @@
 		</dependency>
 		<!-- Persistencia y Base de Datos  -->
 
+		<!-- Caché y Sesiones (Redis) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
+
 
 		<!-- Seguridad -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+		</dependency>
+		<!-- Requerido por Argon2PasswordEncoder de Spring Security (hashing Argon2id) -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcprov-jdk18on</artifactId>
+			<version>${bouncycastle.version}</version>
+		</dependency>
 		<!-- Multiples funciones, intercepta peticiones entrantes, protege rutas privadas,
 		 verifica tokens JWT según roles-->
 		<dependency>
@@ -123,6 +160,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -157,6 +199,7 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>
 			<scope>runtime</scope>
+			<optional>true</optional>
 		</dependency>
 
 
@@ -175,6 +218,14 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<!-- En Java 25 Mockito necesita byte-buddy-agent precargado como -javaagent para no colgarse intentando self-attach por named pipes -->
+				<configuration>
+					<argLine>"-javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/${byte-buddy.version}/byte-buddy-agent-${byte-buddy.version}.jar" -Xshare:off</argLine>
+				</configuration>
 			</plugin>
 		</plugins> <!-- Herramienta para compilar el proyecto SpringBoot con Maven en un .jar -->
 	</build>

@@ -2,6 +2,11 @@ package com.sebas.globalest.tour.domain.model;
 
 import java.math.BigDecimal;
 
+/**
+ * Qué es: un punto del mapa.
+ *
+ * <p>Para qué sirve: garantiza que la latitud y la longitud existen de verdad en la Tierra.
+ */
 public record GeoLocation(BigDecimal latitude, BigDecimal longitude) {
 
     private static final BigDecimal MIN_LAT = new BigDecimal("-90");

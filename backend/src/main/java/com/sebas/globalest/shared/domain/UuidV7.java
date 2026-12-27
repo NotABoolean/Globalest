@@ -5,12 +5,22 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Qué es: el generador de identificadores (ids) del proyecto.
+ *
+ * <p>Para qué sirve: crea ids únicos sin preguntar a la base de datos.
+ *
+ * <p>Por dentro: los primeros 48 bits son la hora actual y casi todo el resto es azar. Como empiezan
+ * por la hora, los ids nuevos quedan ordenados y PostgreSQL los indexa mejor que los totalmente
+ * aleatorios.
+ */
 public final class UuidV7 {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private UuidV7() {}
 
+    // generate, se nutre de Instant y SecureRandom para enviar (UUID) a -> User, Tour, GuestViewerSupport y NimbusAccessTokenIssuer
     public static UUID generate() {
         long timestamp = Instant.now().toEpochMilli();
         long randA = RANDOM.nextLong();

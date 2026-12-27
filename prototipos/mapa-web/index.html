@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Globalest, prototipo del mapa</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<link rel="stylesheet" href="mapa.css">
+</head>
+<body data-nivel="0">
+<div id="mapa"></div>
+
+<header class="marca"><img id="simbolo" alt="" width="34" height="34"><span>Globalest</span></header>
+<button class="tema" id="tema" type="button">Modo oscuro</button>
+
+<search class="busca">
+  <form id="busca" role="search">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
+    <input id="texto" type="search" autocomplete="off" enterkeyhint="search">
+  </form>
+  <div class="filtros" id="filtros"></div>
+  <div class="sugerencias" id="sugerencias" hidden></div>
+</search>
+
+<section class="portada" id="portada"><h1 id="lugar"></h1><button class="accion" id="entrar" type="button"></button></section>
+
+<aside class="panel" id="panel" aria-label="Tours de la zona">
+  <div class="cabecera"><button class="volver" id="alejar" type="button">Ver el mundo</button><h2 id="zona" aria-live="polite"></h2><p id="resumen"></p></div>
+  <div class="lista" id="lista"></div>
+</aside>
+<article class="ficha" id="ficha" hidden></article>
+
+<div class="zoom"><button type="button" id="mas" aria-label="Acercar">+</button><button type="button" id="menos" aria-label="Alejar">−</button></div>
+<p class="aviso" id="aviso" role="status" hidden></p>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<script src="datos.js"></script>
+<script src="estilo-mapa.js"></script>
+<script src="mapa.js"></script>
+</body>
+</html>
