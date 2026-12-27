@@ -400,6 +400,8 @@ const en: Record<string, string> = {
   TOUR_NOT_FOUND: 'That tour does not exist.',
   OCCURRENCE_NOT_FOUND: 'That date does not exist.',
   DUPLICATE_OCCURRENCE: 'This tour already has a departure on that day at that time.',
+  FORCE_MAJEURE_REQUIRED: 'There are less than 7 days left and people have booked. You can only cancel for serious reasons.',
+  DEPARTURE_IN_PROGRESS: 'A departure has already started. Wait until it ends.',
   BOOKING_NOT_FOUND: 'That booking does not exist.',
   DEPARTURE_ALREADY_STARTED: 'That departure has already left.',
   INSUFFICIENT_CAPACITY: 'There are not enough spots left.',

@@ -400,6 +400,8 @@ const ca: Record<string, string> = {
   TOUR_NOT_FOUND: 'Aquest tour no existeix.',
   OCCURRENCE_NOT_FOUND: 'Aquesta data no existeix.',
   DUPLICATE_OCCURRENCE: 'Aquest tour ja té una sortida aquell dia a aquella hora.',
+  FORCE_MAJEURE_REQUIRED: 'Falten menys de 7 dies i hi ha places reservades. Només es pot cancel·lar per causa major.',
+  DEPARTURE_IN_PROGRESS: 'Hi ha una sortida que ja ha començat. Espera que acabi.',
   BOOKING_NOT_FOUND: 'Aquesta reserva no existeix.',
   DEPARTURE_ALREADY_STARTED: 'Aquesta sortida ja ha començat.',
   INSUFFICIENT_CAPACITY: 'No queden prou places.',

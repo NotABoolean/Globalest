@@ -134,6 +134,10 @@ export type BookedDeparture = {
   timeZone: string;
   startsAt: string;
 };
+/** Los motivos de causa mayor que puede alegar quien organiza el tour. */
+export type CancellationCategory = 'WEATHER' | 'SAFETY' | 'AUTHORITY' | 'PERSONAL' | 'OTHER';
+/** La nota es interna: el viajero solo ve la categoría. Con OTHER es obligatoria. */
+export type ForceMajeureInput = { category: CancellationCategory; note?: string };
 export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
 export type Booking = {
   id: string;
@@ -148,6 +152,10 @@ export type Booking = {
   createdAt: string;
   updatedAt?: string;
   cancellableUntil: string | null;
+  cancelledAt?: string | null;
+  // Texto y no una lista cerrada: el servidor puede añadir motivos que esta versión no conozca.
+  cancelReason?: string | null;
+  cancelCategory?: string | null;
 };
 export type CreateBookingInput = { occurrenceId: string; seats: number };
 
@@ -455,9 +463,11 @@ export const getMyTours = (): Promise<Tour[]> =>
   DEMO_MODE ? demoApi.getMyTours() : request<Tour[]>('/api/v1/tours/mine');
 export const createTour = (payload: CreateTourInput): Promise<Tour> =>
   DEMO_MODE ? demoApi.createTour(payload) : request<Tour>('/api/v1/tours', { method: 'POST', body: payload });
-/** Lo retira para siempre y cancela sus reservas próximas. */
-export const deleteTour = (id: string): Promise<null> =>
-  DEMO_MODE ? demoApi.deleteTour(id) : request<null>(`/api/v1/tours/${pathPart(id)}`, { method: 'DELETE' });
+/** Lo retira para siempre y cancela sus reservas próximas. Si alguna es en menos de 7 días, pide causa mayor. */
+export const withdrawTour = (id: string, forceMajeure?: ForceMajeureInput): Promise<null> =>
+  DEMO_MODE
+    ? demoApi.withdrawTour(id, forceMajeure)
+    : request<null>(`/api/v1/tours/${pathPart(id)}/withdraw`, { method: 'POST', body: forceMajeure });
 
 /**
  * Busca un lugar por su nombre. Devuelve { name, lat, lon, radiusMeters }, o null si no existe. Solo se
@@ -478,6 +488,14 @@ export const addOccurrence = (tourId: string, payload: CreateOccurrenceInput): P
   DEMO_MODE
     ? demoApi.addOccurrence(tourId, payload)
     : request<TourOccurrence>(`/api/v1/tours/${pathPart(tourId)}/occurrences`, { method: 'POST', body: payload });
+/** Cancela una fecha y sus reservas. Pide causa mayor con el mismo criterio que withdrawTour. */
+export const cancelOccurrence = (tourId: string, occurrenceId: string, forceMajeure?: ForceMajeureInput): Promise<null> =>
+  DEMO_MODE
+    ? demoApi.cancelOccurrence(tourId, occurrenceId, forceMajeure)
+    : request<null>(`/api/v1/tours/${pathPart(tourId)}/occurrences/${pathPart(occurrenceId)}/cancel`, {
+        method: 'POST',
+        body: forceMajeure,
+      });
 export const getReviews = (tourId: string): Promise<TourReviewsSummary> =>
   DEMO_MODE ? demoApi.getReviews(tourId) : request<TourReviewsSummary>(`/api/v1/tours/${pathPart(tourId)}/reviews`);
 export const createReview = (tourId: string, payload: CreateReviewInput): Promise<Review> =>

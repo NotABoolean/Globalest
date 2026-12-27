@@ -8,6 +8,7 @@ import type {
   CreateReviewInput,
   CreateTourInput,
   FieldViolation,
+  ForceMajeureInput,
   Place,
   RegisterUserInput,
   Review,
@@ -22,6 +23,7 @@ import type {
 } from '../api';
 import { trError } from '../i18n';
 import type { BoundingBox } from '../map/box';
+import { canStillCancel, needsForceMajeure } from '../tour/departures';
 import {
   buildOccurrence,
   createInitialDemoState,
@@ -29,9 +31,11 @@ import {
   DEMO_PLACES,
   DEMO_USER,
   type DemoState,
+  zonedInstant,
 } from './demoData';
 
-const STORAGE_KEY = 'globalest_demo_v2';
+// v3: hasta la v2, las horas de las salidas se guardaban sin tener en cuenta dónde es el tour.
+const STORAGE_KEY = 'globalest_demo_v3';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 let state: DemoState | null = null;
@@ -214,6 +218,8 @@ export async function changePassword(): Promise<null> {
 
 export async function deleteMyAccount(): Promise<null> {
   const s = loadState();
+  for (const tour of s.tours.filter((t) => t.authorId === s.user.id)) removeTour(s, tour.id);
+  s.bookings = [];
   s.signedOut = true;
   s.user = { ...DEMO_USER };
   saveState();
@@ -343,15 +349,66 @@ export async function createTour(payload: CreateTourInput): Promise<Tour> {
   return { ...tour };
 }
 
-export async function deleteTour(id: string): Promise<null> {
-  const s = loadState();
+function removeTour(s: DemoState, id: string): void {
   s.tours = s.tours.filter((t) => t.id !== id);
   delete s.occurrencesByTour[id];
   delete s.reviewsByTour[id];
   s.historyIds = s.historyIds.filter((h) => h !== id);
-  s.bookings = s.bookings.map((b) =>
-    b.tourId === id ? { ...b, tourRemoved: true, status: 'CANCELLED' } : b,
-  );
+  for (const b of s.bookings) if (b.tourId === id) b.tourRemoved = true;
+}
+
+/** Cancela las reservas confirmadas de esas salidas, con el motivo que vería el viajero. */
+function cancelBookingsOf(s: DemoState, occurrences: TourOccurrence[], reason: string, forceMajeure?: ForceMajeureInput): void {
+  const ids = new Set(occurrences.map((o) => o.id));
+  for (const b of s.bookings) {
+    if (b.status !== 'CONFIRMED' || !b.departure || !ids.has(b.departure.occurrenceId)) continue;
+    b.status = 'CANCELLED';
+    b.cancelledAt = new Date(Date.now()).toISOString();
+    b.cancelReason = forceMajeure ? 'FORCE_MAJEURE' : reason;
+    b.cancelCategory = forceMajeure?.category ?? null;
+  }
+}
+
+const hasStarted = (o: TourOccurrence): boolean => Date.parse(o.startsAt) <= Date.now();
+const hasEnded = (o: TourOccurrence): boolean =>
+  Date.parse(zonedInstant(o.date, o.endTime, o.timeZone)) <= Date.now();
+const departureInProgress = (): ApiError =>
+  apiError(409, 'DEPARTURE_IN_PROGRESS', 'Hay una salida que ya ha empezado. Espera a que termine.');
+
+/** La misma regla que AuthorCancellationPolicy en el backend. */
+function checkNotice(occurrences: TourOccurrence[], forceMajeure?: ForceMajeureInput): void {
+  const seats = occurrences
+    .filter((o) => needsForceMajeure(o))
+    .reduce((total, o) => total + o.capacity - o.availableSeats, 0);
+  if (seats > 0 && !forceMajeure) {
+    throw apiError(
+      409,
+      'FORCE_MAJEURE_REQUIRED',
+      `Faltan menos de 7 días y hay ${seats === 1 ? '1 plaza reservada' : `${seats} plazas reservadas`}. Solo se puede cancelar por causa mayor.`,
+    );
+  }
+}
+
+export async function withdrawTour(id: string, forceMajeure?: ForceMajeureInput): Promise<null> {
+  const s = loadState();
+  const pending = (s.occurrencesByTour[id] ?? []).filter((o) => !hasEnded(o));
+  if (pending.some((o) => hasStarted(o) && o.availableSeats < o.capacity)) throw departureInProgress();
+  const upcoming = pending.filter((o) => !hasStarted(o));
+  checkNotice(upcoming, forceMajeure);
+  cancelBookingsOf(s, upcoming, 'TOUR_UNAVAILABLE', forceMajeure);
+  removeTour(s, id);
+  saveState();
+  return null;
+}
+
+export async function cancelOccurrence(tourId: string, occurrenceId: string, forceMajeure?: ForceMajeureInput): Promise<null> {
+  const s = loadState();
+  const occurrence = (s.occurrencesByTour[tourId] ?? []).find((o) => o.id === occurrenceId);
+  if (!occurrence) throw apiError(404, 'OCCURRENCE_NOT_FOUND', 'Esa salida ya no está disponible.');
+  if (hasStarted(occurrence)) throw departureInProgress();
+  checkNotice([occurrence], forceMajeure);
+  cancelBookingsOf(s, [occurrence], 'DEPARTURE_CANCELLED', forceMajeure);
+  s.occurrencesByTour[tourId] = s.occurrencesByTour[tourId].filter((o) => o.id !== occurrenceId);
   saveState();
   return null;
 }
@@ -388,14 +445,15 @@ export async function addOccurrence(tourId: string, payload: CreateOccurrenceInp
   if (s.occurrencesByTour[tourId]?.some((o) => o.date === date && o.startTime === startTime)) {
     throw apiError(409, 'DUPLICATE_OCCURRENCE', 'Este tour ya tiene una salida ese día a esa hora.');
   }
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
   const occ: TourOccurrence = {
     id: `${tourId}-occ-${Date.now()}`,
     tourId,
     date,
     startTime,
     endTime,
-    startsAt: `${date}T${startTime}Z`,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid',
+    startsAt: zonedInstant(date, startTime, timeZone),
+    timeZone,
     capacity,
     availableSeats: capacity,
   };
@@ -500,7 +558,14 @@ export async function cancelBooking(id: string): Promise<Booking> {
   if (!booking) throw apiError(404, 'BOOKING_NOT_FOUND', 'Reserva no encontrada.');
   if (booking.status !== 'CONFIRMED') return { ...booking };
 
+  if (booking.departure && !canStillCancel(booking.departure)) {
+    throw apiError(409, 'BOOKING_CANCELLATION_NOT_ALLOWED', 'Solo se puede cancelar hasta 24 horas antes de la salida.');
+  }
+
   booking.status = 'CANCELLED';
+  booking.cancelledAt = new Date(Date.now()).toISOString();
+  booking.cancelReason = 'TRAVELER_CANCELLED';
+  booking.cancelCategory = null;
   const occId = booking.departure?.occurrenceId;
   const occ = occId ? (s.occurrencesByTour[booking.tourId] ?? []).find((o) => o.id === occId) : undefined;
   if (occ) occ.availableSeats = Math.min(occ.capacity, occ.availableSeats + booking.seats);

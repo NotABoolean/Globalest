@@ -68,6 +68,22 @@ function addMinutesToClock(startTime: string, durationMinutes: number): string {
   return `${pad(Math.floor(total / 60))}:${pad(total % 60)}:00`;
 }
 
+/**
+ * El momento exacto de una hora escrita en el reloj de otro lugar. Intl solo sabe ir en el otro sentido, así que
+ * se prueba, se mira cuánto se desvía y se corrige. La segunda vuelta es por si hay un cambio de hora ese día.
+ */
+export function zonedInstant(date: string, time: string, timeZone: string): string {
+  const wanted = Date.parse(`${date}T${time}Z`);
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  });
+  const offsetAt = (instant: number): number => {
+    const parts = Object.fromEntries(format.formatToParts(instant).map(({ type, value }) => [type, Number(value)]));
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - instant;
+  };
+  return new Date(wanted - offsetAt(wanted - offsetAt(wanted))).toISOString();
+}
+
 export function buildOccurrence({
   id,
   tourId,
@@ -90,7 +106,7 @@ export function buildOccurrence({
   const date = futureIsoDate(daysAhead);
   const normalizedStart = startTime.length === 5 ? `${startTime}:00` : startTime;
   const endTime = addMinutesToClock(normalizedStart, durationMinutes);
-  const startsAt = `${date}T${normalizedStart}Z`;
+  const startsAt = zonedInstant(date, normalizedStart, timeZone);
   return {
     id,
     tourId,

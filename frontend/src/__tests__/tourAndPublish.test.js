@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { router } from 'expo-router';
 import { createRoot } from 'test-renderer';
-import { deleteTour } from '../api';
+import { withdrawTour } from '../api';
 import { lang, setLanguage } from '../i18n';
 import { toStopsPayload } from '../publish/RouteEditor';
 import DeleteTour from '../tour/DeleteTour';
@@ -22,7 +22,7 @@ jest.mock('react-native-reanimated', () => {
 });
 jest.mock('@expo/vector-icons/Feather', () => () => null);
 jest.mock('../map/MapView', () => ({ __esModule: true, default: () => null }));
-jest.mock('../api', () => ({ deleteTour: jest.fn(async () => null), findPlace: jest.fn() }));
+jest.mock('../api', () => ({ withdrawTour: jest.fn(async () => null), findPlace: jest.fn() }));
 jest.mock('../toast', () => ({ useToast: () => mockToast }));
 jest.mock('../tourCache', () => ({ invalidateTour: jest.fn(), toursChanged: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
@@ -148,7 +148,7 @@ describe('DeleteTour', () => {
       btn.props.onResponderRelease?.(event);
     });
 
-    expect(deleteTour).toHaveBeenCalledWith('tour-42');
+    expect(withdrawTour.mock.calls[0][0]).toBe('tour-42');
     expect(invalidateTour).toHaveBeenCalledWith('tour-42');
     expect(toursChanged).toHaveBeenCalledTimes(1);
     expect(router.dismissTo).toHaveBeenCalledWith('/cuenta');

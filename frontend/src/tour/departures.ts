@@ -1,3 +1,4 @@
+import type { TourOccurrence } from '../api';
 import { dateParts } from '../format';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,6 +16,15 @@ export function upcoming<T extends { startsAt: string }>(departures: readonly T[
 /** El mismo plazo que aplica el backend: se puede cancelar hasta 24 horas antes. */
 export const canStillCancel = (departure: { startsAt: string }, now = Date.now()): boolean =>
   Date.parse(departure.startsAt) - now >= DAY_MS;
+
+/**
+ * La regla del backend para quien organiza: a menos de 7 días, y con plazas reservadas, solo se cancela por
+ * causa mayor.
+ */
+export const needsForceMajeure = (
+  { startsAt, capacity, availableSeats }: Pick<TourOccurrence, 'startsAt' | 'capacity' | 'availableSeats'>,
+  now = Date.now(),
+): boolean => availableSeats < capacity && Date.parse(startsAt) - now < 7 * DAY_MS;
 
 /** "mar 22 dic". */
 export function dayText({ date }: { date: string }): string {

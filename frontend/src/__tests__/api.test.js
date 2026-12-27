@@ -173,3 +173,21 @@ test('si la petición supera el tiempo de espera, rechaza con código TIMEOUT', 
     jest.useRealTimers();
   }
 });
+
+test('retirar un tour y cancelar una salida son POST, y el motivo solo viaja si lo hay', async () => {
+  const sent = [];
+  global.fetch = jest.fn(async (url, { method, body }) => {
+    sent.push([method, url.replace(/^.*\/api\/v1/, ''), body === undefined ? null : JSON.parse(body)]);
+    return answer(204);
+  });
+
+  await api.withdrawTour('t1');
+  await api.withdrawTour('t1', { category: 'SAFETY' });
+  await api.cancelOccurrence('t1', 'o/1', { category: 'OTHER', note: 'obras' });
+
+  expect(sent).toEqual([
+    ['POST', '/tours/t1/withdraw', null],
+    ['POST', '/tours/t1/withdraw', { category: 'SAFETY' }],
+    ['POST', '/tours/t1/occurrences/o%2F1/cancel', { category: 'OTHER', note: 'obras' }],
+  ]);
+});

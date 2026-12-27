@@ -45,6 +45,13 @@ test('todos los idiomas traducen lo mismo, y ninguno se queda sin diccionario', 
   expect(LANGUAGES.map((l) => l.id)).toEqual(['es', 'ca', 'en', 'it', 'de']);
 });
 
+test('los errores al cancelar tienen texto en todos los idiomas', () => {
+  // Llegan del servidor como código, así que el repaso de tr() no los ve.
+  for (const words of [ca, en, it, de]) {
+    for (const code of ['FORCE_MAJEURE_REQUIRED', 'DEPARTURE_IN_PROGRESS']) expect(words[code]).toEqual(expect.any(String));
+  }
+});
+
 test('los días y los meses están completos', () => {
   for (const words of [en, ca, it, de]) {
     expect(words['dom lun mar mié jue vie sáb'].split(' ')).toHaveLength(7);

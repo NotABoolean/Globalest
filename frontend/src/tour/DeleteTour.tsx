@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { deleteTour, type TourOccurrence } from '../api';
+import { withdrawTour, type TourOccurrence } from '../api';
 import { Button, T } from '../components/ui';
 import { tr } from '../i18n';
 import { colors } from '../theme';
@@ -31,7 +31,7 @@ export default function DeleteTour({
   async function remove() {
     setSending(true);
     try {
-      await deleteTour(tour.id);
+      await withdrawTour(tour.id);
       invalidateTour(tour.id);
       toursChanged();
       toast(tr('Tour eliminado.'));
