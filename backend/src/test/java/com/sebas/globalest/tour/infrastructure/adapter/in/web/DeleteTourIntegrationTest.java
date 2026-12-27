@@ -137,11 +137,11 @@ class DeleteTourIntegrationTest {
         assertThat(send("POST", "/api/v1/users/register", """
                 {
                   "username": "%1$s", "firstName": "Test", "lastName": "User",
-                  "email": "%1$s@globalest.com", "password": "Globalest2026!", "role": "TRAVELER"
+                  "email": "%1$s@globalest.com", "password": "gato-negro-2026!", "role": "TRAVELER"
                 }
                 """.formatted(username), null).statusCode()).isEqualTo(201);
         return json(send("POST", "/api/v1/auth/login",
-                "{\"identifier\": \"" + username + "\", \"password\": \"Globalest2026!\"}", null))
+                "{\"identifier\": \"" + username + "\", \"password\": \"gato-negro-2026!\"}", null))
                 .get("accessToken").asString();
     }
 

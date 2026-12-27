@@ -9,6 +9,7 @@ import com.sebas.globalest.user.domain.model.PasswordHash;
 import com.sebas.globalest.user.domain.model.Role;
 import com.sebas.globalest.user.domain.model.User;
 import com.sebas.globalest.user.domain.port.in.RegisterUserCommand;
+import com.sebas.globalest.user.domain.port.out.AccountMailer;
 import com.sebas.globalest.user.domain.port.out.PasswordHasher;
 import com.sebas.globalest.user.domain.port.out.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,6 +28,8 @@ import java.time.ZoneOffset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,12 +45,15 @@ class RegisterUserServiceTest {
     @Mock
     private PasswordHasher passwordHasher;
 
+    @Mock
+    private AccountMailer accountMailer;
+
     private RegisterUserService registerUserService;
 
     @BeforeEach
     void setUp() {
         Clock fixedClock = Clock.fixed(FIXED_INSTANT, ZoneOffset.UTC);
-        registerUserService = new RegisterUserService(userRepository, passwordHasher, fixedClock);
+        registerUserService = new RegisterUserService(userRepository, passwordHasher, accountMailer, fixedClock);
     }
 
     @Test
@@ -58,7 +65,7 @@ class RegisterUserServiceTest {
                 "Tovar",
                 "García",
                 new Email("Sebas@Globalest.com"),
-                new Password("Globalest2026!"),
+                new Password("gato-negro-2026!"),
                 Role.TRAVELER,
                 null
         );
@@ -92,7 +99,7 @@ class RegisterUserServiceTest {
                 "Tovar",
                 null,
                 new Email("sebas@globalest.com"),
-                new Password("Globalest2026!"),
+                new Password("gato-negro-2026!"),
                 Role.TRAVELER,
                 null
         );
@@ -105,6 +112,26 @@ class RegisterUserServiceTest {
         assertThatThrownBy(() -> registerUserService.register(command))
                 .isInstanceOf(DuplicateEmailException.class)
                 .hasMessageContaining("sebas@globalest.com");
+        verify(accountMailer, never()).accountCreated(any());
+    }
+
+    @Test
+    @DisplayName("Avisa al correo con la cuenta ya guardada y, si el correo falla, la cuenta sigue creada")
+    void shouldKeepTheAccountWhenTheMailerFails() {
+        var command = new RegisterUserCommand(
+                "sebas_travel", "Sebastián", "Tovar", null,
+                new Email("sebas@globalest.com"), new Password("gato-negro-2026!"), Role.TRAVELER, null
+        );
+        when(passwordHasher.hash(command.rawPassword()))
+                .thenReturn(new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$hashedvalue"));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        doThrow(new IllegalStateException("Correo caído")).when(accountMailer).accountCreated(any());
+
+        User result = registerUserService.register(command);
+
+        InOrder order = inOrder(userRepository, accountMailer);
+        order.verify(userRepository).save(result);
+        order.verify(accountMailer).accountCreated(result);
     }
 
     @Test
@@ -116,7 +143,7 @@ class RegisterUserServiceTest {
                 "Tovar",
                 null,
                 new Email("sebas@globalest.com"),
-                new Password("Globalest2026!"),
+                new Password("gato-negro-2026!"),
                 Role.TRAVELER,
                 null
         );
@@ -140,7 +167,7 @@ class RegisterUserServiceTest {
                 "Madrid",
                 null,
                 new Email("hola@exploramadrid.es"),
-                new Password("Globalest2026!"),
+                new Password("gato-negro-2026!"),
                 Role.COMPANY,
                 "  Explora Madrid S.L. "
         );
@@ -164,7 +191,7 @@ class RegisterUserServiceTest {
                 "Madrid",
                 null,
                 new Email("hola@exploramadrid.es"),
-                new Password("Globalest2026!"),
+                new Password("gato-negro-2026!"),
                 Role.COMPANY,
                 null
         );
@@ -182,16 +209,22 @@ class RegisterUserServiceTest {
     void shouldRejectWeakPasswordsBeforeHashing() {
         var common = new RegisterUserCommand(
                 "sebas_travel", "Sebastián", "Tovar", null,
-                new Email("sebas@globalest.com"), new Password("12345678"), Role.TRAVELER, null
+                new Email("sebas@globalest.com"), new Password("123456789012345"), Role.TRAVELER, null
         );
         var sameAsUser = new RegisterUserCommand(
+                "sebas_travel_barcelona", "Sebastián", "Tovar", null,
+                new Email("sebas@globalest.com"), new Password("sebas_travel_barcelona"), Role.TRAVELER, null
+        );
+        var padded = new RegisterUserCommand(
                 "sebas_travel", "Sebastián", "Tovar", null,
-                new Email("sebas@globalest.com"), new Password("sebas_travel"), Role.TRAVELER, null
+                new Email("sebas@globalest.com"), new Password("Globalest2026!!!!"), Role.TRAVELER, null
         );
 
         assertThatThrownBy(() -> registerUserService.register(common))
                 .isInstanceOf(WeakPasswordException.class);
         assertThatThrownBy(() -> registerUserService.register(sameAsUser))
+                .isInstanceOf(WeakPasswordException.class);
+        assertThatThrownBy(() -> registerUserService.register(padded))
                 .isInstanceOf(WeakPasswordException.class);
         verify(passwordHasher, never()).hash(any());
         verify(userRepository, never()).save(any(User.class));

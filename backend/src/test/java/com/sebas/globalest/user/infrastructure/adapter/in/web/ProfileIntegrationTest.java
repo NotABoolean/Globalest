@@ -54,7 +54,7 @@ class ProfileIntegrationTest {
     void shouldUpdateProfileAndRejectTakenUsername() throws Exception {
         register("perfil_uno");
         register("perfil_dos");
-        String token = login("perfil_uno", "Globalest2026!").get("accessToken").asString();
+        String token = login("perfil_uno", "gato-negro-2026!").get("accessToken").asString();
 
         HttpResponse<String> changed = json("PUT", "/api/v1/users/me", profile("perfil_nuevo", "perfil_uno"), token);
         assertThat(changed.statusCode()).isEqualTo(200);
@@ -74,11 +74,11 @@ class ProfileIntegrationTest {
     @DisplayName("Al cambiar la contraseña se cierran todas las sesiones y solo vale la nueva")
     void shouldCloseEverySessionAfterChangingPassword() throws Exception {
         register("clave_nueva");
-        JsonNode phone = login("clave_nueva", "Globalest2026!");
-        JsonNode laptop = login("clave_nueva", "Globalest2026!");
+        JsonNode phone = login("clave_nueva", "gato-negro-2026!");
+        JsonNode laptop = login("clave_nueva", "gato-negro-2026!");
 
         HttpResponse<String> changed = json("PUT", "/api/v1/users/me/password", """
-                {"currentPassword": "Globalest2026!", "newPassword": "una frase bien larga"}
+                {"currentPassword": "gato-negro-2026!", "newPassword": "una frase bien larga"}
                 """, phone.get("accessToken").asString());
         assertThat(changed.statusCode()).isEqualTo(204);
 
@@ -87,7 +87,7 @@ class ProfileIntegrationTest {
                     "{\"refreshToken\":\"" + session.get("refreshToken").asString() + "\"}", null);
             assertThat(refresh.statusCode()).isEqualTo(401);
         }
-        assertThat(json("POST", "/api/v1/auth/login", credentials("clave_nueva", "Globalest2026!"), null).statusCode())
+        assertThat(json("POST", "/api/v1/auth/login", credentials("clave_nueva", "gato-negro-2026!"), null).statusCode())
                 .isEqualTo(401);
         JsonNode fresh = login("clave_nueva", "una frase bien larga");
         assertThat(json("POST", "/api/v1/auth/refresh",
@@ -98,7 +98,7 @@ class ProfileIntegrationTest {
     @DisplayName("La foto se sube, se ve sin sesión y, al quitarla, deja de existir")
     void shouldUploadServeAndDeleteThePhoto() throws Exception {
         register("con_foto");
-        String token = login("con_foto", "Globalest2026!").get("accessToken").asString();
+        String token = login("con_foto", "gato-negro-2026!").get("accessToken").asString();
 
         String first = read(upload(token)).get("photo").asString();
         assertThat(status("/api/v1/media/tours/" + first + "?size=mini")).isEqualTo(200);
@@ -134,7 +134,7 @@ class ProfileIntegrationTest {
         assertThat(json("POST", "/api/v1/users/register", """
                 {
                   "username": "%1$s", "firstName": "Test", "lastName": "User",
-                  "email": "%1$s@globalest.com", "password": "Globalest2026!", "role": "TRAVELER"
+                  "email": "%1$s@globalest.com", "password": "gato-negro-2026!", "role": "TRAVELER"
                 }
                 """.formatted(username), null).statusCode()).isEqualTo(201);
     }

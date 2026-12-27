@@ -42,7 +42,7 @@ class UserRegistrationConcurrencyTest {
                   "lastName": "Tovar",
                   "secondLastName": "García",
                   "email": "Sebas.Email@GLOBALEST.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -53,7 +53,7 @@ class UserRegistrationConcurrencyTest {
                   "lastName": "Tovar",
                   "secondLastName": "García",
                   "email": "sebas.email@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -91,7 +91,7 @@ class UserRegistrationConcurrencyTest {
                   "firstName": "Viajero",
                   "lastName": "Uno",
                   "email": "user1@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -101,7 +101,7 @@ class UserRegistrationConcurrencyTest {
                   "firstName": "Viajero",
                   "lastName": "Dos",
                   "email": "user2@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -139,7 +139,7 @@ class UserRegistrationConcurrencyTest {
                   "firstName": "Llama",
                   "lastName": "Uno",
                   "email": "llama1@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "COMPANY",
                   "companyName": "Llama"
                 }
@@ -150,7 +150,7 @@ class UserRegistrationConcurrencyTest {
                   "firstName": "Llama",
                   "lastName": "Dos",
                   "email": "llama2@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "COMPANY",
                   "companyName": "  LLAMA "
                 }

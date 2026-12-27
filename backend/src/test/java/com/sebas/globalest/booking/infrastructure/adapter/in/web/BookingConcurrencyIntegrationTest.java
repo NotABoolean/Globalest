@@ -257,7 +257,7 @@ class BookingConcurrencyIntegrationTest {
                   "firstName": "Test",
                   "lastName": "User",
                   "email": "%s",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "%s",
                   "companyName": %s
                 }
@@ -267,7 +267,7 @@ class BookingConcurrencyIntegrationTest {
         HttpResponse<String> login = postJson("/api/v1/auth/login", """
                 {
                   "email": "%s",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """.formatted(email), null, null);
         assertThat(login.statusCode()).isEqualTo(200);

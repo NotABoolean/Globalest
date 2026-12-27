@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 )
 class DeleteAccountIntegrationTest {
 
-    private static final String PASSWORD = "Globalest2026!";
+    private static final String PASSWORD = "gato-negro-2026!";
     private static final String BOX = "/api/v1/tours/map?minLat=41&minLon=1&maxLat=42&maxLon=3";
 
     @TempDir

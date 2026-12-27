@@ -10,6 +10,7 @@ import { Skeleton } from '../../components/Skeleton';
 import TourCard from '../../components/TourCard';
 import { Button, Field, Icon, IconButton, LoadError, T, Touch, type IconName } from '../../components/ui';
 import { tr } from '../../i18n';
+import { passwordProblem } from '../../passwordStrength';
 import { safeId } from '../../safeId';
 import SeoHead from '../../seo/SeoHead';
 import { useSession } from '../../session';
@@ -59,6 +60,7 @@ function Access() {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [sending, setSending] = useState(false);
   const isCompany = role === 'COMPANY';
+  const personal = [form.username, form.firstName, form.lastName, form.secondLastName, form.email, form.companyName];
 
   /** Une un campo del formulario con su valor y su error. Al corregirlo, el error desaparece. */
   const field = (name: keyof FormFields) => ({
@@ -76,7 +78,8 @@ function Access() {
       : ['identifier', 'password'];
     const found: Record<string, string> = {};
     for (const name of required) if (!form[name].trim()) found[name] = tr('Rellena este campo.');
-    if (isNew && !found.password && form.password.length < 8) found.password = tr('Usa al menos 8 caracteres.');
+    const problem = isNew && !found.password && passwordProblem(form.password, personal);
+    if (problem) found.password = problem;
     return found;
   }
 
@@ -117,8 +120,9 @@ function Access() {
           ? (err.violations as FieldViolation[])
           : [];
       const byField: Record<string, string | undefined> = Object.fromEntries(violations.map((v) => [v.field, v.message]));
-      if (err instanceof Error && 'code' in err && err.code === 'DUPLICATE_COMPANY_NAME') {
-        byField.companyName = err.message;
+      if (err instanceof Error && 'code' in err) {
+        if (err.code === 'DUPLICATE_COMPANY_NAME') byField.companyName = err.message;
+        if (err.code === 'WEAK_PASSWORD') byField.password = err.message;
       }
       if (Object.keys(byField).length) setErrors(byField);
       else toast(err);
@@ -152,7 +156,7 @@ function Access() {
           <Field label={tr('Segundo apellido (opcional)')} {...field('secondLastName')} maxLength={100} placeholder={tr('Ej.: Ruiz')} />
           <Field label={tr('Nombre de usuario')} hint={tr('Es el que verán los demás.')} {...field('username')} maxLength={50} autoCapitalize="none" autoCorrect={false} autoComplete="username-new" placeholder={tr('Ej.: lucia_viajera')} />
           <Field label={tr('Correo electrónico')} {...field('email')} maxLength={255} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder={tr('Ej.: lucia@example.com')} />
-          <PasswordField isNew field={field('password')} onSubmit={submit} />
+          <PasswordField isNew personal={personal} field={field('password')} onSubmit={submit} />
         </Animated.View>
       ) : (
         <Animated.View key="login" entering={FadeInDown.duration(220)} style={{ gap: 18 }}>

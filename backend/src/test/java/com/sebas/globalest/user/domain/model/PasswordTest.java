@@ -13,11 +13,11 @@ class PasswordTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "Globalest2026!",
+            "gato-negro-2026!",
             "pass phrase with spaces",
             "  leading and trailing  ",
             "viaje🌍seguro✈️2026",
-            "12345678"
+            "quince-letras15"
     })
     @DisplayName("Debe aceptar contraseñas válidas con espacios y emojis sin recortarlas")
     void shouldAcceptValidPasswordsIncludingSpacesAndEmojis(String rawPassword) {
@@ -47,12 +47,12 @@ class PasswordTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1234567", "abc"})
-    @DisplayName("Debe rechazar contraseñas menores de 8 caracteres")
+    @ValueSource(strings = {"catorce-letras", "abc"})
+    @DisplayName("Debe rechazar contraseñas menores de 15 caracteres")
     void shouldRejectPasswordsShorterThanMinLength(String shortPassword) {
         assertThatThrownBy(() -> new Password(shortPassword))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("La contraseña debe tener entre 8 y 128 caracteres.");
+                .hasMessageContaining("La contraseña debe tener entre 15 y 128 caracteres.");
     }
 
     @Test
@@ -62,13 +62,13 @@ class PasswordTest {
 
         assertThatThrownBy(() -> new Password(tooLongPassword))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("La contraseña debe tener entre 8 y 128 caracteres.");
+                .hasMessageContaining("La contraseña debe tener entre 15 y 128 caracteres.");
     }
 
     @Test
     @DisplayName("Debe ocultar el valor en toString() de Password y PasswordHash")
     void shouldRedactToStringForPasswordAndPasswordHash() {
-        var password = new Password("MiSecreto123!");
+        var password = new Password("MiSecreto-de-verdad");
         var passwordHash = new PasswordHash("$argon2id$v=19$m=16384,t=2,p=1$secrethash");
 
         assertThat(password.toString()).isEqualTo("Password[REDACTED]");

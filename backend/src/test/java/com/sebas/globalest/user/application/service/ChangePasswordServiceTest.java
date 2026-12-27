@@ -88,7 +88,7 @@ class ChangePasswordServiceTest {
     void shouldRejectCommonNewPassword() {
         when(passwordHasher.matches("actual", user.getPasswordHash())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.change(user.getId(), "actual", new Password("password123")))
+        assertThatThrownBy(() -> service.change(user.getId(), "actual", new Password("password123password")))
                 .isInstanceOf(WeakPasswordException.class);
 
         verify(userRepository, never()).update(any());

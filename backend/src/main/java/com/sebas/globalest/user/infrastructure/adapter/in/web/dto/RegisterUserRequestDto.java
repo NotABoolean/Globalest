@@ -38,7 +38,7 @@ public record RegisterUserRequestDto(
         String email,
 
         @NotBlank(message = "La contraseña es obligatoria.")
-        @Size(min = 8, max = 128, message = "La contraseña debe tener entre 8 y 128 caracteres.")
+        @Size(min = Password.MIN_LENGTH, max = Password.MAX_LENGTH, message = "La contraseña debe tener entre 15 y 128 caracteres.")
         String password,
 
         @NotNull(message = "El rol es obligatorio.")

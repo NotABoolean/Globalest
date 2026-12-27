@@ -69,7 +69,7 @@ class AuthControllerTest {
         String body = """
                 {
                   "email": "Sebas@Globalest.com",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """;
 
@@ -84,7 +84,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.accessTokenExpiresAt").value("2026-12-17T12:15:00Z"))
                 .andExpect(jsonPath("$.refreshTokenExpiresAt").value("2026-12-24T12:00:00Z"));
 
-        verify(loginUseCase).login(new LoginCommand("Sebas@Globalest.com", "Globalest2026!"));
+        verify(loginUseCase).login(new LoginCommand("Sebas@Globalest.com", "gato-negro-2026!"));
     }
 
     @Test
@@ -101,7 +101,7 @@ class AuthControllerTest {
         String body = """
                 {
                   "identifier": "sebas_travel",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """;
 
@@ -113,7 +113,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.accessToken").value("jwt-access-token"));
 
-        verify(loginUseCase).login(new LoginCommand("sebas_travel", "Globalest2026!"));
+        verify(loginUseCase).login(new LoginCommand("sebas_travel", "gato-negro-2026!"));
     }
 
     @Test
@@ -229,7 +229,7 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/v1/auth/login")
                         .header("X-Globalest-Client", "web")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"identifier\":\"sebas\",\"password\":\"Globalest2026!\"}"))
+                        .content("{\"identifier\":\"sebas\",\"password\":\"gato-negro-2026!\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("jwt-access-token"))
                 .andExpect(content().string(not(containsString("opaque-refresh-token"))))

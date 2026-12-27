@@ -46,12 +46,12 @@ class AuthIntegrationTest {
     @Test
     @DisplayName("Ciclo completo register -> login -> /me -> refresh -> replay 401 -> logout -> replay 401 guardando solo SHA-256 en Redis")
     void shouldCompleteFullAuthLifecycleAndStoreOnlyHashedRefreshTokenInRedis() throws Exception {
-        registerUser("auth_lifecycle", "Auth.Lifecycle@GLOBALEST.com", "Globalest2026!");
+        registerUser("auth_lifecycle", "Auth.Lifecycle@GLOBALEST.com", "gato-negro-2026!");
 
         HttpResponse<String> loginResponse = postJson("/api/v1/auth/login", """
                 {
                   "email": "AUTH.LIFECYCLE@globalest.com",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """);
         assertThat(loginResponse.statusCode()).isEqualTo(200);
@@ -121,12 +121,12 @@ class AuthIntegrationTest {
     @Test
     @DisplayName("Dos peticiones simultáneas de refresh con el mismo token deben devolver exactamente un 200 y un 401, y la sesión ganadora sigue viva")
     void shouldPreventConcurrentRefreshTokenReplay() throws Exception {
-        registerUser("auth_concurrent", "auth.concurrent@globalest.com", "Globalest2026!");
+        registerUser("auth_concurrent", "auth.concurrent@globalest.com", "gato-negro-2026!");
 
         HttpResponse<String> loginResponse = postJson("/api/v1/auth/login", """
                 {
                   "email": "auth.concurrent@globalest.com",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """);
         assertThat(loginResponse.statusCode()).isEqualTo(200);
@@ -168,11 +168,11 @@ class AuthIntegrationTest {
     @Test
     @DisplayName("Repetir un token gastado cuando ya ha pasado el margen cierra la sesión entera")
     void shouldRevokeFamilyWhenTokenIsReusedAfterGracePeriod() throws Exception {
-        registerUser("auth_reuse", "auth.reuse@globalest.com", "Globalest2026!");
+        registerUser("auth_reuse", "auth.reuse@globalest.com", "gato-negro-2026!");
         HttpResponse<String> loginResponse = postJson("/api/v1/auth/login", """
                 {
                   "email": "auth.reuse@globalest.com",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """);
         String oldToken = jsonMapper.readTree(loginResponse.body()).get("refreshToken").asString();
@@ -192,7 +192,7 @@ class AuthIntegrationTest {
     @Test
     @DisplayName("Contraseña incorrecta y email inexistente deben devolver 401 INVALID_CREDENTIALS con idéntico detail anti-enumeración")
     void shouldReturnIdentical401ProblemDetailForWrongPasswordAndUnknownEmail() throws Exception {
-        registerUser("auth_antienum", "auth.antienum@globalest.com", "Globalest2026!");
+        registerUser("auth_antienum", "auth.antienum@globalest.com", "gato-negro-2026!");
 
         HttpResponse<String> wrongPasswordResponse = postJson("/api/v1/auth/login", """
                 {
@@ -224,12 +224,12 @@ class AuthIntegrationTest {
     @Test
     @DisplayName("POST /api/v1/auth/login debe permitir iniciar sesión con username sin importar mayúsculas")
     void shouldLoginWithUsernameIgnoreCaseAgainstPostgres() throws Exception {
-        registerUser("Auth_Username_Login", "auth.username@globalest.com", "Globalest2026!");
+        registerUser("Auth_Username_Login", "auth.username@globalest.com", "gato-negro-2026!");
 
         HttpResponse<String> loginResponse = postJson("/api/v1/auth/login", """
                 {
                   "identifier": "auth_username_login",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """);
         assertThat(loginResponse.statusCode()).isEqualTo(200);

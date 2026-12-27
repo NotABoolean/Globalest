@@ -119,7 +119,7 @@ class UserControllerTest {
                   "lastName": "Tovar",
                   "secondLastName": "García",
                   "email": "Sebas@Globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -165,7 +165,7 @@ class UserControllerTest {
                   "firstName": "Explora",
                   "lastName": "Madrid",
                   "email": "hola@exploramadrid.es",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "COMPANY",
                   "companyName": "Explora Madrid S.L."
                 }
@@ -194,7 +194,7 @@ class UserControllerTest {
                   "firstName": "Llama",
                   "lastName": "Tours",
                   "email": "hola@llama.pe",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "COMPANY",
                   "companyName": "Llama"
                 }
@@ -220,7 +220,7 @@ class UserControllerTest {
                   "firstName": "Explora",
                   "lastName": "Madrid",
                   "email": "hola@exploramadrid.es",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "COMPANY"
                 }
                 """;
@@ -245,7 +245,7 @@ class UserControllerTest {
                   "firstName": "Sebastián",
                   "lastName": "Tovar",
                   "email": "sebas@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -270,7 +270,7 @@ class UserControllerTest {
                   "firstName": "Sebastián",
                   "lastName": "Tovar",
                   "email": "sebas@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -339,7 +339,7 @@ class UserControllerTest {
                   "firstName": "Sebastián",
                   "lastName": "Tovar",
                   "email": "sebas@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "SUPERADMIN"
                 }
                 """;
@@ -373,7 +373,7 @@ class UserControllerTest {
                   "firstName": "Sebastián",
                   "lastName": "Tovar",
                   "email": "sebas@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -398,7 +398,7 @@ class UserControllerTest {
                   "firstName": "Sebastián",
                   "lastName": "Tovar",
                   "email": "sebas@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -424,7 +424,7 @@ class UserControllerTest {
                   "firstName": "Sebastián",
                   "lastName": "Tovar",
                   "email": "sebas@globalest.com",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "TRAVELER"
                 }
                 """;
@@ -523,7 +523,7 @@ class UserControllerTest {
               "firstName": "Sebastián",
               "lastName": "Tovar",
               "email": "nuevo@globalest.com",
-              "currentPassword": "Globalest2026!"
+              "currentPassword": "gato-negro-2026!"
             }
             """;
 
@@ -551,7 +551,7 @@ class UserControllerTest {
         mockMvc.perform(put("/api/v1/users/me").contentType(MediaType.APPLICATION_JSON).content(PROFILE_BODY))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(put("/api/v1/users/me/password").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"a\",\"newPassword\":\"Globalest2027!\"}"))
+                        .content("{\"currentPassword\":\"a\",\"newPassword\":\"una frase bien larga\"}"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(multipart("/api/v1/users/me/photo"))
                 .andExpect(status().isUnauthorized());
@@ -568,7 +568,7 @@ class UserControllerTest {
         mockMvc.perform(put("/api/v1/users/me/password")
                         .header(HttpHeaders.AUTHORIZATION, bearer(user))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"mala\",\"newPassword\":\"Globalest2027!\"}"))
+                        .content("{\"currentPassword\":\"mala\",\"newPassword\":\"una frase bien larga\"}"))
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.errorCode").value("WRONG_PASSWORD"));
     }

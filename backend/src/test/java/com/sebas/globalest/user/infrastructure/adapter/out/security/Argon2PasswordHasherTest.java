@@ -14,12 +14,12 @@ class Argon2PasswordHasherTest {
     @Test
     @DisplayName("Debe generar hash Argon2id y verificar correctamente contraseñas válidas e inválidas")
     void shouldHashAndVerifyPasswordsUsingArgon2id() {
-        var rawPassword = new Password("Globalest2026! 🌍");
+        var rawPassword = new Password("gato-negro-2026! 🌍");
 
         PasswordHash hash = passwordHasher.hash(rawPassword);
 
         assertThat(hash.value()).startsWith("$argon2id$");
-        assertThat(passwordHasher.matches("Globalest2026! 🌍", hash)).isTrue();
+        assertThat(passwordHasher.matches("gato-negro-2026! 🌍", hash)).isTrue();
         assertThat(passwordHasher.matches("WrongPassword2026!", hash)).isFalse();
         assertThat(passwordHasher.matches("short", hash)).isFalse();
     }
@@ -27,13 +27,13 @@ class Argon2PasswordHasherTest {
     @Test
     @DisplayName("Dos hashes de la misma contraseña deben ser distintos por el salt aleatorio")
     void shouldProduceDifferentHashesForSamePassword() {
-        var rawPassword = new Password("Globalest2026!");
+        var rawPassword = new Password("gato-negro-2026!");
 
         PasswordHash firstHash = passwordHasher.hash(rawPassword);
         PasswordHash secondHash = passwordHasher.hash(rawPassword);
 
         assertThat(firstHash.value()).isNotEqualTo(secondHash.value());
-        assertThat(passwordHasher.matches("Globalest2026!", firstHash)).isTrue();
-        assertThat(passwordHasher.matches("Globalest2026!", secondHash)).isTrue();
+        assertThat(passwordHasher.matches("gato-negro-2026!", firstHash)).isTrue();
+        assertThat(passwordHasher.matches("gato-negro-2026!", secondHash)).isTrue();
     }
 }

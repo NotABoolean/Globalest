@@ -211,3 +211,18 @@ describe('MapSearch', () => {
     expect(onToursFilled).toHaveBeenCalledWith('');
   });
 });
+
+describe('PasswordField', () => {
+  const PasswordField = require('../components/PasswordField').default;
+  const bar = (container) => container.queryAll((node) => node.props.role === 'progressbar')[0];
+  const input = (container) => container.queryAll((node) => 'secureTextEntry' in node.props)[0];
+
+  test('solo enseña la barra al elegir contraseña, y no deja que el corrector la toque', () => {
+    const login = render(React.createElement(PasswordField, { field: { value: 'el gato negro salta' } }));
+    expect(bar(login)).toBeUndefined();
+    expect(input(login).props).toMatchObject({ secureTextEntry: true, autoCorrect: false, spellCheck: false });
+
+    const chosen = render(React.createElement(PasswordField, { isNew: true, field: { value: 'el gato negro salta' } }));
+    expect(bar(chosen).props).toMatchObject({ 'aria-valuenow': 100, 'aria-valuetext': 'Muy buena.' });
+  });
+});

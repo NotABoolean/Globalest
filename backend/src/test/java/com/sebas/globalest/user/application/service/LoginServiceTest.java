@@ -61,10 +61,11 @@ class LoginServiceTest {
     }
 
     @Test
-    @DisplayName("Credenciales válidas deben emitir access token y refresh token")
+    @DisplayName("Credenciales válidas deben emitir access token y refresh token, también con una contraseña más corta que el mínimo de ahora")
     void shouldReturnAuthTokensOnValidCredentials() {
         User user = UserTestDataBuilder.aUser().build();
         var command = new LoginCommand(user.getEmail(), "Globalest2026!");
+        assertThat(command.rawPassword().length()).isLessThan(Password.MIN_LENGTH);
         var accessToken = new IssuedToken("jwt-token", FIXED_NOW.plusSeconds(900));
         var refreshToken = new IssuedToken("refresh-token", FIXED_NOW.plusSeconds(604800));
 

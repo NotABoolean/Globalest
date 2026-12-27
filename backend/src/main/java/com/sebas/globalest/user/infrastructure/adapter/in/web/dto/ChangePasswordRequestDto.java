@@ -1,5 +1,6 @@
 package com.sebas.globalest.user.infrastructure.adapter.in.web.dto;
 
+import com.sebas.globalest.user.domain.model.Password;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -13,7 +14,7 @@ public record ChangePasswordRequestDto(
         String currentPassword,
 
         @NotBlank(message = "La contraseña es obligatoria.")
-        @Size(min = 8, max = 128, message = "La contraseña debe tener entre 8 y 128 caracteres.")
+        @Size(min = Password.MIN_LENGTH, max = Password.MAX_LENGTH, message = "La contraseña debe tener entre 15 y 128 caracteres.")
         String newPassword
 ) {
     @Override

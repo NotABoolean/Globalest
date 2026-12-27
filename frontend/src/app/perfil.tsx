@@ -8,6 +8,7 @@ import { Skeleton } from '../components/Skeleton';
 import SubPage from '../components/SubPage';
 import { Button, Field, T } from '../components/ui';
 import { tr } from '../i18n';
+import { passwordProblem } from '../passwordStrength';
 import { pickProfilePhoto, uploadProfilePhoto } from '../photos';
 import SeoHead from '../seo/SeoHead';
 import { useSession } from '../session';
@@ -200,11 +201,13 @@ function NewPassword({ user }: { user: User }) {
   const toast = useToast();
   const { form, setForm, field, complete, setErrors } = useForm({ currentPassword: '', newPassword: '' });
   const [saving, setSaving] = useState(false);
+  const personal = [user.username, user.firstName, user.lastName, user.secondLastName ?? '', user.email, user.companyName ?? ''];
 
   async function save() {
     if (!complete(['currentPassword', 'newPassword'])) return;
-    if (form.newPassword.length < 8) {
-      setErrors({ newPassword: tr('Usa al menos 8 caracteres.') });
+    const problem = passwordProblem(form.newPassword, personal);
+    if (problem) {
+      setErrors({ newPassword: problem });
       return;
     }
     setSaving(true);
@@ -228,7 +231,7 @@ function NewPassword({ user }: { user: User }) {
         <T variant="small" color="soft">{tr('Se cerrará la sesión en tus otros dispositivos.')}</T>
       </View>
       <PasswordField label={tr('Contraseña actual')} field={field('currentPassword')} />
-      <PasswordField isNew label={tr('Contraseña nueva')} field={field('newPassword')} onSubmit={save} />
+      <PasswordField isNew personal={personal} label={tr('Contraseña nueva')} field={field('newPassword')} onSubmit={save} />
       <Button kind="quiet" title={tr('Cambiar la contraseña')} loading={saving} onPress={save} />
     </View>
   );

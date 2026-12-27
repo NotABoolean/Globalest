@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-27 — Barra de seguridad de la contraseña y sitio para el correo
+
+- **Archivos:** `passwordStrength.ts`, `PasswordField.tsx`, `cuenta.tsx`, `perfil.tsx`, `AccountMailer.java`, `NoAccountMailer.java`, `RegisterUserService.java`
+- **La barra:** sale al crear la cuenta y al cambiar la contraseña. Cuenta la longitud y no si hay mayúsculas o símbolos, como pide el NIST (SP 800-63B-4). Las palabras muy usadas, las series y los datos de la cuenta casi no suman. Se llena a los 15 caracteres.
+- **Qué frena:** el formulario no deja seguir con una contraseña corta o fácil de adivinar, y dice por qué. Es una ayuda para quien la elige: lo que manda sigue siendo el servidor, con su mínimo y su lista de prohibidas.
+- **De paso:** al hacer visible la contraseña, el corrector del móvil o del navegador ya no la revisa ni la aprende.
+- **Correo de confirmación:** el registro avisa a `AccountMailer` con la cuenta ya guardada. Hoy no envía nada. Para activarlo falta elegir proveedor, crear el enlace de un solo uso, guardar cuándo se confirmó y decidir qué no puede hacer una cuenta sin confirmar.
+- **Límite conocido:** la barra no conoce el diccionario ni las contraseñas filtradas. Una librería como zxcvbn sabe más, pero pesa unos 400 KB ya comprimida.
+- **El mínimo sube de 8 a 15**, lo que pide el NIST si la contraseña es la única protección. Solo afecta a las nuevas: con las de antes se sigue entrando. Con 15, la lista de prohibidas ya no coincidía con nada, así que ahora quita esas palabras y mira si queda algo: `passwordpassword` tampoco vale.
+- **Lo que se paga:** registrarse en el móvil cuesta algo más. Habría que revisarlo si se añade un segundo factor o si la gente abandona el registro.
+
 ## 2026-12-27 — Italiano y alemán
 
 - **Archivos:** `i18n/it.ts`, `i18n/de.ts`, `i18n/index.ts`, `components/ui.tsx` (`Dropdown`), `Settings.tsx`

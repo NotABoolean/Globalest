@@ -179,7 +179,7 @@ class TourIntegrationTest {
                   "firstName": "Test",
                   "lastName": "User",
                   "email": "%s",
-                  "password": "Globalest2026!",
+                  "password": "gato-negro-2026!",
                   "role": "%s",
                   "companyName": %s
                 }
@@ -189,7 +189,7 @@ class TourIntegrationTest {
         HttpResponse<String> loginResponse = postJson(client, "/api/v1/auth/login", """
                 {
                   "email": "%s",
-                  "password": "Globalest2026!"
+                  "password": "gato-negro-2026!"
                 }
                 """.formatted(email), null);
         assertThat(loginResponse.statusCode()).isEqualTo(200);
