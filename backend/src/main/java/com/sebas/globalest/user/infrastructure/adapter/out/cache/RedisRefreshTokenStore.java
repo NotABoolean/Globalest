@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -31,24 +32,31 @@ import java.util.UUID;
  * <p>Por dentro: las operaciones (crear, consumir/rotar, revocar y revocar todas) se ejecutan como scripts Lua
  * atómicos dentro de Redis. Así se cierran las ventanas de carrera entre {@code GETDEL}, la marca
  * {@code refresh:used:} y {@code family:revoked:}, impidiendo resucitar una familia comprometida.
+ *
+ * <p>Margen: si un token gastado se repite en los 10 segundos siguientes, se rechaza pero no se cierra la
+ * sesión, porque suele ser un accidente (dos peticiones a la vez). A cambio, un robo que ocurra justo en
+ * ese margen no se detecta en ese momento.
  */
 @Component
 public class RedisRefreshTokenStore implements RefreshTokenStore {
 
     private static final Logger log = LoggerFactory.getLogger(RedisRefreshTokenStore.class);
-    // Cinco claves coordinadas para detectar robos y evitar carreras:
+    // Seis claves coordinadas para detectar robos y evitar carreras:
     //  - refresh:<hash>: token válido actual ("userId|familyId").
     //  - refresh:used:<hash>: tokens ya gastados; si vuelven a llegar, se revoca la familia.
+    //  - refresh:grace:<hash>: existe solo durante el margen; mientras está, repetir el token no revoca nada.
     //  - family:<familyId>: apunta al hash activo actual de la cadena.
     //  - family:revoked:<familyId>: lápida que impide emitir nuevos tokens en una familia revocada.
     //  - user:<userId>: las familias abiertas de un usuario, para poder cerrarlas todas a la vez.
     private static final String KEY_PREFIX = "globalest:auth:refresh:";
     private static final String USED_KEY_PREFIX = "globalest:auth:refresh:used:";
+    private static final String GRACE_KEY_PREFIX = "globalest:auth:refresh:grace:";
     private static final String FAMILY_KEY_PREFIX = "globalest:auth:family:";
     private static final String REVOKED_FAMILY_PREFIX = "globalest:auth:family:revoked:";
     private static final String USER_FAMILIES_PREFIX = "globalest:auth:user:";
     private static final String VALUE_SEPARATOR = "|";
     private static final int TOKEN_BYTES = 32;
+    private static final Duration REUSE_GRACE = Duration.ofSeconds(10);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private static final DefaultRedisScript<Long> CREATE_SCRIPT = buildCreateScript();
@@ -113,7 +121,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         return consumeWithFamily(rawRefreshToken).map(ConsumedRefreshToken::userId);
     }
 
-    // consumeWithFamily, consume atómicamente el token, marca "used:" en la misma transacción Lua o revoca toda la familia
+    // consumeWithFamily, consume atómicamente el token, marca "used:" en la misma transacción Lua o, pasado el margen, revoca toda la familia
     @Override
     public Optional<ConsumedRefreshToken> consumeWithFamily(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -125,11 +133,12 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
         @SuppressWarnings("unchecked")
         List<String> result = redisTemplate.execute(
                 CONSUME_SCRIPT,
-                List.of(KEY_PREFIX + hash, USED_KEY_PREFIX + hash),
+                List.of(KEY_PREFIX + hash, USED_KEY_PREFIX + hash, GRACE_KEY_PREFIX + hash),
                 ttlMs,
                 KEY_PREFIX,
                 FAMILY_KEY_PREFIX,
-                REVOKED_FAMILY_PREFIX
+                REVOKED_FAMILY_PREFIX,
+                String.valueOf(REUSE_GRACE.toMillis())
         );
         if (result == null || result.isEmpty()) {
             return Optional.empty();
@@ -248,9 +257,14 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
                         local familyId = string.sub(stored, sep + 1)
                         if familyId and #familyId > 0 then
                             redis.call('SET', KEYS[2], familyId, 'PX', ARGV[1])
+                            redis.call('SET', KEYS[3], '1', 'PX', ARGV[5])
                         end
                     end
                     return {'OK', stored}
+                end
+
+                if redis.call('EXISTS', KEYS[3]) == 1 then
+                    return {'GRACE', ''}
                 end
 
                 local usedFamily = redis.call('GET', KEYS[2])

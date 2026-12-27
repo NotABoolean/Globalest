@@ -100,7 +100,7 @@ class RedisRefreshTokenStoreTest {
         UUID userId = UuidV7.generate();
         String rawToken = "raw-refresh-token-sample";
         String expectedHash = sha256Hex(rawToken);
-        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any()))
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of("OK", userId + "|family-abc"));
 
         Optional<RefreshTokenStore.ConsumedRefreshToken> result = store.consumeWithFamily("  " + rawToken + "  ");
@@ -110,23 +110,27 @@ class RedisRefreshTokenStoreTest {
                 any(RedisScript.class),
                 eq(List.of(
                         "globalest:auth:refresh:" + expectedHash,
-                        "globalest:auth:refresh:used:" + expectedHash
+                        "globalest:auth:refresh:used:" + expectedHash,
+                        "globalest:auth:refresh:grace:" + expectedHash
                 )),
                 eq(String.valueOf(REFRESH_TTL.toMillis())),
                 eq("globalest:auth:refresh:"),
                 eq("globalest:auth:family:"),
-                eq("globalest:auth:family:revoked:")
+                eq("globalest:auth:family:revoked:"),
+                eq("10000")
         );
     }
 
     @Test
-    @DisplayName("consumeWithFamily devuelve vacío ante REUSED o MISS y evita llamar a Redis si viene vacío")
+    @DisplayName("consumeWithFamily devuelve vacío ante REUSED, GRACE o MISS y evita llamar a Redis si viene vacío")
     void shouldReturnEmptyOnReuseOrMissOrBlank() {
-        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any()))
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of("REUSED", "compromised-family"))
+                .thenReturn(List.of("GRACE", ""))
                 .thenReturn(List.of("MISS", ""));
 
         assertThat(store.consumeWithFamily("already-rotated-token")).isEmpty();
+        assertThat(store.consumeWithFamily("just-rotated-token")).isEmpty();
         assertThat(store.consumeAndRevoke("missing-token")).isEmpty();
         assertThat(store.consumeAndRevoke(null)).isEmpty();
         assertThat(store.consumeAndRevoke("   ")).isEmpty();

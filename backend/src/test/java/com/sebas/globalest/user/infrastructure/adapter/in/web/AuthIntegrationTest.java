@@ -119,7 +119,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    @DisplayName("Dos peticiones simultáneas de refresh con el mismo token deben devolver exactamente un 200 y un 401 INVALID_REFRESH_TOKEN")
+    @DisplayName("Dos peticiones simultáneas de refresh con el mismo token deben devolver exactamente un 200 y un 401, y la sesión ganadora sigue viva")
     void shouldPreventConcurrentRefreshTokenReplay() throws Exception {
         registerUser("auth_concurrent", "auth.concurrent@globalest.com", "Globalest2026!");
 
@@ -155,7 +155,38 @@ class AuthIntegrationTest {
             assertThat(rejected.headers().firstValue("Content-Type").orElse(""))
                     .contains("application/problem+json");
             assertThat(rejected.body()).contains("INVALID_REFRESH_TOKEN");
+
+            HttpResponse<String> accepted = responses.stream()
+                    .filter(r -> r.statusCode() == 200)
+                    .findFirst()
+                    .orElseThrow();
+            String winnerToken = jsonMapper.readTree(accepted.body()).get("refreshToken").asString();
+            assertThat(refresh(winnerToken).statusCode()).isEqualTo(200);
         }
+    }
+
+    @Test
+    @DisplayName("Repetir un token gastado cuando ya ha pasado el margen cierra la sesión entera")
+    void shouldRevokeFamilyWhenTokenIsReusedAfterGracePeriod() throws Exception {
+        registerUser("auth_reuse", "auth.reuse@globalest.com", "Globalest2026!");
+        HttpResponse<String> loginResponse = postJson("/api/v1/auth/login", """
+                {
+                  "email": "auth.reuse@globalest.com",
+                  "password": "Globalest2026!"
+                }
+                """);
+        String oldToken = jsonMapper.readTree(loginResponse.body()).get("refreshToken").asString();
+        HttpResponse<String> rotated = refresh(oldToken);
+        assertThat(rotated.statusCode()).isEqualTo(200);
+        String newToken = jsonMapper.readTree(rotated.body()).get("refreshToken").asString();
+
+        // El margen es una clave que caduca sola a los 10 segundos: borrarla equivale a esperar.
+        String graceKey = REFRESH_KEY_PREFIX + "grace:" + sha256Hex(oldToken);
+        assertThat(redisTemplate.getExpire(graceKey, TimeUnit.MILLISECONDS)).isBetween(1L, 10_000L);
+        redisTemplate.delete(graceKey);
+
+        assertThat(refresh(oldToken).statusCode()).isEqualTo(401);
+        assertThat(refresh(newToken).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -251,6 +282,12 @@ class AuthIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> refresh(String refreshToken) throws Exception {
+        return postJson("/api/v1/auth/refresh", """
+                {"refreshToken": "%s"}
+                """.formatted(refreshToken));
     }
 
     private HttpResponse<String> getWithBearer(String path, String bearerToken) throws Exception {
