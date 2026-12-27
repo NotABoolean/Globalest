@@ -2,9 +2,11 @@ import { parseSync, traverse } from '@babel/core';
 import fs from 'fs';
 import path from 'path';
 import ca from '../i18n/ca';
+import de from '../i18n/de';
 import en from '../i18n/en';
+import it from '../i18n/it';
 import { dateParts, formatPrice } from '../format';
-import { lang, locale, pickLanguage, setLanguage, tr, trError, trField } from '../i18n';
+import { lang, LANGUAGES, locale, pickLanguage, setLanguage, tr, trError, trField } from '../i18n';
 
 const SRC = path.resolve('src');
 
@@ -29,6 +31,8 @@ const gaps = (text) => (text.match(/\{\w+\}/g) ?? []).sort();
 test.each([
   ['inglés', en],
   ['catalán', ca],
+  ['italiano', it],
+  ['alemán', de],
 ])('todos los textos están en %s, con los mismos huecos', (_, words) => {
   const texts = usedTexts();
   expect(texts.length).toBeGreaterThan(250);
@@ -36,12 +40,13 @@ test.each([
   expect(Object.keys(words).filter((text) => gaps(text).join() !== gaps(words[text]).join())).toEqual([]);
 });
 
-test('los dos idiomas traducen lo mismo', () => {
-  expect(Object.keys(ca)).toEqual(Object.keys(en));
+test('todos los idiomas traducen lo mismo, y ninguno se queda sin diccionario', () => {
+  for (const words of [ca, it, de]) expect(Object.keys(words)).toEqual(Object.keys(en));
+  expect(LANGUAGES.map((l) => l.id)).toEqual(['es', 'ca', 'en', 'it', 'de']);
 });
 
 test('los días y los meses están completos', () => {
-  for (const words of [en, ca]) {
+  for (const words of [en, ca, it, de]) {
     expect(words['dom lun mar mié jue vie sáb'].split(' ')).toHaveLength(7);
     expect(words['ene feb mar abr may jun jul ago sep oct nov dic'].split(' ')).toHaveLength(12);
   }
@@ -51,6 +56,8 @@ test('el idioma es el elegido, si no el del dispositivo y, si no lo hablamos, in
   expect(pickLanguage('ca', 'en-GB')).toBe('ca');
   expect(pickLanguage(null, 'ca-ES')).toBe('ca');
   expect(pickLanguage('klingon', 'es_MX')).toBe('es');
+  expect(pickLanguage(null, 'it-CH')).toBe('it');
+  expect(pickLanguage(null, 'de_AT')).toBe('de');
   expect(pickLanguage(null, 'fr-FR')).toBe('en');
   expect(pickLanguage(null, undefined)).toBe('es');
 });
@@ -65,6 +72,10 @@ test('el idioma cambia con la aplicación abierta, también en las fechas y los 
   try {
     setLanguage('en');
     expect([lang, locale, tr('Gratis'), formatPrice(25.5), dateParts('2026-12-22').month]).toEqual(['en', 'en-GB', 'Free', '€25.50', 'Dec']);
+    setLanguage('it');
+    expect([lang, locale, tr('Gratis'), formatPrice(25.5), dateParts('2026-12-22').month]).toEqual(['it', 'it-IT', 'Gratis', '25,50 €', 'dic']);
+    setLanguage('de');
+    expect([lang, locale, tr('Gratis'), formatPrice(25.5), dateParts('2026-12-22').month]).toEqual(['de', 'de-DE', 'Kostenlos', '25,50 €', 'Dez']);
     setLanguage('es');
     expect([lang, locale, tr('Gratis'), formatPrice(25.5), dateParts('2026-12-22').month]).toEqual(['es', 'es-ES', 'Gratis', '25,50 €', 'dic']);
   } finally {

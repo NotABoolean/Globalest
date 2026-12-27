@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'test-renderer';
-import { Button, Choice, Field, Stepper, T } from '../components/ui';
+import { Button, Choice, Dropdown, Field, Stepper, T } from '../components/ui';
 import { lang, setLanguage } from '../i18n';
 
 jest.mock('react-native-reanimated', () => {
@@ -176,6 +176,34 @@ test('Choice admite id null, marca aria-checked y solo avisa al cambiar de opci�
 
   press(darkBtn);
   expect(onChange).toHaveBeenCalledWith('dark');
+});
+
+test('Dropdown enseña solo la elegida, abre la lista al pulsar y se cierra al elegir', () => {
+  const onChange = jest.fn();
+  const options = [
+    { id: 'es', label: 'Español' },
+    { id: 'it', label: 'Italiano' },
+  ];
+  const container = render(React.createElement(Dropdown, { label: 'Idioma', options, value: 'es', onChange }));
+  const box = () => findButtonByLabel(container, 'Idioma: Español');
+  const option = (label) => findButtonByLabel(container, label);
+
+  expect(option('Italiano')).toBeUndefined();
+  expect(box().props.accessibilityState?.expanded).toBe(false);
+
+  press(box());
+  expect(box().props.accessibilityState?.expanded).toBe(true);
+  expect(option('Español').props.accessibilityState?.checked).toBe(true);
+  expect(option('Italiano').props.accessibilityState?.checked).toBe(false);
+
+  press(option('Español'));
+  expect(onChange).not.toHaveBeenCalled();
+  expect(option('Italiano')).toBeUndefined();
+
+  press(box());
+  press(option('Italiano'));
+  expect(onChange).toHaveBeenCalledWith('it');
+  expect(option('Italiano')).toBeUndefined();
 });
 
 test('Field muestra error con aria-invalid y oculta hint; sin error muestra hint', () => {

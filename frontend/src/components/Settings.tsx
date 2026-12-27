@@ -8,10 +8,10 @@ import { useToast } from '../toast';
 import { VERSION } from '../version';
 import Avatar from './Avatar';
 import { changeLanguage, changeTheme } from './ThemeFade';
-import { Choice, Icon, T, Touch, type IconName } from './ui';
+import { Choice, Dropdown, Icon, T, Touch, type IconName } from './ui';
 
 const themes = (): { id: ThemeName | null; label: string }[] => [
-  { id: null, label: tr('Automático') },
+  { id: null, label: tr('Sistema') },
   { id: 'light', label: tr('Claro') },
   { id: 'dark', label: tr('Oscuro') },
 ];
@@ -67,7 +67,7 @@ export default function Settings({ onLeave }: { onLeave?: () => void }) {
         value={chosenTheme}
         onChange={changeTheme}
       />
-      <Choice
+      <Dropdown
         label={tr('Idioma')}
         options={LANGUAGES}
         value={lang}

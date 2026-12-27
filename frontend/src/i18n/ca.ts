@@ -50,7 +50,7 @@ const ca: Record<string, string> = {
   'Editar mis datos': 'Edita les meves dades',
   'Entrar o crear cuenta': 'Entra o crea un compte',
   Apariencia: 'Aparença',
-  'Automático': 'Automàtic',
+  Sistema: 'Sistema',
   Claro: 'Clar',
   Oscuro: 'Fosc',
   Idioma: 'Idioma',

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-27 — Italiano y alemán
+
+- **Archivos:** `i18n/it.ts`, `i18n/de.ts`, `i18n/index.ts`, `components/ui.tsx` (`Dropdown`), `Settings.tsx`
+- **Selector de idioma:** con cinco idiomas, los botones en fila no cabían bien en el móvil. Ahora hay un desplegable que abre la lista debajo y empuja el resto. No flota encima, así que funciona igual en el menú del ordenador y en el móvil.
+- **Apariencia:** «Automático» pasa a llamarse «Sistema», que dice de dónde sale el color.
+- **Límite conocido:** las dos traducciones están hechas con IA y falta que las lea alguien nativo. El aviso de la demo sigue solo en español.
+
 ## 2026-12-27 — Repaso de la demo, los avisos y el mapa
 
 - **Archivos:** `demoApi.ts`, `toast.tsx`, `reservas.tsx`, `mapFrameAndBridge.test.js`, `toast.test.js`, `demoApi.test.js`

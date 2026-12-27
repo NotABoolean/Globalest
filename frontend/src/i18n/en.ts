@@ -50,7 +50,7 @@ const en: Record<string, string> = {
   'Editar mis datos': 'Edit my details',
   'Entrar o crear cuenta': 'Log in or sign up',
   Apariencia: 'Appearance',
-  'Automático': 'Automatic',
+  Sistema: 'System',
   Claro: 'Light',
   Oscuro: 'Dark',
   Idioma: 'Language',

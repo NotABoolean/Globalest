@@ -2,14 +2,16 @@ import { useSyncExternalStore } from 'react';
 import { I18nManager, Platform, Settings } from 'react-native';
 import { readPref } from '../prefs';
 import ca from './ca';
+import de from './de';
 import en from './en';
+import it from './it';
 
-export type LanguageId = 'es' | 'ca' | 'en';
+export type LanguageId = 'es' | 'ca' | 'en' | 'it' | 'de';
 export type LanguageOption = { id: LanguageId; label: string; locale: string };
 
 /**
  * El idioma de la aplicación. En el código, los textos se escriben en español dentro de tr(): el propio
- * texto es la clave para buscar su traducción en ca.ts y en.ts. Si falta una, se ve en español.
+ * texto es la clave para buscar su traducción en el archivo de cada idioma. Si falta una, se ve en español.
  *
  * El idioma puede cambiar con la aplicación abierta (ver changeLanguage en ThemeFade.tsx). Por eso tr() se llama
  * al dibujar: en una constante de fuera de los componentes, el texto se quedaría en el idioma de antes.
@@ -20,8 +22,10 @@ export const LANGUAGES: readonly LanguageOption[] = [
   { id: 'es', label: 'Español', locale: 'es-ES' },
   { id: 'ca', label: 'Català', locale: 'ca-ES' },
   { id: 'en', label: 'English', locale: 'en-GB' },
+  { id: 'it', label: 'Italiano', locale: 'it-IT' },
+  { id: 'de', label: 'Deutsch', locale: 'de-DE' },
 ];
-const DICTIONARIES: Partial<Record<LanguageId, Record<string, string>>> = { ca, en };
+const DICTIONARIES: Partial<Record<LanguageId, Record<string, string>>> = { ca, en, it, de };
 const isLanguageId = (id: unknown): id is LanguageId => LANGUAGES.some((l) => l.id === id);
 
 function deviceLanguage(): string | null | undefined {

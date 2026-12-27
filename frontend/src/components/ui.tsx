@@ -390,6 +390,68 @@ export function Choice<Id extends string | null = string>({
   );
 }
 
+/**
+ * Elegir una opción entre muchas: enseña solo la elegida y, al pulsarla, abre la lista debajo. Empuja lo que viene
+ * después en vez de flotar encima, así que cabe igual en un menú que en una pantalla, con dos opciones o con diez.
+ */
+export function Dropdown<Id extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { id: Id; label: string }[];
+  value: Id;
+  onChange: (id: Id) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.id === value)?.label;
+  return (
+    <View style={{ gap: 8 }}>
+      <T variant="small" style={{ fontFamily: fonts.bold }}>{label}</T>
+      <View style={styles.dropdown}>
+        <Touch
+          scale={0.99}
+          aria-expanded={open}
+          accessibilityLabel={`${label}: ${current}`}
+          onPress={() => setOpen(!open)}
+          style={({ hovered }) => [styles.dropdownItem, styles.choiceOn, hovered && { backgroundColor: colors.press }]}
+        >
+          <Text numberOfLines={1} style={[styles.chipText, { flex: 1, fontFamily: fonts.bold }]}>{current}</Text>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.soft} />
+        </Touch>
+        {open && (
+          <View role="radiogroup" aria-label={label}>
+            {options.map((option) => {
+              const selected = option.id === value;
+              return (
+                <Touch
+                  key={option.id}
+                  scale={0.99}
+                  role="radio"
+                  aria-checked={selected}
+                  accessibilityLabel={option.label}
+                  onPress={() => {
+                    setOpen(false);
+                    if (!selected) onChange(option.id);
+                  }}
+                  style={({ hovered }) => [styles.dropdownItem, hovered && { backgroundColor: colors.press }]}
+                >
+                  <Text numberOfLines={1} style={[styles.chipText, { flex: 1 }, selected && { fontFamily: fonts.bold }]}>
+                    {option.label}
+                  </Text>
+                  {selected && <Icon name="check" size={18} />}
+                </Touch>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
 /** Pantalla o lista vacía: dice qué pasa y qué se puede hacer. */
 export function Empty({
   icon,
@@ -451,6 +513,8 @@ const styles = StyleSheet.create({
   choice: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.md, backgroundColor: colors.tint },
   choiceItem: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.sm },
   choiceOn: { backgroundColor: colors.surface, boxShadow: [ring(1, colors.control, true)] },
+  dropdown: { gap: 4, padding: 4, borderRadius: radius.md, backgroundColor: colors.tint },
+  dropdownItem: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm },
   chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   input: {
     flexDirection: 'row',
