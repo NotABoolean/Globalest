@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-28 — Cancelar una salida, y 7 días de margen para quien ha reservado
+
+- **Archivos:** `AuthorCancellationPolicy.java`, `CancelDepartureService.java`, `WithdrawTourService.java`, `V17__record_cancellations.sql`, `CancelDate.tsx`, `ForceMajeureForm.tsx`, `cancelText.ts`, `demoApi.ts`
+- **Lo nuevo:** quien organiza puede cancelar una fecha sin retirar el tour entero: pulsa la fecha en su ficha.
+- **La regla:** con gente apuntada, cancela hasta 7 días antes. Después, solo por causa mayor y diciendo el motivo. Vale también al retirar un tour. Si alguien está haciendo el tour, hay que esperar a que termine.
+- **El viajero ve por qué** en «Mis reservas». La nota que escribe el autor no se le enseña: puede contener datos de salud. Tampoco se dice si el autor ha cerrado la cuenta.
+- **Cerrar la cuenta** lo cancela todo al momento, también lo de esta semana.
+- **Fallo corregido:** si dos autores con reservas cruzadas cerraban la cuenta a la vez, uno recibía un error 500. Ahora las cuentas se cierran de una en una.
+- **API:** `DELETE /tours/{id}` pasa a ser `POST /tours/{id}/withdraw`. Una versión antigua de la app no podrá eliminar tours.
+- **Demo:** sigue las mismas reglas y calcula bien las horas de cada lugar. Quien ya la hubiera usado empieza de cero.
+- **Lo que se paga:** la causa mayor no la comprueba nadie, y cerrar la cuenta se salta los 7 días. La app sigue sin avisar: quien reservó lo ve al abrir «Mis reservas».
+- **Lo cancelado antes** de esta versión se queda sin motivo.
+
 ## 2026-12-27 — Las pruebas de carga miden lo que usa la app
 
 - **Archivos:** `infra/load-tests/` (`smoke.js`, `load.js`, `stress.js` y `README.md`)

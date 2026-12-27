@@ -1,6 +1,6 @@
 # Cancelaciones, cierre de cuenta y bloqueo
 
-**Estado:** aprobado por Sebastián el 2026-12-27. No hay código escrito.
+**Estado:** aprobado por Sebastián el 2026-12-27. Hecha la entrega 1 (2026-12-28); faltan la 2, la 3 y la 4.
 **Fecha:** 2026-12-27
 
 ## Por qué
@@ -124,18 +124,18 @@ Bajo `/api/v1`, salvo el bloqueo.
 
 - **Categorías:** `WEATHER`, `SAFETY`, `AUTHORITY`, `PERSONAL`, `OTHER`. Con `OTHER`, la nota es obligatoria.
 - **Reserva:** `cancelledAt`, `cancelCategory` y `cancelReason`: `TRAVELER_CANCELLED`, `DEPARTURE_CANCELLED`, `FORCE_MAJEURE`, `TOUR_UNAVAILABLE` o vacío en las antiguas. Cierre y bloqueo salen como `TOUR_UNAVAILABLE`.
-- **Salida:** `cancelled`.
+- **Salida:** las canceladas dejan de salir en la lista del tour.
 - **Avisos:** `BOOKING_CANCELLED` y `SEATS_RELEASED`. Llevan tipo y datos, no texto, para traducirlos en la app a los cinco idiomas.
-- **Errores 409:** `FORCE_MAJEURE_REQUIRED` con `{bookedSeats, availableFrom}`, `DEPARTURE_IN_PROGRESS`, `LATE_CANCELLATION_CONFIRMATION_REQUIRED`, `OCCURRENCE_ALREADY_CANCELLED`.
+- **Errores 409:** `FORCE_MAJEURE_REQUIRED`, `DEPARTURE_IN_PROGRESS`, `LATE_CANCELLATION_CONFIRMATION_REQUIRED`. Cancelar dos veces la misma salida da 404.
 - **Error 403:** `ACCOUNT_BLOCKED`. En el login, solo tras validar la contraseña.
 
 ## Datos
 
-La siguiente migración libre es V17. Una por entrega.
+La entrega 1 usa V17. La siguiente libre es V18. Una por entrega.
 
-Desde V16, un tour no puede tener dos salidas el mismo día a la misma hora. Al añadir `cancelled_at`, ese índice único tiene que ignorar las canceladas; si no, no se podría volver a crear una.
+Un tour no puede tener dos salidas el mismo día a la misma hora. Las canceladas no cuentan: se puede volver a crear una.
 
-- `bookings`: `cancelled_at`, `cancelled_by`, motivo real y categoría.
+- `bookings`: `cancelled_at`, motivo real y categoría. El motivo dice también quién canceló.
 - `tour_occurrences`: `cancelled_at`, motivo, categoría y nota.
 - `users`: `blocked_at`, `block_reason`.
 - `notices`: destinatario, tipo, copia del nombre del tour, fecha, zona horaria y plazas, `created_at`, `read_at`. **Sin claves foráneas:** los avisos sobreviven a lo que se borra y no se crean esperas entre cuentas. Los de una cuenta se borran a mano al cerrarla.
@@ -153,10 +153,10 @@ Al cerrar un viajero se borran sus reservas, y con ellas su registro. Queda el a
 
 ### Concurrencia
 
-Sale de leer el código. Hay que confirmarlo con tests de integración.
+Comprobado con tests de integración en la entrega 1, salvo lo del bloqueo de cuentas.
 
-- **Posible fallo actual:** dos autores con reservas cruzadas cierran a la vez, se esperan mutuamente y uno recibe un 500. Un `pg_advisory_xact_lock` común a cierres y bloqueos lo evita.
-- **Un viajero cancela mientras el autor retira:** hoy puede deshacer toda la retirada. Se evita leyendo las reservas con `FOR UPDATE ORDER BY id`.
+- **Fallo corregido:** dos autores con reservas cruzadas cerraban a la vez, se esperaban mutuamente y uno recibía un 500. Un `pg_advisory_xact_lock` común a cierres y bloqueos lo evita.
+- **Un viajero cancela mientras el autor retira:** podía deshacer toda la retirada. Se evita leyendo las reservas con `FOR UPDATE ORDER BY id`.
 - **Alguien reserva mientras se bloquea su cuenta:** crear una reserva comprueba antes el estado de la cuenta con `FOR SHARE`.
 - Los fallos de bloqueo de PostgreSQL pasan a responder 409.
 
@@ -170,7 +170,7 @@ Sale de leer el código. Hay que confirmarlo con tests de integración.
 | 4 | Correo: proveedor, verificación y envío | Mediano |
 
 - Hasta la 2 se mantiene el texto «la app no avisa».
-- Cada entrega actualiza la demo. Hoy no sigue estas reglas: cancela sin mirar las 24 horas, cancela reservas pasadas, cierra la cuenta sin retirar tours y guarda la hora local como UTC.
+- Cada entrega actualiza la demo. La entrega 1 corrigió la demo, que cancelaba sin mirar plazos y calculaba mal las horas.
 
 ## Tests
 

@@ -11,6 +11,7 @@
 * **Explorar:** tours en el mapa, por zona o por texto, y búsqueda de lugares de todo el mundo.
 * **Publicar:** tours con fotos, hasta 20 paradas y salidas con fecha, hora y plazas. Pueden hacerlo viajeros y empresas; solo las empresas los promocionan.
 * **Reservar:** plazas en una salida concreta, sin vender de más. Se cancela hasta 24 horas antes.
+* **Cancelar con garantías:** quien organiza cancela una salida o retira un tour hasta 7 días antes. Después, solo por causa mayor si hay reservas, y el viajero ve el motivo.
 * **Opinar:** una opinión por persona y tour.
 * **Cuenta:** perfil con foto, cinco idiomas (español, catalán, inglés, italiano y alemán) y borrado de la cuenta.
 
