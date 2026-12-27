@@ -130,6 +130,8 @@ function BookingRow({
       await onChange();
     } catch (err) {
       toast(err);
+      // Si el servidor contestó que no, quizá el autor la canceló antes: se enseña cómo ha quedado.
+      if (err instanceof Error && 'status' in err && err.status) await onChange();
     } finally {
       setSending(false);
       setAsking(false);

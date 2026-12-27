@@ -20,10 +20,12 @@ export default function DeleteTour({
   tour,
   dates,
   onAsk,
+  onStale,
 }: {
   tour: { id: string };
   dates: readonly TourOccurrence[] | null | undefined;
   onAsk?: (event: LayoutChangeEvent) => void;
+  onStale?: () => void;
 }) {
   const toast = useToast();
   const [asking, setAsking] = useState(false);
@@ -44,7 +46,10 @@ export default function DeleteTour({
       toast(tr('Tour eliminado.'));
       router.dismissTo('/cuenta');
     } catch (err) {
-      if (err instanceof Error && 'code' in err && err.code === 'FORCE_MAJEURE_REQUIRED') setRefused(true);
+      if (err instanceof Error && 'code' in err && err.code === 'FORCE_MAJEURE_REQUIRED') {
+        setRefused(true);
+        onStale?.(); // alguien ha reservado: hay que enseñar las plazas de ahora
+      }
       toast(err);
       setSending(false);
     }

@@ -27,7 +27,8 @@ export function cancelText(
     case 'DEPARTURE_CANCELLED': return tr('Quien lo organiza canceló esta salida.');
     case 'TOUR_UNAVAILABLE': return tr('Este tour ya no está disponible.');
     case 'FORCE_MAJEURE': {
-      const reason = categoryText(booking.cancelCategory);
+      // «Otro motivo» no explica nada: el detalle está en la nota, que es interna.
+      const reason = booking.cancelCategory === 'OTHER' ? null : categoryText(booking.cancelCategory);
       return reason ? tr('Se canceló por causa mayor. Motivo: {reason}.', { reason }) : tr('Se canceló por causa mayor.');
     }
     case null:

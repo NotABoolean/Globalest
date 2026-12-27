@@ -11,17 +11,20 @@ import ForceMajeureForm, { NO_REASON, toForceMajeure } from './ForceMajeureForm'
 
 /**
  * Cancelar una fecha; solo lo ve quien organiza el tour. Con menos de 7 días y gente apuntada pide el motivo. El
- * servidor vuelve a comprobarlo: si alguien reserva con esto abierto, lo pide entonces y no se pierde nada.
+ * servidor vuelve a comprobarlo: si alguien reserva con esto abierto, lo pide entonces, sin perder lo escrito, y
+ * "onStale" avisa de que hay que volver a pedir las fechas para enseñar las plazas de ahora.
  */
 export default function CancelDate({
   tourId,
   date,
   onCancelled,
+  onStale,
   onClose,
 }: {
   tourId: string;
   date: TourOccurrence;
   onCancelled: () => void;
+  onStale: () => void;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -37,9 +40,14 @@ export default function CancelDate({
     try {
       await cancelOccurrence(tourId, date.id, forceMajeure ?? undefined);
     } catch (err) {
-      if (err instanceof Error && 'code' in err && err.code === 'FORCE_MAJEURE_REQUIRED') setRefused(true);
+      const code = err instanceof Error && 'code' in err ? err.code : null;
       toast(err);
       setSending(false);
+      if (code === 'FORCE_MAJEURE_REQUIRED') {
+        setRefused(true);
+        onStale();
+      }
+      if (code === 'OCCURRENCE_NOT_FOUND') onCancelled(); // ya estaba cancelada, quizá porque se perdió la respuesta
       return;
     }
     toast(tr('Salida cancelada.'));

@@ -15,6 +15,7 @@ test.each([
   ['quitaron la salida', { cancelReason: 'DEPARTURE_CANCELLED' }, 'Quien lo organiza canceló esta salida.'],
   ['el tour ya no está', { cancelReason: 'TOUR_UNAVAILABLE', tourRemoved: true }, 'Este tour ya no está disponible.'],
   ['causa mayor', { cancelReason: 'FORCE_MAJEURE', cancelCategory: 'WEATHER', tourRemoved: true }, 'Se canceló por causa mayor. Motivo: Mal tiempo.'],
+  ['«otro motivo» no se explica con «otro motivo»', { cancelReason: 'FORCE_MAJEURE', cancelCategory: 'OTHER' }, 'Se canceló por causa mayor.'],
   ['causa mayor que esta versión no conoce', { cancelReason: 'FORCE_MAJEURE', cancelCategory: 'HUELGA' }, 'Se canceló por causa mayor.'],
   ['motivo que esta versión no conoce', { cancelReason: 'ALGO_NUEVO' }, 'Esta salida se canceló.'],
   ['antigua, con el tour retirado', { tourRemoved: true }, 'Este tour ya no está disponible.'],

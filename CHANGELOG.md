@@ -9,7 +9,7 @@
 - **Cerrar la cuenta** lo cancela todo al momento, también lo de esta semana.
 - **Fallo corregido:** si dos autores con reservas cruzadas cerraban la cuenta a la vez, uno recibía un error 500. Ahora las cuentas se cierran de una en una.
 - **API:** `DELETE /tours/{id}` pasa a ser `POST /tours/{id}/withdraw`. Una versión antigua de la app no podrá eliminar tours.
-- **Demo:** sigue las mismas reglas y calcula bien las horas de cada lugar. Quien ya la hubiera usado empieza de cero.
+- **Demo:** sigue las mismas reglas y las salidas de ejemplo usan la hora de su lugar. Las que añadas tú, la de tu dispositivo. Quien ya la hubiera usado empieza de cero.
 - **Lo que se paga:** la causa mayor no la comprueba nadie, y cerrar la cuenta se salta los 7 días. La app sigue sin avisar: quien reservó lo ve al abrir «Mis reservas».
 - **Lo cancelado antes** de esta versión se queda sin motivo.
 

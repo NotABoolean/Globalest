@@ -418,7 +418,7 @@ const de: Record<string, string> = {
   MEDIA_PROCESSING_BUSY: 'Zu viele Fotos auf einmal. Versuche es in ein paar Sekunden erneut.',
   PLACE_SEARCH_UNAVAILABLE: 'Die Ortssuche ist gerade nicht verfügbar.',
   TOUR_NOT_FOUND: 'Diese Tour gibt es nicht.',
-  OCCURRENCE_NOT_FOUND: 'Diesen Termin gibt es nicht.',
+  OCCURRENCE_NOT_FOUND: 'Dieser Termin ist nicht mehr verfügbar.',
   DUPLICATE_OCCURRENCE: 'Diese Tour hat an diesem Tag zu dieser Uhrzeit schon einen Termin.',
   FORCE_MAJEURE_REQUIRED: 'Es sind weniger als 7 Tage und es gibt Buchungen. Absagen geht nur aus wichtigem Grund.',
   DEPARTURE_IN_PROGRESS: 'Ein Termin hat schon begonnen. Warte, bis er vorbei ist.',

@@ -154,6 +154,17 @@ describe('DeleteTour', () => {
     expect(router.dismissTo).toHaveBeenCalledWith('/cuenta');
   });
 
+  test('si alguien reserva mientras tanto, vuelve a pedir las fechas', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-06-01T08:00:00Z'));
+    withdrawTour.mockRejectedValueOnce(Object.assign(new Error('No'), { status: 409, code: 'FORCE_MAJEURE_REQUIRED' }));
+    const onStale = jest.fn();
+    const screen = render(React.createElement(DeleteTour, { tour: { id: 'tour-42' }, dates: [], onStale }));
+    press(findButton(screen, 'Eliminar tour'));
+    await act(async () => press(findButton(screen, 'Sí, eliminar')));
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(collectText(screen)).toContain('Solo se puede cancelar por causa mayor');
+  });
+
   test('con reservas esta semana pide causa mayor antes de dejar seguir', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-06-01T08:00:00Z'));
     const screen = render(

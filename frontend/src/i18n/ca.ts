@@ -418,7 +418,7 @@ const ca: Record<string, string> = {
   MEDIA_PROCESSING_BUSY: 'Hi ha massa fotos alhora. Torna-ho a provar d’aquí a uns segons.',
   PLACE_SEARCH_UNAVAILABLE: 'La cerca de llocs no està disponible ara mateix.',
   TOUR_NOT_FOUND: 'Aquest tour no existeix.',
-  OCCURRENCE_NOT_FOUND: 'Aquesta data no existeix.',
+  OCCURRENCE_NOT_FOUND: 'Aquesta sortida ja no està disponible.',
   DUPLICATE_OCCURRENCE: 'Aquest tour ja té una sortida aquell dia a aquella hora.',
   FORCE_MAJEURE_REQUIRED: 'Falten menys de 7 dies i hi ha places reservades. Només es pot cancel·lar per causa major.',
   DEPARTURE_IN_PROGRESS: 'Hi ha una sortida que ja ha començat. Espera que acabi.',

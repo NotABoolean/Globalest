@@ -100,6 +100,7 @@ export default function Dates({
             onChange((dates ?? []).filter((d) => d.id !== cancelling.id));
             setCancellingId(null);
           }}
+          onStale={() => getOccurrences(tour.id).then(onChange, () => {})}
           onClose={() => setCancellingId(null)}
         />
       )}

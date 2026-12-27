@@ -33,10 +33,10 @@ import java.util.UUID;
 @Repository
 public class UserPostgresAdapter implements UserRepository {
 
+    // Un número cualquiera, solo nuestro: identifica el turno para cerrar cuentas.
+    private static final long ACCOUNT_CLOSURE_LOCK = 7_301_202_612L;
     // Nombres de las restricciones UNIQUE de la tabla users. Deben coincidir con los de las
     // migraciones: por ellos sabemos qué dato estaba repetido.
-    /** Un número cualquiera, solo nuestro: identifica el turno para cerrar cuentas. */
-    private static final long ACCOUNT_CLOSURE_LOCK = 7_301_202_612L;
     private static final String UK_USERS_EMAIL = "uk_users_email";
     private static final String UK_USERS_USERNAME = "uk_users_username";
     private static final String UK_USERS_COMPANY_NAME = "uk_users_company_name";

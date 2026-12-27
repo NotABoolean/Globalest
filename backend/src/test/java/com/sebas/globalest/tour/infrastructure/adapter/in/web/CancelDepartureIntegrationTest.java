@@ -67,7 +67,7 @@ class CancelDepartureIntegrationTest {
         assertThat(book(traveler, departure).statusCode()).isEqualTo(404);
         HttpResponse<String> again = cancel(author, tourId, departure, null);
         assertThat(again.statusCode()).isEqualTo(404);
-        assertThat(again.body()).contains("OCCURRENCE_NOT_FOUND");
+        assertThat(again.body()).contains("OCCURRENCE_NOT_FOUND", "Esa salida ya no está disponible.").doesNotContain("con id");
 
         createDeparture(author, tourId, 30); // el mismo día a la misma hora
     }
@@ -136,6 +136,26 @@ class CancelDepartureIntegrationTest {
         }
         for (JsonNode booking : json(send("GET", "/api/v1/bookings/me?limit=50", null, traveler))) {
             assertThat(booking.get("status").asString()).isEqualTo("CANCELLED");
+        }
+    }
+
+    @Test
+    @DisplayName("A tres días, o se cancela y nadie reserva, o alguien reserva y no se cancela")
+    void shouldNeverCancelABookingThatArrivedFirst() throws Exception {
+        String author = registerAndLogin("carrera3_autor");
+        String traveler = registerAndLogin("carrera3_viajero");
+        for (int round = 0; round < 15; round++) {
+            String tourId = createTour(author);
+            String departure = createDeparture(author, tourId, 3);
+            var barrier = new CyclicBarrier(2);
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                var booking = CompletableFuture.supplyAsync(
+                        () -> together(barrier, () -> book(traveler, departure)), executor);
+                var removal = CompletableFuture.supplyAsync(
+                        () -> together(barrier, () -> cancel(author, tourId, departure, null)), executor);
+                assertThat(removal.join().statusCode() + " " + booking.join().statusCode())
+                        .as("ronda " + round).isIn("204 404", "409 201");
+            }
         }
     }
 

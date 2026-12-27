@@ -42,7 +42,7 @@ afterEach(() => {
 function show(departure) {
   root = createRoot();
   act(() => {
-    root.render(React.createElement(CancelDate, { tourId: 'tour-42', date: departure, onCancelled, onClose: jest.fn() }));
+    root.render(React.createElement(CancelDate, { tourId: 'tour-42', date: departure, onCancelled, onStale: jest.fn(), onClose: jest.fn() }));
   });
   return root.container;
 }

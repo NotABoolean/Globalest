@@ -57,7 +57,7 @@ public class CancelDepartureService implements CancelDepartureUseCase {
 
         // Bloquear antes de contar: así nadie reserva entre que se cuentan las plazas y se cancela.
         TourOccurrence departure = tourRepository.lockOccurrence(tourId, occurrenceId)
-                .orElseThrow(() -> new OccurrenceNotFoundException(occurrenceId));
+                .orElseThrow(OccurrenceNotFoundException::new);
         int reservedSeats = tourRepository.countReservedSeatsByOccurrence(tourId).getOrDefault(occurrenceId, 0);
         Instant now = Instant.now(clock);
         AuthorCancellationPolicy.checkDeparture(departure, reservedSeats, forceMajeure, now);
