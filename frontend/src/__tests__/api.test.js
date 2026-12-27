@@ -142,3 +142,31 @@ test('los identificadores en la ruta se codifican para evitar path traversal', a
     '/bookings/abc%2F..%2Fdef/cancel',
   ]);
 });
+
+test('findPlace devuelve null con PLACE_NOT_FOUND y relanza otros errores', async () => {
+  global.fetch = jest.fn(async () => answer(404, { errorCode: 'PLACE_NOT_FOUND', detail: 'No existe' }));
+  await expect(api.findPlace('Atlántida')).resolves.toBeNull();
+
+  global.fetch = jest.fn(async () => answer(500, { errorCode: 'SERVICE_UNAVAILABLE', detail: 'Caído' }));
+  await expect(api.findPlace('Madrid')).rejects.toMatchObject({ status: 500, code: 'SERVICE_UNAVAILABLE' });
+});
+
+test('si la petición supera el tiempo de espera, rechaza con código TIMEOUT', async () => {
+  jest.useFakeTimers();
+  try {
+    global.fetch = jest.fn(
+      (_url, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+          });
+        }),
+    );
+
+    const pending = api.getTour('t-lento');
+    jest.advanceTimersByTime(15000);
+    await expect(pending).rejects.toMatchObject({ code: 'TIMEOUT' });
+  } finally {
+    jest.useRealTimers();
+  }
+});

@@ -41,7 +41,11 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
-          "backgroundColor": "#060607"
+          "backgroundColor": "#FAFAFA",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#060607"
+          }
         }
       ],
       "expo-system-ui"

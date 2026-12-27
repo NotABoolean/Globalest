@@ -1,4 +1,4 @@
-import { canStillCancel, dayText, hoursText, upcoming } from '../tour/departures';
+import { canStillCancel, dayText, hoursText, isOtherZone, upcoming } from '../tour/departures';
 
 const at = (id, startsAt) => ({ id, startsAt });
 
@@ -24,4 +24,11 @@ test('la fecha y las horas se escriben como las puso el autor', () => {
   const departure = { date: '2026-12-22', startTime: '10:00:00', endTime: '12:30:00' };
   expect(dayText(departure)).toBe('mar 22 dic');
   expect(hoursText(departure)).toBe('10:00 – 12:30');
+});
+
+test('isOtherZone detecta si la zona horaria del tour coincide con la local', () => {
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const other = local === 'UTC' ? 'Pacific/Auckland' : 'UTC';
+  expect(isOtherZone({ timeZone: local })).toBe(false);
+  expect(isOtherZone({ timeZone: other })).toBe(true);
 });

@@ -1,5 +1,9 @@
 import { covers, inBox, placeCorners, widen, WORLD } from '../map/box';
-import { explorePage, routePage } from '../map/mapPage';
+import { explorePage as buildExplore, routePage as buildRoute } from '../map/mapPage';
+import { mapPaint } from '../map/mapStyle';
+
+const explorePage = buildExplore('light');
+const routePage = buildRoute('dark');
 
 const MADRID = [40.3, -3.8, 40.5, -3.6];
 const tour = { latitude: 40.4, longitude: '-3.7' };
@@ -51,4 +55,13 @@ test('las páginas del mapa incluyen política CSP y validación de esquema en f
     expect(page).toContain('integrity="sha256-');
     expect(page).toContain('webglcontextlost');
   }
+});
+
+test('los dos temas pintan las mismas capas del mapa, para poder pasar de uno a otro sin recargarlo', () => {
+  const shape = (theme) => Object.entries(mapPaint(theme)).map(([id, paint]) => [id, Object.keys(paint)]);
+  expect(shape('dark')).toEqual(shape('light'));
+  expect(mapPaint('dark')).not.toEqual(mapPaint('light'));
+  expect(explorePage).toContain('data-theme="light"');
+  expect(routePage).toContain('data-theme="dark"');
+  expect(explorePage).not.toContain('[object Object]');
 });
