@@ -68,6 +68,8 @@ class DeleteTourIntegrationTest {
         assertThat(booking.get("status").asString()).isEqualTo("CANCELLED");
         assertThat(booking.get("tourName").asString()).isEqualTo("Tour que se retira");
         assertThat(booking.get("tourRemoved").asBoolean()).isTrue();
+        assertThat(booking.get("cancelReason").asString()).isEqualTo("TOUR_UNAVAILABLE");
+        assertThat(booking.get("cancelledAt").isNull()).isFalse();
 
         assertThat(book(traveler, departure).statusCode()).isEqualTo(404);
         assertThat(send("DELETE", "/api/v1/tours/" + tourId, null, author).statusCode()).isEqualTo(404);

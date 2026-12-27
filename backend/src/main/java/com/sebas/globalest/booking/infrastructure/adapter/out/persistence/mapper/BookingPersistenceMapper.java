@@ -29,7 +29,8 @@ public final class BookingPersistenceMapper {
                 booking.getStatus(),
                 booking.getIdempotencyKey(),
                 booking.getCreatedAt(),
-                booking.getUpdatedAt()
+                booking.getUpdatedAt(),
+                booking.getCancellation()
         );
     }
 
@@ -50,7 +51,8 @@ public final class BookingPersistenceMapper {
                 entity.getStatus(),
                 entity.getIdempotencyKey(),
                 entity.getCreatedAt(),
-                entity.getUpdatedAt()
+                entity.getUpdatedAt(),
+                entity.getCancellation()
         );
     }
 }

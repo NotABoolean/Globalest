@@ -28,7 +28,10 @@ public interface BookingRepository {
     Optional<Booking> findById(UUID bookingId);
     Optional<Booking> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
     List<Booking> findByUserIdOrderByCreatedAtDesc(UUID userId, int limit);
-    List<Booking> findConfirmedByTourId(UUID tourId);
+    /**
+     * Las reservas confirmadas de esas salidas, bloqueadas hasta que acabe la transacción.
+     */
+    List<Booking> lockConfirmedByOccurrenceIds(Collection<UUID> occurrenceIds);
     /**
      * El nombre de cada tour y si sigue publicado. Incluye los retirados.
      */

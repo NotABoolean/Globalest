@@ -6,6 +6,8 @@ import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowe
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -80,6 +82,27 @@ class BookingTest {
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
         assertThat(booking.getUpdatedAt()).isEqualTo(cancelTime);
+        assertThat(booking.getCancellation())
+                .isEqualTo(new Cancellation(cancelTime, CancellationReason.TRAVELER_CANCELLED, null));
+    }
+
+    @Test
+    @DisplayName("El autor cancela sin el plazo de 24 horas del viajero, y queda escrito el motivo")
+    void shouldRecordWhyTheAuthorCancelled() {
+        var target = BookingTestData.target(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        Booking booking = Booking.create(target, UuidV7.generate(), 2, 0, FIXED_NOW);
+        assertThat(booking.getCancellation()).isNull();
+
+        Instant hourBefore = target.departure().startsAt().minusSeconds(3600);
+        booking.cancelByAuthor(CancellationReason.DEPARTURE_CANCELLED, CancellationCategory.WEATHER, hourBefore);
+
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(booking.getUpdatedAt()).isEqualTo(hourBefore);
+        assertThat(booking.getCancellation()).isEqualTo(
+                new Cancellation(hourBefore, CancellationReason.DEPARTURE_CANCELLED, CancellationCategory.WEATHER)
+        );
+        assertThatThrownBy(() -> booking.cancelByAuthor(CancellationReason.TOUR_WITHDRAWN, null, hourBefore))
+                .isInstanceOf(BookingCancellationNotAllowedException.class);
     }
 
     @Test
@@ -141,11 +164,11 @@ class BookingTest {
     @DisplayName("Solo una reserva cancelada puede no tener salida (las de antes de elegir fecha)")
     void shouldRequireDepartureUnlessCancelled() {
         UUID id = UuidV7.generate();
-        Booking legacy = new Booking(id, id, null, id, 1, BigDecimal.TEN, BookingStatus.CANCELLED, null, FIXED_NOW, FIXED_NOW);
+        Booking legacy = new Booking(id, id, null, id, 1, BigDecimal.TEN, BookingStatus.CANCELLED, null, FIXED_NOW, FIXED_NOW, null);
         assertThat(legacy.cancellableUntil()).isNull();
 
         assertThatThrownBy(() -> new Booking(
-                id, id, null, id, 1, BigDecimal.TEN, BookingStatus.CONFIRMED, null, FIXED_NOW, FIXED_NOW
+                id, id, null, id, 1, BigDecimal.TEN, BookingStatus.CONFIRMED, null, FIXED_NOW, FIXED_NOW, null
         )).isInstanceOf(IllegalArgumentException.class);
     }
 

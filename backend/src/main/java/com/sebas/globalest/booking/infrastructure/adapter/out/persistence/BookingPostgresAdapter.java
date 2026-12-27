@@ -154,7 +154,7 @@ public class BookingPostgresAdapter implements BookingRepository {
         Optional<BookingJpaEntity> existingOpt = springDataBookingRepository.findById(booking.getId());
         if (existingOpt.isPresent()) {
             BookingJpaEntity existing = existingOpt.get();
-            existing.updateStatus(booking.getStatus(), booking.getUpdatedAt());
+            existing.updateStatus(booking.getStatus(), booking.getCancellation(), booking.getUpdatedAt());
             return BookingPersistenceMapper.toDomain(
                     springDataBookingRepository.saveAndFlush(existing), booking.getDeparture()
             );
@@ -198,9 +198,9 @@ public class BookingPostgresAdapter implements BookingRepository {
     }
 
     @Override
-    public List<Booking> findConfirmedByTourId(UUID tourId) {
-        Objects.requireNonNull(tourId, "El identificador del tour no puede ser nulo.");
-        return withDepartures(springDataBookingRepository.findByTourIdAndStatus(tourId, BookingStatus.CONFIRMED));
+    public List<Booking> lockConfirmedByOccurrenceIds(Collection<UUID> occurrenceIds) {
+        return withDepartures(springDataBookingRepository
+                .findByOccurrenceIdInAndStatusOrderById(occurrenceIds, BookingStatus.CONFIRMED));
     }
 
     @Override

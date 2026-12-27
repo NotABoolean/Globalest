@@ -3,8 +3,11 @@ package com.sebas.globalest.booking.infrastructure.adapter.out.persistence.mappe
 import com.sebas.globalest.booking.BookingTestData;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.BookingStatus;
+import com.sebas.globalest.booking.domain.model.Cancellation;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity.BookingJpaEntity;
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -36,7 +39,8 @@ class BookingPersistenceMapperTest {
                 BookingStatus.CONFIRMED,
                 "idem-key-123",
                 createdAt,
-                updatedAt
+                updatedAt,
+                null
         );
 
         BookingJpaEntity entity = BookingPersistenceMapper.toEntity(original);
@@ -54,15 +58,17 @@ class BookingPersistenceMapperTest {
         assertThat(mapped.getSeats()).isEqualTo(3);
         assertThat(mapped.getTotalPrice()).isEqualByComparingTo("45.00");
         assertThat(mapped.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(mapped.getCancellation()).isNull();
         assertThat(mapped.getIdempotencyKey()).isEqualTo("idem-key-123");
         assertThat(mapped.getCreatedAt()).isEqualTo(createdAt);
         assertThat(mapped.getUpdatedAt()).isEqualTo(updatedAt);
     }
 
     @Test
-    @DisplayName("Ida y vuelta debe conservar idempotencyKey nulo")
+    @DisplayName("Ida y vuelta debe conservar idempotencyKey nulo y los datos de la cancelación")
     void shouldPreserveNullIdempotencyKey() {
         Instant now = Instant.parse("2026-12-17T14:00:00Z");
+        var cancellation = new Cancellation(now, CancellationReason.TOUR_WITHDRAWN, CancellationCategory.SAFETY);
         var original = new Booking(
                 UuidV7.generate(),
                 UuidV7.generate(),
@@ -73,7 +79,8 @@ class BookingPersistenceMapperTest {
                 BookingStatus.CANCELLED,
                 null,
                 now,
-                now
+                now,
+                cancellation
         );
 
         Booking mapped = BookingPersistenceMapper.toDomain(BookingPersistenceMapper.toEntity(original), null);
@@ -82,6 +89,7 @@ class BookingPersistenceMapperTest {
 
         assertThat(mapped.getIdempotencyKey()).isNull();
         assertThat(mapped.getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(mapped.getCancellation()).isEqualTo(cancellation);
     }
 
     @Test

@@ -5,11 +5,14 @@ import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
 import com.sebas.globalest.booking.domain.exception.IdempotencyConflictException;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.BookingStatus;
+import com.sebas.globalest.booking.domain.model.Cancellation;
 import com.sebas.globalest.booking.domain.model.TourBookingTarget;
 import com.sebas.globalest.booking.domain.port.in.CreateBookingCommand;
 import com.sebas.globalest.booking.domain.port.out.BookingRepository;
 import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -163,23 +166,24 @@ class BookingServicesTest {
     }
 
     @Test
-    @DisplayName("Al eliminar un tour se cancelan las reservas próximas, sin plazo de 24 horas, y no las ya hechas")
-    void shouldCancelOnlyUpcomingBookingsOfRemovedTour() {
-        UUID tourId = UuidV7.generate();
-        var target = BookingTestData.target(tourId, UuidV7.generate(), 10, BigDecimal.TEN);
-        Booking upcoming = Booking.create(target, UuidV7.generate(), 2, 0, FIXED_NOW);
-        Booking done = Booking.create(target, UuidV7.generate(), 1, 0, FIXED_NOW);
-        when(bookingRepository.findConfirmedByTourId(tourId)).thenReturn(List.of(upcoming), List.of(done));
+    @DisplayName("Al cancelar unas salidas se cancelan sus reservas, con el motivo; sin salidas no hace nada")
+    void shouldCancelTheBookingsOfTheGivenDepartures() {
+        var target = BookingTestData.target(UuidV7.generate(), UuidV7.generate(), 10, BigDecimal.TEN);
+        List<UUID> departures = List.of(target.departure().occurrenceId());
+        Booking booking = Booking.create(target, UuidV7.generate(), 2, 0, FIXED_NOW);
+        when(bookingRepository.lockConfirmedByOccurrenceIds(departures)).thenReturn(List.of(booking));
         var service = new CancelTourBookingsService(bookingRepository);
 
-        // Una hora antes de salir el viajero ya no podría cancelar; el autor sí puede retirarlo.
-        service.cancelUpcoming(tourId, target.departure().startsAt().minusSeconds(3600));
-        assertThat(upcoming.getStatus()).isEqualTo(BookingStatus.CANCELLED);
-        verify(bookingRepository).save(upcoming);
+        service.cancelBookingsOf(List.of(), CancellationReason.TOUR_WITHDRAWN, null, FIXED_NOW);
+        verifyNoInteractions(bookingRepository);
 
-        service.cancelUpcoming(tourId, target.departure().startsAt());
-        assertThat(done.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
-        verify(bookingRepository, never()).save(done);
+        service.cancelBookingsOf(
+                departures, CancellationReason.DEPARTURE_CANCELLED, CancellationCategory.WEATHER, FIXED_NOW
+        );
+        assertThat(booking.getCancellation()).isEqualTo(
+                new Cancellation(FIXED_NOW, CancellationReason.DEPARTURE_CANCELLED, CancellationCategory.WEATHER)
+        );
+        verify(bookingRepository).save(booking);
     }
 
     @Test

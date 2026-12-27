@@ -1,6 +1,9 @@
 package com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity;
 
 import com.sebas.globalest.booking.domain.model.BookingStatus;
+import com.sebas.globalest.booking.domain.model.Cancellation;
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -64,6 +67,17 @@ public class BookingJpaEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_reason", length = 32)
+    private CancellationReason cancelReason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_category", length = 16)
+    private CancellationCategory cancelCategory;
+
     protected BookingJpaEntity() {
     }
 
@@ -77,7 +91,8 @@ public class BookingJpaEntity {
             BookingStatus status,
             String idempotencyKey,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            Cancellation cancellation
     ) {
         this.id = id;
         this.tourId = tourId;
@@ -89,14 +104,26 @@ public class BookingJpaEntity {
         this.idempotencyKey = idempotencyKey;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        setCancellation(cancellation);
     }
 
     /**
-     * Única modificación permitida: el estado y la fecha del cambio.
+     * Única modificación permitida: el estado, por qué se canceló y la fecha del cambio.
      */
-    public void updateStatus(BookingStatus status, Instant updatedAt) {
+    public void updateStatus(BookingStatus status, Cancellation cancellation, Instant updatedAt) {
         this.status = status;
         this.updatedAt = updatedAt;
+        setCancellation(cancellation);
+    }
+
+    private void setCancellation(Cancellation cancellation) {
+        this.cancelledAt = cancellation == null ? null : cancellation.at();
+        this.cancelReason = cancellation == null ? null : cancellation.reason();
+        this.cancelCategory = cancellation == null ? null : cancellation.category();
+    }
+
+    public Cancellation getCancellation() {
+        return cancelledAt == null ? null : new Cancellation(cancelledAt, cancelReason, cancelCategory);
     }
 
     public UUID getId() {

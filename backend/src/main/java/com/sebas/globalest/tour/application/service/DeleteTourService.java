@@ -2,7 +2,9 @@ package com.sebas.globalest.tour.application.service;
 
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourOwnershipRequiredException;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
 import com.sebas.globalest.tour.domain.model.Tour;
+import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import com.sebas.globalest.tour.domain.port.in.DeleteTourUseCase;
 import com.sebas.globalest.tour.domain.port.out.TourBookingsPort;
 import com.sebas.globalest.tour.domain.port.out.TourRepository;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -52,6 +55,10 @@ public class DeleteTourService implements DeleteTourUseCase {
         // El orden importa. Marcarlo primero espera a las reservas que se estén guardando en este momento
         // e impide que entren más. Si se cancelara antes, una podría colarse entre los dos pasos.
         tourRepository.markDeleted(tourId, now);
-        tourBookings.cancelUpcoming(tourId, now);
+        List<UUID> upcoming = tourRepository.findOccurrencesByTourId(tourId).stream()
+                .filter(departure -> departure.startsAt().isAfter(now))
+                .map(TourOccurrence::id)
+                .toList();
+        tourBookings.cancelBookingsOf(upcoming, CancellationReason.TOUR_WITHDRAWN, null, now);
     }
 }
