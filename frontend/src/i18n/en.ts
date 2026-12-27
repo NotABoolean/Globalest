@@ -1,4 +1,4 @@
-// Inglés. La clave es el texto en español que hay en el código; ver index.js.
+// Inglés. La clave es el texto en español que hay en el código; ver index.ts.
 const en: Record<string, string> = {
   // General
   Gratis: 'Free',

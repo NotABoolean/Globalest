@@ -77,7 +77,7 @@ test('si la sesión ya no vale, una mutación POST no se repite como invitado', 
 
 test('en la web el token de renovación va en la cookie: nunca se envía ni se guarda aquí', async () => {
   jest.resetModules();
-  require('react-native').Platform.OS = 'web'; // antes de cargar api.js, que lo mira al empezar
+  require('react-native').Platform.OS = 'web'; // antes de cargar api.ts, que lo mira al empezar
   api = require('../api');
   const requests = [];
   global.fetch = jest.fn(async (url, options) => {

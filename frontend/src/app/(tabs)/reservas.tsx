@@ -116,7 +116,7 @@ function BookingRow({
   const { departure } = booking; // null en las reservas de cuando no se elegía fecha
   const off = booking.status !== 'CONFIRMED';
   const started = Boolean(departure && Date.parse(departure.startsAt) <= now);
-  const cancellable = !off && Boolean(booking.cancellableUntil) && now <= Date.parse(booking.cancellableUntil!);
+  const cancellable = !off && booking.cancellableUntil !== null && now <= Date.parse(booking.cancellableUntil);
 
   async function cancel() {
     setSending(true);

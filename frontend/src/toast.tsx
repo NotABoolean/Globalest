@@ -29,14 +29,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const show = useCallback<ShowToast>((what) => {
-    const isError = what instanceof Error;
-    const text = isError
-      ? what.message
-      : typeof what === 'string'
-        ? what
+    const isError = typeof what !== 'string'; // lo que no es un texto es un fallo, aunque no sea un Error
+    const text = !isError
+      ? what
+      : what instanceof Error
+        ? what.message
         : tr('Algo ha fallado en el servidor. Inténtalo otra vez.');
     const violations =
-      isError && 'violations' in what && Array.isArray(what.violations)
+      what instanceof Error && 'violations' in what && Array.isArray(what.violations)
         ? (what.violations as FieldViolation[])
         : [];
     const details = violations.map((v) => v.message);

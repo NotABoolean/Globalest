@@ -85,6 +85,68 @@ describe('MapFrame nativo', () => {
   });
 });
 
+describe('MapFrame web', () => {
+  const WebMapFrame = require('../map/MapFrame.web').default;
+  const tour = JSON.stringify({ type: 'tour', id: 't-1' });
+  const { addEventListener, removeEventListener } = globalThis;
+  let listeners;
+
+  beforeEach(() => {
+    listeners = new Set();
+    globalThis.addEventListener = (type, listener) => type === 'message' && listeners.add(listener);
+    globalThis.removeEventListener = (type, listener) => type === 'message' && listeners.delete(listener);
+  });
+
+  afterEach(() => {
+    globalThis.addEventListener = addEventListener;
+    globalThis.removeEventListener = removeEventListener;
+  });
+
+  function mountFrame() {
+    const onMessage = jest.fn();
+    const sendRef = { current: () => {} };
+    const root = createRoot();
+    act(() => {
+      root.render(React.createElement(WebMapFrame, { sendRef, onMessage }));
+    });
+    const [iframe] = root.container.queryAll((node) => node.type === 'iframe');
+    iframe.contentWindow = { postMessage: jest.fn() }; // aquí no hay navegador que cree la ventana del iframe
+    const arrive = (source, data) => listeners.forEach((listener) => listener({ source, data }));
+    return { onMessage, sendRef, iframe, arrive, unmount: () => act(() => root.unmount()) };
+  }
+
+  test('habla solo con su propio mapa e ignora el mismo mensaje desde otra ventana', () => {
+    const { onMessage, sendRef, iframe, arrive, unmount } = mountFrame();
+
+    for (const other of [{ postMessage: () => {} }, globalThis, null]) arrive(other, tour);
+    expect(onMessage).not.toHaveBeenCalled();
+
+    arrive(iframe.contentWindow, tour);
+    expect(onMessage).toHaveBeenCalledWith({ type: 'tour', id: 't-1' });
+
+    sendRef.current({ type: 'select', id: 't-1' });
+    expect(iframe.contentWindow.postMessage).toHaveBeenCalledWith('{"type":"select","id":"t-1"}', '*');
+
+    unmount();
+    expect(listeners.size).toBe(0);
+  });
+
+  test('ignora lo que no es texto y el JSON roto', () => {
+    const { onMessage, iframe, arrive, unmount } = mountFrame();
+
+    arrive(iframe.contentWindow, [tour]); // JSON.parse lo aceptaría: convierte la lista en texto
+    expect(() => arrive(iframe.contentWindow, '{roto')).not.toThrow();
+    expect(onMessage).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  test('el mapa sigue encerrado: su sandbox no lleva allow-same-origin', () => {
+    const { iframe, unmount } = mountFrame();
+    expect(iframe.props.sandbox.split(' ')).toEqual(['allow-scripts', 'allow-popups', 'allow-popups-to-escape-sandbox']);
+    unmount();
+  });
+});
+
 describe('MapView protocolo de mensajes', () => {
   afterEach(() => {
     jest.dontMock('../map/MapFrame');

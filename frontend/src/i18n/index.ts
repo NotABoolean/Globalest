@@ -11,7 +11,7 @@ export type LanguageOption = { id: LanguageId; label: string; locale: string };
  * El idioma de la aplicación. En el código, los textos se escriben en español dentro de tr(): el propio
  * texto es la clave para buscar su traducción en ca.ts y en.ts. Si falta una, se ve en español.
  *
- * El idioma puede cambiar con la aplicación abierta (ver changeLanguage en ThemeFade.js). Por eso tr() se llama
+ * El idioma puede cambiar con la aplicación abierta (ver changeLanguage en ThemeFade.tsx). Por eso tr() se llama
  * al dibujar: en una constante de fuera de los componentes, el texto se quedaría en el idioma de antes.
  *
  * Solo cambia lo que dice la aplicación. Lo que escribe cada persona en su tour se queda como está.

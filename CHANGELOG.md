@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-27 — Repaso de la demo, los avisos y el mapa
+
+- **Archivos:** `demoApi.ts`, `toast.tsx`, `reservas.tsx`, `mapFrameAndBridge.test.js`, `toast.test.js`, `demoApi.test.js`
+- **Demo:** cambiar el nombre de usuario no se guardaba. Ahora llega también a tus tours y opiniones, como con el backend.
+- **Avisos:** un fallo que no era un `Error` salía como si todo hubiera ido bien. Ahora sale en rojo, dura 8 segundos y el lector de pantalla lo lee como alerta.
+- **Mapa en la web:** un test comprueba que la aplicación solo escucha a su propio mapa y que este sigue sin acceso a la sesión.
+
 ## 2026-12-27 — El frontend pasa a TypeScript estricto
 
 - **Archivos:** todo `frontend/src/` (de `.js` a `.ts` y `.tsx`), `tsconfig.json`, `package.json`, `.github/workflows/ci.yml`

@@ -179,8 +179,16 @@ export async function getMe(): Promise<User> {
 export async function updateMe(payload: UpdateProfileInput): Promise<User> {
   const s = loadState();
   if (!s.user) throw apiError(401, 'UNAUTHORIZED', 'Sesión no iniciada.');
+  const { id, username: oldUsername } = s.user;
+  const username = payload.username?.trim() || oldUsername;
+  // El backend lee el nombre del autor de su cuenta; aquí cada tour y cada opinión guarda una copia.
+  for (const tour of s.tours) if (tour.authorId === id) tour.authorUsername = username;
+  for (const review of Object.values(s.reviewsByTour).flat()) {
+    if (review.authorUsername === oldUsername) review.authorUsername = username;
+  }
   s.user = {
     ...s.user,
+    username,
     firstName: payload.firstName?.trim() ?? s.user.firstName,
     lastName: payload.lastName?.trim() ?? s.user.lastName,
     secondLastName: payload.secondLastName?.trim() || null,

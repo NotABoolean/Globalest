@@ -1,4 +1,4 @@
-// Catalán. La clave es el texto en español que hay en el código; ver index.js.
+// Catalán. La clave es el texto en español que hay en el código; ver index.ts.
 const ca: Record<string, string> = {
   // General
   Gratis: 'Gratis',

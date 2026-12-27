@@ -6,10 +6,13 @@ import {
   createTour,
   findPlace,
   getMapTours,
+  getMe,
   getMyBookings,
+  getMyTours,
   getOccurrences,
   getReviews,
   resetDemoState,
+  updateMe,
 } from '../demo/demoApi';
 
 describe('demoApi (modo demo estático)', () => {
@@ -62,6 +65,22 @@ describe('demoApi (modo demo estático)', () => {
 
     const mine = await getMyBookings();
     expect(mine.find((b) => b.id === first.id)?.status).toBe('CANCELLED');
+  });
+
+  test('cambiar el nombre de usuario llega a la cuenta, a sus tours y a sus opiniones, y a nadie más', async () => {
+    await createReview('demo-bcn-gotic', { rating: 5, comment: 'Mía.' });
+    const { username, ...rest } = await getMe();
+
+    expect((await updateMe({ ...rest, username: ' alex_nuevo ' })).username).toBe('alex_nuevo');
+
+    expect((await getMe()).username).toBe('alex_nuevo');
+    const mine = await getMyTours();
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((tour) => tour.authorUsername === 'alex_nuevo')).toBe(true);
+    const authors = (await getReviews('demo-bcn-gotic')).reviews.map((review) => review.authorUsername);
+    expect(authors).toEqual(['alex_nuevo', 'laura_v', 'marc_t']);
+    const { tours } = await getMapTours({ box: [-90, -180, 90, 180], q: '@' + username });
+    expect(tours).toEqual([]);
   });
 
   test('createTour, addOccurrence y createReview actualizan estado y nota media', async () => {

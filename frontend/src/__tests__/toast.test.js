@@ -141,6 +141,19 @@ test('un error con violations usa role alert assertive, muestra detalles y dura 
   expect(findNotice(container)).toBeUndefined();
 });
 
+test('un fallo que no es un Error se avisa como error, con un texto genérico', () => {
+  const { container, show } = mountToast();
+  show({ status: 500 });
+
+  expect(findNotice(container).props.role).toBe('alert');
+  expect(collectText(container)).toBe('Algo ha fallado en el servidor. Inténtalo otra vez.');
+
+  act(() => {
+    jest.advanceTimersByTime(4000);
+  });
+  expect(findNotice(container)).toBeDefined();
+});
+
 test('la cola FIFO conserva como máximo los 3 últimos avisos y avanzar los cierra en orden', () => {
   const { container, show } = mountToast();
   show('Aviso 1');
