@@ -35,6 +35,8 @@ public class UserPostgresAdapter implements UserRepository {
 
     // Nombres de las restricciones UNIQUE de la tabla users. Deben coincidir con los de las
     // migraciones: por ellos sabemos qué dato estaba repetido.
+    /** Un número cualquiera, solo nuestro: identifica el turno para cerrar cuentas. */
+    private static final long ACCOUNT_CLOSURE_LOCK = 7_301_202_612L;
     private static final String UK_USERS_EMAIL = "uk_users_email";
     private static final String UK_USERS_USERNAME = "uk_users_username";
     private static final String UK_USERS_COMPANY_NAME = "uk_users_company_name";
@@ -88,6 +90,10 @@ public class UserPostgresAdapter implements UserRepository {
     @Override
     @Transactional
     public void lockForDeletion(UUID id) {
+        // Las cuentas se cierran de una en una. Si dos autores con reservas el uno en el tour del otro cerraran a la
+        // vez, cada uno esperaría a las reservas del otro y PostgreSQL cortaría a uno de los dos.
+        entityManager.createNativeQuery("SELECT CAST(pg_advisory_xact_lock(" + ACCOUNT_CLOSURE_LOCK + ") AS text)")
+                .getSingleResult();
         List<?> rows = entityManager.createNativeQuery("SELECT id FROM users WHERE id = :id FOR UPDATE")
                 .setParameter("id", id)
                 .getResultList();

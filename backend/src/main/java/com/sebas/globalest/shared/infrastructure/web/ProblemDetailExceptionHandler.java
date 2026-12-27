@@ -30,7 +30,7 @@ import com.sebas.globalest.user.domain.exception.WeakPasswordException;
 import com.sebas.globalest.user.domain.exception.WrongPasswordException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -297,8 +297,12 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ProblemDetail handleOptimisticLocking(OptimisticLockingFailureException ex) {
+    /**
+     * Dos operaciones han chocado: o alguien cambió la fila antes, o PostgreSQL cortó una espera mutua. En los dos
+     * casos no se ha guardado nada y basta con repetir.
+     */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ProblemDetail handleConcurrencyFailure(ConcurrencyFailureException ex) {
         return createProblemDetail(
                 HttpStatus.CONFLICT,
                 "Conflict",

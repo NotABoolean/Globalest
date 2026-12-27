@@ -48,6 +48,10 @@ public interface TourRepository {
      */
     Optional<TourOccurrence> lockOccurrence(UUID tourId, UUID occurrenceId);
     /**
+     * Bloquea todas las salidas del tour hasta que acabe la transacción, siempre en el mismo orden.
+     */
+    void lockOccurrences(UUID tourId);
+    /**
      * Marca las salidas como canceladas y guarda el motivo. forceMajeure es null si no se alegó.
      */
     void cancelOccurrences(

@@ -354,6 +354,13 @@ public class TourPostgresAdapter implements TourRepository {
     }
 
     @Override
+    public void lockOccurrences(UUID tourId) {
+        entityManager.createNativeQuery("SELECT id FROM tour_occurrences WHERE tour_id = :tourId ORDER BY id FOR UPDATE")
+                .setParameter("tourId", tourId)
+                .getResultList();
+    }
+
+    @Override
     @Transactional
     public void cancelOccurrences(
             Collection<UUID> occurrenceIds,
@@ -420,6 +427,8 @@ public class TourPostgresAdapter implements TourRepository {
                 "DELETE FROM tour_images WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
                 "DELETE FROM tour_stops WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
                 "UPDATE tours SET description = '' WHERE author_id = :authorId AND deleted_at IS NOT NULL",
+                // Las notas de causa mayor las escribió quien se va y pueden contener datos de salud.
+                "UPDATE tour_occurrences SET cancel_note = NULL WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
                 """
                 DELETE FROM tours t
                 WHERE t.author_id = :authorId AND t.deleted_at IS NOT NULL
