@@ -13,6 +13,7 @@ import SeoHead from '../../seo/SeoHead';
 import { useSession } from '../../session';
 import { colors, radius, useLayout } from '../../theme';
 import { useToast } from '../../toast';
+import { cancelText } from '../../tour/cancelText';
 import { dayText, hoursText } from '../../tour/departures';
 import { recallTour, rememberTours } from '../../tourCache';
 
@@ -117,6 +118,8 @@ function BookingRow({
   const { departure } = booking; // null en las reservas de cuando no se elegía fecha
   const off = booking.status !== 'CONFIRMED';
   const started = Boolean(departure && Date.parse(departure.startsAt) <= now);
+  const why = cancelText(booking);
+  const dim = off && { opacity: 0.6 }; // el motivo se queda fuera: es lo que hay que poder leer
   const cancellable = !off && booking.cancellableUntil !== null && now <= Date.parse(booking.cancellableUntil);
 
   async function cancel() {
@@ -134,8 +137,9 @@ function BookingRow({
   }
 
   return (
-    <Animated.View entering={FadeInDown.duration(280).delay(Math.min(index, 6) * 50)} style={[styles.booking, off && { opacity: 0.6 }]}>
+    <Animated.View entering={FadeInDown.duration(280).delay(Math.min(index, 6) * 50)} style={styles.booking}>
       <Pressable
+        style={dim}
         role="link"
         disabled={booking.tourRemoved}
         onPress={() => openTour(booking.tourId)}
@@ -144,16 +148,16 @@ function BookingRow({
         <TourCover tour={tour ?? {}} photoSize="mini" style={[styles.cover, width < 360 && styles.coverSmall]} />
       </Pressable>
       <View style={styles.info}>
-        <T variant="strong" numberOfLines={2}>{name}</T>
-        <T variant="small">
-          {departure ? `${dayText(departure)}, ${hoursText(departure)}` : tr('Sin fecha')}
-        </T>
-        <T variant="small" color="soft">
-          {plural(booking.seats, 'plaza')} · {formatPrice(booking.totalPrice)}
-        </T>
-        {booking.tourRemoved && (
-          <T variant="small" color="routeText">{tr('Su autor ha retirado este tour.')}</T>
-        )}
+        <View style={[{ gap: 2 }, dim]}>
+          <T variant="strong" numberOfLines={2}>{name}</T>
+          <T variant="small">
+            {departure ? `${dayText(departure)}, ${hoursText(departure)}` : tr('Sin fecha')}
+          </T>
+          <T variant="small" color="soft">
+            {plural(booking.seats, 'plaza')} · {formatPrice(booking.totalPrice)}
+          </T>
+        </View>
+        {why && <T variant="small" color="routeText">{why}</T>}
         {!off && !started && !cancellable && (
           <T variant="small" color="routeText">{tr('Faltan menos de 24 horas: ya no se puede cancelar.')}</T>
         )}

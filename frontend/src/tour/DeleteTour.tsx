@@ -7,12 +7,14 @@ import { tr } from '../i18n';
 import { colors } from '../theme';
 import { useToast } from '../toast';
 import { invalidateTour, toursChanged } from '../tourCache';
-import { upcoming } from './departures';
+import { needsForceMajeure, upcoming } from './departures';
+import ForceMajeureForm, { NO_REASON, toForceMajeure } from './ForceMajeureForm';
 
 /**
  * Eliminar un tour; solo lo ve su autor. Pide confirmación en el mismo sitio y, antes de decir que sí,
  * cuenta cuántas plazas reservadas se van a cancelar. "onAsk" avisa de que la pregunta ya está dibujada:
- * va al final de la página, así que hay que deslizar hasta ella.
+ * va al final de la página, así que hay que deslizar hasta ella. Si alguien sale en menos de 7 días, pide el
+ * motivo, como al cancelar una fecha suelta.
  */
 export default function DeleteTour({
   tour,
@@ -26,17 +28,23 @@ export default function DeleteTour({
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
-  const booked = upcoming(dates ?? []).reduce((total, d) => total + d.capacity - d.availableSeats, 0);
+  const [draft, setDraft] = useState(NO_REASON);
+  const [refused, setRefused] = useState(false);
+  const next = upcoming(dates ?? []);
+  const booked = next.reduce((total, d) => total + d.capacity - d.availableSeats, 0);
+  const needsReason = refused || next.some((d) => needsForceMajeure(d));
+  const forceMajeure = needsReason ? toForceMajeure(draft) : null;
 
   async function remove() {
     setSending(true);
     try {
-      await withdrawTour(tour.id);
+      await withdrawTour(tour.id, forceMajeure ?? undefined);
       invalidateTour(tour.id);
       toursChanged();
       toast(tr('Tour eliminado.'));
       router.dismissTo('/cuenta');
     } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === 'FORCE_MAJEURE_REQUIRED') setRefused(true);
       toast(err);
       setSending(false);
     }
@@ -63,8 +71,9 @@ export default function DeleteTour({
             : tr('Si tiene reservas próximas, se cancelarán.')}
         </T>
       )}
+      {needsReason && <ForceMajeureForm value={draft} onChange={setDraft} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Button small kind="danger" title={tr('Sí, eliminar')} loading={sending} onPress={remove} />
+        <Button small kind="danger" title={tr('Sí, eliminar')} disabled={needsReason && !forceMajeure} loading={sending} onPress={remove} />
         <Button small kind="quiet" title={tr('Mantener')} disabled={sending} onPress={() => setAsking(false)} />
       </View>
     </View>

@@ -8,6 +8,7 @@ import { dateParts, plural, toClock, toIsoDate } from '../format';
 import { tr } from '../i18n';
 import { colors, radius, type ColorName } from '../theme';
 import { useToast } from '../toast';
+import CancelDate from './CancelDate';
 import { dayText, hoursText, upcoming } from './departures';
 
 const DAY = 24 * 60; // minutos que tiene un día
@@ -17,7 +18,7 @@ type DatesTour = Pick<Tour, 'id' | 'durationMinutes' | 'capacity'>;
 
 /**
  * Las próximas fechas del tour. Al pulsar una, queda elegida para reservar (onSelect). Su autor no
- * reserva: puede añadir más.
+ * reserva: puede añadir más y, al pulsar una, cancelarla.
  */
 export default function Dates({
   tour,
@@ -35,7 +36,9 @@ export default function Dates({
   onChange: (dates: TourOccurrence[]) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const next = dates && upcoming(dates);
+  const cancelling = isAuthor ? next?.find((d) => d.id === cancellingId) : undefined;
 
   return (
     <View style={{ gap: 18 }}>
@@ -65,21 +68,40 @@ export default function Dates({
       )}
       {next && next.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-          {next.map((d) => (
-            <Touch
-              key={d.id}
-              disabled={isAuthor || d.availableSeats === 0}
-              aria-pressed={d.id === selectedId}
-              accessibilityLabel={tr('Elegir {date}', { date: `${dayText(d)}, ${hoursText(d)}` })}
-              onPress={() => onSelect(d.id)}
-              style={[styles.date, d.id === selectedId && styles.dateSelected]}
-            >
-              <DayLabel iso={d.date} />
-              <T variant="small">{hoursText(d)}</T>
-              <T variant="small" color="soft">{seatsText(d, isAuthor)}</T>
-            </Touch>
-          ))}
+          {next.map((d) => {
+            const date = `${dayText(d)}, ${hoursText(d)}`;
+            const selected = d.id === (isAuthor ? cancellingId : selectedId);
+            return (
+              <Touch
+                key={d.id}
+                disabled={!isAuthor && d.availableSeats === 0}
+                aria-pressed={selected}
+                accessibilityLabel={isAuthor ? tr('Cancelar la salida del {date}', { date }) : tr('Elegir {date}', { date })}
+                onPress={() => (isAuthor ? setCancellingId(selected ? null : d.id) : onSelect(d.id))}
+                style={[styles.date, selected && styles.dateSelected]}
+              >
+                <DayLabel iso={d.date} />
+                <T variant="small">{hoursText(d)}</T>
+                <T variant="small" color="soft">{seatsText(d, isAuthor)}</T>
+              </Touch>
+            );
+          })}
         </ScrollView>
+      )}
+      {isAuthor && next && next.length > 0 && !cancelling && (
+        <T variant="small" color="soft">{tr('Pulsa una fecha si necesitas cancelarla.')}</T>
+      )}
+      {cancelling && (
+        <CancelDate
+          key={cancelling.id}
+          tourId={tour.id}
+          date={cancelling}
+          onCancelled={() => {
+            onChange((dates ?? []).filter((d) => d.id !== cancelling.id));
+            setCancellingId(null);
+          }}
+          onClose={() => setCancellingId(null)}
+        />
       )}
     </View>
   );
