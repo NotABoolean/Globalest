@@ -8,7 +8,7 @@ Este documento evalúa con criterio técnico, económico y de producto si merece
 
 Hoy Globalest ya funciona como un **marketplace geolocalizado de tours** listo para desplegarse en web: mapa interactivo (MapLibre + PostGIS), reservas con control de concurrencia, Redis dual (`auth` / `cache`), SEO básico y tests en verde.
 
-Lo que todavía **no** tiene el código (aunque el [README.md](file:///c:/Users/riset/Personal/Proyectos/Globalest/README.md) hable de red social y chat) es lo más aburrido y necesario para cobrar o operar con desconocidos:
+Lo que todavía **no** tiene el código (aunque el [README.md](../README.md) hable de red social y chat) es lo más aburrido y necesario para cobrar o operar con desconocidos:
 - Pagos reales (Stripe).
 - Emails transaccionales (verificar correo, recuperar contraseña, confirmar reserva).
 - Edición y borrado de tours (`PUT` / `PATCH` / `DELETE`).
@@ -94,14 +94,14 @@ sequenceDiagram
 
 ## 3. Chat en Tiempo Real vs Red Social
 
-Aquí toca ser directo y llevar la contraria al [README.md](file:///c:/Users/riset/Personal/Proyectos/Globalest/README.md) original: **una red social completa no es viable en esta fase**, pero **un chat contextual por salida reservada sí tiene mucho sentido**.
+Aquí toca ser directo y llevar la contraria al [README.md](../README.md) original: **una red social completa no es viable en esta fase**, pero **un chat contextual por salida reservada sí tiene mucho sentido**.
 
 ### Comparación de producto
 
 | Enfoque | Valor real | Riesgos y coste oculto | Veredicto |
 | --- | --- | --- | :---: |
 | **Red social completa** (amigos, feed global, posts con fotos) | Alto solo si ya tienes miles de usuarios activos. | Efecto **"sala vacía"**, gasto de almacenamiento/R2, moderación 24 h, denuncias y bloqueos obligatorios en App Store (Guideline 1.2) y Google Play, derecho al olvido RGPD mucho más complejo. | **No hacer ahora** |
-| **Chat por salida (`occurrenceId`) o consulta guía ↔ viajero** | Muy alto: resuelve dudas de punto de encuentro, retrasos o lluvia y evita cancelaciones. | No sufre sala vacía porque hablan personas con una reserva real en común. Aprovecha `WebSockets + STOMP` previsto en [AGENTS.md](file:///c:/Users/riset/Personal/Proyectos/Globalest/AGENTS.md). | **Sí, siguiente pieza lógica** |
+| **Chat por salida (`occurrenceId`) o consulta guía ↔ viajero** | Muy alto: resuelve dudas de punto de encuentro, retrasos o lluvia y evita cancelaciones. | No sufre sala vacía porque hablan personas con una reserva real en común. Aprovecha `WebSockets + STOMP` previsto en [AGENTS.md](../AGENTS.md). | **Sí, siguiente pieza lógica** |
 | **Social ligero sobre el mapa** | Medio-alto con poco esfuerzo: actividad verificada (*"12 personas hicieron esta ruta este mes"*), reseñas con 1 foto sanitizada y listas públicas compartibles por `/share/...`. | Reutiliza el flujo de medios y SEO que ya existen, sin muros ni algoritmos de feed. | **Buena alternativa al muro** |
 
 ### Decisión técnica para el Chat
@@ -131,7 +131,7 @@ Aquí toca ser directo y llevar la contraria al [README.md](file:///c:/Users/ris
 
 ## 4. Encaje en la Arquitectura Hexagonal (sin ciclos en ArchUnit)
 
-Las 5 reglas de [HexagonalArchitectureTest.java](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java) prohíben ciclos entre módulos y mantienen `domain` puro. Los dos nuevos módulos se apoyan únicamente en los puertos de `tour` y `booking`:
+Las 5 reglas de [HexagonalArchitectureTest.java](../backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java) prohíben ciclos entre módulos y mantienen `domain` puro. Los dos nuevos módulos se apoyan únicamente en los puertos de `tour` y `booking`:
 
 ```mermaid
 flowchart LR

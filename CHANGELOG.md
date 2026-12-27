@@ -1,6 +1,51 @@
 # Changelog
 
-## 2026-12-26 — Del globo al mapa (sin commit todavía)
+## 2026-12-27 — El frontend pasa a TypeScript estricto
+
+- **Archivos:** todo `frontend/src/` (de `.js` a `.ts` y `.tsx`), `tsconfig.json`, `package.json`, `.github/workflows/ci.yml`
+- **Por qué:** Expo lo admite de serie, y el compilador avisa de fallos que antes solo se veían usando la aplicación. `npm run typecheck` se ejecuta también en CI.
+- **Fallos que salieron al migrar:** «Mis reservas» se rompía con una reserva antigua sin salida. Al cerrar sesión en una pestaña, otra podía seguir creyendo que estaba abierta. `Field` ignoraba el `onFocus` y el `onBlur` que recibía.
+- **Lo que se paga:** los tipos de `api.ts` se escriben a mano a partir de los DTO de Java. Si un DTO cambia y nadie toca `api.ts`, el compilador no se entera.
+- **Fuera de momento:** los tests y `functions/_middleware.js` siguen en JavaScript. Pasarlos pide otra dependencia y hoy no arregla nada.
+
+## 2026-12-26 — Demo sin backend
+
+- **Archivos:** `frontend/src/demo/`, `DemoBanner.tsx`, `api.ts`, `session.tsx`, `safeId.ts`, `docs/despliegue-web.md`
+- **Por qué:** Para enseñar Globalest sin pagar un servidor. Con `EXPO_PUBLIC_DEMO_MODE=true` al compilar, `api.ts` responde con 12 tours de ejemplo y guarda los cambios en el navegador. Se puede reservar, cancelar, opinar y publicar.
+- **De paso:** el filtro de identificadores de las direcciones solo aceptaba UUID, y ninguna ficha de la demo se abría. Ahora está en `safeId.ts` y admite letras, números, guiones y guiones bajos.
+- **Lo que se paga:** `demoApi.ts` repite a mano las reglas del backend y puede quedarse atrás. Además, los datos de ejemplo viajan también en la web normal, unos 37 KB sin comprimir. Y un enlace mal escrito puede llegar al backend, que lo rechaza.
+
+## 2026-12-26 — La foto ya no cambia de tamaño al subir el panel del móvil
+
+- **Archivos:** `MobileTourSheet.js`, `sheetSnap.ts`, `TourCard.js`
+- **Por qué:** Al arrastrar el panel se animaba su altura, y la foto se recortaba otra vez en cada fotograma. Ahora el panel mide siempre la pantalla entera y se desplaza: la foto solo se destapa. Al subir aparece desde el principio, donde antes había un panel vacío hasta soltar.
+- **De paso:** el panel sigue la velocidad del dedo y se puede coger a medio camino. La pantalla completa se abre por la tarjeta elegida, también si está lejos en la lista.
+- **Lo que se paga:** mientras se arrastra están dibujadas a la vez las tarjetas y las fotos grandes, y la primera foto grande empieza a descargarse aunque al final no se suba el panel.
+
+## 2026-12-26 — Cambiar entre claro y oscuro sin destello
+
+- **Archivos:** `frontend/src/theme.js`, `ThemeFade.js`, `Settings.js`, `_layout.js`, `restart.js`, `frontend/src/map/` y las piezas que metían colores dentro de un texto o un SVG
+- **Por qué:** El destello era la aplicación entera volviendo a abrirse, mapa incluido, porque los colores se decidían una vez al arrancar. Ahora los estilos no cambian, cambia lo que significa cada color: en la web son variables CSS que pasan de un tema a otro en 300 ms, y en el iPhone colores dinámicos del sistema, con un velo breve del color del tema nuevo. El mapa recibe el tema por mensaje y no se recarga.
+- **De paso:** en «Automático», la aplicación sigue al sistema aunque ya esté abierta.
+- **Lo que se paga:** `colors.x` ya no es siempre un texto hexadecimal. Para bordes con sombra está `ring()`, para SVG `useSvgColors()` y para el mapa `palettes`.
+- **Límite:** Android no tiene colores dinámicos equivalentes en React Native, así que allí se sigue reiniciando, con el velo por delante. El idioma ya no reinicia en ningún sitio: cambia debajo del mismo velo.
+
+## 2026-12-26 — Eliminar la cuenta
+
+- **Archivos:** `DeleteAccountService.java`, `DeleteAuthorToursService.java`, `UserToursPort.java`, `V15__allow_account_deletion.sql`, `UserController.java`, `frontend/src/app/perfil.js`, `Reviews.js`
+- **Qué hace:** `POST /api/v1/users/me/delete`, con la contraseña. Borra la fila del usuario, sus reservas, sus fotos y su historial, y cierra sus sesiones. Sus reseñas se quedan como «Cuenta eliminada», para no cambiar la nota de los tours.
+- **Sus tours:** se borran. Si otra persona los había reservado, la fila se queda oculta, sin autor, descripción, fotos ni paradas: el viajero solo ve qué reservó. Las reservas próximas se cancelan.
+- **Lo que se paga:** la aplicación no envía avisos. Quien tenía una reserva solo lo sabe si abre «Reservas».
+- **Descartado:** impedir el borrado mientras haya reservas futuras. Habría que revisarlo cuando existan avisos o pagos.
+
+## 2026-12-26 — Margen de 10 segundos al renovar la sesión
+
+- **Archivos:** `RedisRefreshTokenStore.java`, `RedisRefreshTokenStoreTest.java`, `AuthIntegrationTest.java`
+- **Por qué:** Dos renovaciones a la vez con el mismo token cerraban la sesión, aunque fuera un accidente. Ahora, si el token se repite en los 10 segundos siguientes a gastarse, se rechaza con 401 pero la sesión sigue. Pasado ese margen se cierra entera, como antes.
+- **Lo que se paga:** si un ladrón renueva primero y el dueño lo intenta dentro del margen, el robo no se detecta en ese momento y el ladrón conserva la sesión.
+- **Descartado:** cerrar siempre la sesión (más estricto) y aceptar las dos peticiones (cubre también una respuesta perdida, pero un token robado serviría durante el margen).
+
+## 2026-12-26 — Del globo al mapa
 
 ### Copias reducidas de las fotos
 - **Archivos:** `PhotoSize.java`, `ImageSanitizer.java`, `TourMediaController.java`, `frontend/src/api.js`, `TourCard.js`, `Gallery.js`
@@ -42,6 +87,18 @@
 ### 20 tours de ejemplo en ciudades populares
 - **Archivos:** `DevDataSeeder.java`
 - **Por qué:** Faltaban ciudades muy buscadas, como Barcelona, Roma o Nueva York. Son datos de desarrollo: se cargan con `.\dev.cmd seed`, que no duplica los que ya existen.
+
+### Eliminar un tour
+- **Archivos:** `DeleteTourService.java`, `TourBookingsPort.java`, `CancelTourBookingsService.java`, `BookedTour.java`, `V14__add_tours_deleted_at.sql`, `frontend/src/tour/DeleteTour.js`, `reservas.js`
+- **Por qué:** Su autor puede eliminarlo desde la ficha. Se cancelan las reservas próximas, sin el plazo de 24 horas: ese plazo protege al autor, y aquí es él quien se va. Las ya hechas se quedan en el historial del viajero.
+- **Por dentro:** La fila no se borra, se marca con `deleted_at`, porque las reservas apuntan a ella y así el viajero ve qué tour era y que lo han retirado. Toda consulta nueva sobre `tours` escrita a mano tiene que llevar `deleted_at IS NULL`.
+- **Reservar mientras se elimina:** la reserva toma `FOR SHARE` sobre el tour. O entra antes, y se cancela con las demás, o encuentra el tour retirado y recibe un 404.
+- **Límite conocido:** la aplicación no avisa a los viajeros; lo ven al abrir Mis reservas. Las fotos del tour siguen en el disco.
+- **De paso:** Explorar vuelve a pedir los tours al publicar o eliminar uno. Antes, un tour recién publicado no salía en el mapa hasta recargar.
+
+### Globo claro
+- **Archivos:** `frontend/src/theme.js`, `map/skyScript.js`, `map/mapPage.js`, `map/mapStyle.js`, `app.json`, `assets/splash-icon*.png`
+- **Por qué:** En modo claro el globo seguía siendo de noche. Ahora el espacio es blanco y las estrellas negras, como en una carta estelar de papel: las cuatro constelaciones van unidas con una línea fina. Las estrellas más débiles no se dibujan, porque sobre blanco son puntos grises que parecen polvo. La pantalla de arranque también tiene versión clara, para que no haya un salto de negro a claro.
 
 ### Perfil, foto y ajustes
 - **Archivos (backend):** `user/` (`UpdateProfileService`, `ChangePasswordService`, `ProfilePhotoService`, `UserController`), `V13__add_users_photo.sql`, módulo nuevo `media/`, `TourAuthor.java`, `ReviewAuthor.java`, `RedisRefreshTokenStore.java`

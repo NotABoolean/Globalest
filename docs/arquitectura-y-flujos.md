@@ -12,15 +12,15 @@ Los README cuentan intenciones; el código dice la verdad. Antes de tocar nada, 
 
 | Área | Promesa en `README.md` / `AGENTS.md` | Estado real en código | Dónde mirar |
 | --- | --- | --- | --- |
-| Backend base | Java 25 + Spring Boot 4.1.2 | **Hecho y verificado** | [`backend/pom.xml`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/pom.xml) |
-| Arquitectura Hexagonal | Pureza en `domain`, puertos y adaptadores | **Hecho** (`domain` 100 % Java puro; una fuga menor en `application`: `AccessDeniedException`) | [`HexagonalArchitectureTest.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java) |
+| Backend base | Java 25 + Spring Boot 4.1.2 | **Hecho y verificado** | [`backend/pom.xml`](../backend/pom.xml) |
+| Arquitectura Hexagonal | Pureza en `domain`, puertos y adaptadores | **Hecho** (`domain` 100 % Java puro; una fuga menor en `application`: `AccessDeniedException`) | [`HexagonalArchitectureTest.java`](../backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java) |
 | Usuarios y autenticación | Roles `TRAVELER`/`COMPANY`, JWT | **Hecho y endurecido** (Argon2id + `dummyHash`, cookie `HttpOnly` web, `SecureStore` móvil, familias anti-robo) | `backend/src/main/java/com/sebas/globalest/user/` |
 | Tours y PostGIS | Experiencias geolocalizadas, consultas espaciales | **Hecho** (radio, bbox, pines ligeros `/map`, hasta 20 paradas, fotos saneadas CDR `mini`/`media`) | `backend/src/main/java/com/sebas/globalest/tour/` |
 | Reservas | Módulo `booking` | **Hecho** (por salida concreta con zona horaria `Timeshape`, `FOR UPDATE OF o`, `Idempotency-Key`, cancelación 24 h antes) | `backend/src/main/java/com/sebas/globalest/booking/` |
 | Reseñas | No aparece en `README.md` | **Hecho** (nota 1–5, única por usuario/tour, auto-reseña bloqueada) | `backend/src/main/java/com/sebas/globalest/review/` |
 | Búsqueda de lugares | No aparece en `README.md` | **Hecho** (proxy backend hacia Nominatim con caché 30 d y turno 1,1 s en Redis) | `backend/src/main/java/com/sebas/globalest/place/` |
 | Frontend móvil y web | React Native + RN Web (sin guía de arranque) | **Hecho** (Expo 58, RN 0.88.2, Expo Router, MapLibre GL JS en `iframe`/`WebView`, modo oscuro inicial) | `frontend/src/` |
-| Observabilidad | No aparece en `README.md` | **Hecho** (Actuator + Prometheus + `redis-exporter` + Grafana en `127.0.0.1`) | [`docker-compose.yml`](file:///c:/Users/riset/Personal/Proyectos/Globalest/docker-compose.yml) |
+| Observabilidad | No aparece en `README.md` | **Hecho** (Actuator + Prometheus + `redis-exporter` + Grafana en `127.0.0.1`) | [`docker-compose.yml`](../docker-compose.yml) |
 | Chat / WebSockets STOMP | `chat/` en `README.md` y `AGENTS.md` | **No existe todavía** (ni paquete ni dependencia en `pom.xml`) | Pendiente futuro |
 | Red social / feed de amigos | `README.md` (MVP 1.0) | **No existe todavía** (solo historial privado de tours vistos en Redis) | Pendiente futuro |
 
@@ -38,7 +38,7 @@ flowchart TB
 
     subgraph MapaAislado["Mapa aislado dentro de cada cliente"]
         ML["MapLibre GL JS 5.24.2 (iframe sandbox o WebView)"]
-        SKY["skyScript.js (cielo con constelaciones reales)"]
+        SKY["skyScript.ts (cielo con constelaciones reales)"]
     end
 
     subgraph Terceros["Servicios externos (hoy publicos / demo)"]
@@ -94,7 +94,7 @@ flowchart TB
 - *Ganas:* un solo backend tipado y seguro, una sola base geoespacial real (PostGIS) y un mapa que no puede robar cookies ni tokens porque vive aislado.
 - *Pagas:* hoy el mapa depende de tres servicios externos gratuitos sin SLA (OpenFreeMap, OSRM demo y Nominatim público) y las fotos viven en disco local, lo que bloquea escalar a dos réplicas.
 
-**Dónde mirar:** [`docker-compose.yml`](file:///c:/Users/riset/Personal/Proyectos/Globalest/docker-compose.yml), [`application.properties`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/resources/application.properties), [`SecurityConfig.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/shared/infrastructure/security/SecurityConfig.java).
+**Dónde mirar:** [`docker-compose.yml`](../docker-compose.yml), [`application.properties`](../backend/src/main/resources/application.properties), [`SecurityConfig.java`](../backend/src/main/java/com/sebas/globalest/shared/infrastructure/security/SecurityConfig.java).
 
 ---
 
@@ -154,7 +154,7 @@ flowchart LR
 
 **Dónde flaquea hoy:** `ManageTourOccurrencesService` importa `AccessDeniedException` de Spring Security (`application/`). Además, los adaptadores cruzan tablas con SQL directo en **cuatro direcciones** (`booking <-> tour`, `tour -> user`, `review -> tour`). En `BookingPostgresAdapter` el `JOIN ... FOR UPDATE OF o` compensa por atomicidad ACID; en las otras tres lecturas simples conviene un puerto de lectura explícito.
 
-**Dónde mirar:** [`HexagonalArchitectureTest.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java), [`BookingPostgresAdapter.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/booking/infrastructure/adapter/out/persistence/BookingPostgresAdapter.java), [`TourPostgresAdapter.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/tour/infrastructure/adapter/out/persistence/TourPostgresAdapter.java).
+**Dónde mirar:** [`HexagonalArchitectureTest.java`](../backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java), [`BookingPostgresAdapter.java`](../backend/src/main/java/com/sebas/globalest/booking/infrastructure/adapter/out/persistence/BookingPostgresAdapter.java), [`TourPostgresAdapter.java`](../backend/src/main/java/com/sebas/globalest/tour/infrastructure/adapter/out/persistence/TourPostgresAdapter.java).
 
 ---
 
@@ -162,38 +162,38 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    ROOT["src/app/_layout.js (Fuentes + SafeArea + SessionProvider + ToastProvider)"]
-    ROOT --> TABS["(tabs)/_layout.js (TopBar >= 1000px / BottomBar movil)"]
-    ROOT --> DETAIL["tour/[id].js (Ficha, Gallery, RouteSection, Dates, Reviews, BookingPanel)"]
+    ROOT["src/app/_layout.tsx (Fuentes + SafeArea + SessionProvider + ToastProvider)"]
+    ROOT --> TABS["(tabs)/_layout.tsx (TopBar >= 1000px / BottomBar movil)"]
+    ROOT --> DETAIL["tour/[id].tsx (Ficha, Gallery, RouteSection, Dates, Reviews, BookingPanel)"]
 
-    TABS --> EXP["(tabs)/index.js (Explorar: globo a mapa)"]
-    TABS --> RES["(tabs)/reservas.js (Proximas, hechas, canceladas)"]
-    TABS --> PUB["(tabs)/publicar.js (3 pasos: Ruta, Descripcion, Precio y fotos)"]
-    TABS --> ACC["(tabs)/cuenta.js (Login, registro, perfil y mis tours)"]
+    TABS --> EXP["(tabs)/index.tsx (Explorar: globo a mapa)"]
+    TABS --> RES["(tabs)/reservas.tsx (Proximas, hechas, canceladas)"]
+    TABS --> PUB["(tabs)/publicar.tsx (3 pasos: Ruta, Descripcion, Precio y fotos)"]
+    TABS --> ACC["(tabs)/cuenta.tsx (Login, registro, perfil y mis tours)"]
 
-    EXP --> MAPVIEW["map/MapView.js (Controlador de mensajes)"]
+    EXP --> MAPVIEW["map/MapView.tsx (Controlador de mensajes)"]
     DETAIL --> MAPVIEW
     PUB --> MAPVIEW
 
-    MAPVIEW --> WEBFRAME["MapFrame.web.js (iframe sandbox sin allow-same-origin)"]
-    MAPVIEW --> NATFRAME["MapFrame.js (WebView con originWhitelist y hosts permitidos)"]
-    WEBFRAME <-->|"postMessage JSON"| MAPPAGE["map/mapPage.js + mapStyle.js + skyScript.js"]
+    MAPVIEW --> WEBFRAME["MapFrame.web.tsx (iframe sandbox sin allow-same-origin)"]
+    MAPVIEW --> NATFRAME["MapFrame.tsx (WebView con originWhitelist y hosts permitidos)"]
+    WEBFRAME <-->|"postMessage JSON"| MAPPAGE["map/mapPage.ts + mapStyle.ts + skyScript.ts"]
     NATFRAME <-->|"injectJavaScript / postMessage JSON"| MAPPAGE
 
-    EXP --> APIJS["api.js + tourCache.js + session.js"]
+    EXP --> APIJS["api.ts + tourCache.ts + session.tsx"]
     DETAIL --> APIJS
     RES --> APIJS
     PUB --> APIJS
     ACC --> APIJS
 ```
 
-**Por qué está hecho así:** la misma página de mapa (`mapPage.js`) sirve en web, iOS y Android sin pagar SDKs comerciales ni duplicar la interfaz de pines. El `sandbox` sin `allow-same-origin` impide que cualquier fallo dentro del mapa lea la sesión.
+**Por qué está hecho así:** la misma página de mapa (`mapPage.ts`) sirve en web, iOS y Android sin pagar SDKs comerciales ni duplicar la interfaz de pines. El `sandbox` sin `allow-same-origin` impide que cualquier fallo dentro del mapa lea la sesión.
 
 **Qué ganas y qué pagas:**
 - *Ganas:* funciona en Expo Go, un solo código de mapa para 3 plataformas y aislamiento de seguridad fuerte.
-- *Pagas:* hoy pueden coexistir hasta 3 contextos WebGL si visitas Explorar, Publicar y una ficha; `mapPage.js` vive dentro de un template literal sin ESLint real; y el tema claro/oscuro se lee una sola vez al abrir la app.
+- *Pagas:* hoy pueden coexistir hasta 3 contextos WebGL si visitas Explorar, Publicar y una ficha; `mapPage.ts` vive dentro de un template literal sin ESLint real; y el tema claro/oscuro se lee una sola vez al abrir la app.
 
-**Dónde mirar:** [`frontend/src/map/MapView.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/map/MapView.js), [`MapFrame.web.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/map/MapFrame.web.js), [`MapFrame.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/map/MapFrame.js), [`mapPage.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/map/mapPage.js).
+**Dónde mirar:** [`frontend/src/map/MapView.tsx`](../frontend/src/map/MapView.tsx), [`MapFrame.web.tsx`](../frontend/src/map/MapFrame.web.tsx), [`MapFrame.tsx`](../frontend/src/map/MapFrame.tsx), [`mapPage.ts`](../frontend/src/map/mapPage.ts).
 
 ---
 
@@ -228,7 +228,8 @@ sequenceDiagram
     R->>R: SET refresh:hash(T2) y UPDATE family:<f> = hash(T2)
     A-->>C: Nuevo accessToken + T2
 
-    Note over C,R: Intento de robo / replay con T1 ya gastado
+    Note over C,R: T1 repetido antes de 10 s: 401, pero la sesion sigue
+    Note over C,R: Intento de robo / replay con T1 ya gastado, pasados 10 s
     C->>A: POST /api/v1/auth/refresh (T1 otra vez)
     A->>R: GETDEL refresh:hash(T1) -> vacio
     R->>R: GET refresh:used:hash(T1) -> encuentra familyId
@@ -236,11 +237,13 @@ sequenceDiagram
     A-->>C: 401 INVALID_REFRESH_TOKEN (toda la sesion cortada)
 ```
 
-**Por qué está hecho así:** en el navegador un script malicioso no puede robar el *refresh token* porque vive en una cookie `HttpOnly`. Y si un atacante lo roba en móvil o en red, en cuanto uno de los dos reuse un token antiguo se revoca la familia entera.
+**Por qué está hecho así:** en el navegador un script malicioso no puede robar el *refresh token* porque vive en una cookie `HttpOnly`. Y si un atacante lo roba en móvil o en red, en cuanto uno de los dos reuse un token antiguo se revoca la familia entera. Hay un margen de 10 segundos: una repetición inmediata se rechaza sin cerrar la sesión, porque suele ser un accidente.
 
-**Riesgo detectado en auditoría:** en `RedisRefreshTokenStore`, `GETDEL` y `SET used:` ocurren en dos llamadas separadas a Redis (pequeña ventana de carrera) y Redis usa `allkeys-lru` compartido con cachés públicas. Además `LoginService` mantiene `@Transactional` abierto mientras corre Argon2id.
+**Riesgos de la auditoría, ya resueltos:** gastar el token y marcarlo como usado van en un solo script Lua, así que no queda hueco entre los dos pasos. En producción, las sesiones tienen su propio Redis con `noeviction`, aparte del de las cachés. Y `LoginService` ya no abre una transacción mientras corre Argon2id.
 
-**Dónde mirar:** [`AuthController.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/user/infrastructure/adapter/in/web/AuthController.java), [`RedisRefreshTokenStore.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/user/infrastructure/adapter/out/cache/RedisRefreshTokenStore.java), [`session.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/session.js).
+**Límite conocido:** en local, o si `REDIS_CACHE_HOST` queda vacío, sesiones y cachés comparten Redis. El de `docker-compose.yml` usa `allkeys-lru`: si se llena, puede borrar una sesión.
+
+**Dónde mirar:** [`AuthController.java`](../backend/src/main/java/com/sebas/globalest/user/infrastructure/adapter/in/web/AuthController.java), [`RedisRefreshTokenStore.java`](../backend/src/main/java/com/sebas/globalest/user/infrastructure/adapter/out/cache/RedisRefreshTokenStore.java), [`session.tsx`](../frontend/src/session.tsx).
 
 ---
 
@@ -249,9 +252,9 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant U as Usuario
-    participant E as Explore (index.js)
-    participant M as MapLibre (mapPage.js)
-    participant H as useMapTours.js
+    participant E as Explore (index.tsx)
+    participant M as MapLibre (mapPage.ts)
+    participant H as useMapTours.ts
     participant P as PlaceController + Redis
     participant N as Nominatim OSM
     participant T as TourController (/map)
@@ -293,7 +296,7 @@ sequenceDiagram
 - Si buscas un texto con `q`, el backend filtra en memoria sobre máximo 200 candidatos (`MAX_FILTER_CANDIDATES`): con catálogos grandes puede ocultar tours reales y devolver un `total` inexacto.
 - `/map` solo filtra `tours.location`, ignorando las paradas (`tour_stops`), al revés que `/bbox` y `/nearby`.
 
-**Dónde mirar:** [`useMapTours.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/map/useMapTours.js), [`box.js`](file:///c:/Users/riset/Personal/Proyectos/Globalest/frontend/src/map/box.js), [`FindToursByRegionService.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/tour/application/service/FindToursByRegionService.java), [`RedisPlaceSearchTurn.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/place/infrastructure/adapter/out/cache/RedisPlaceSearchTurn.java).
+**Dónde mirar:** [`useMapTours.ts`](../frontend/src/map/useMapTours.ts), [`box.ts`](../frontend/src/map/box.ts), [`FindToursByRegionService.java`](../backend/src/main/java/com/sebas/globalest/tour/application/service/FindToursByRegionService.java), [`RedisPlaceSearchTurn.java`](../backend/src/main/java/com/sebas/globalest/place/infrastructure/adapter/out/cache/RedisPlaceSearchTurn.java).
 
 ---
 
@@ -311,7 +314,7 @@ sequenceDiagram
 
     Note over U,MC: 1. Subida segura de foto (CDR)
     U->>FE: Elige foto en PhotoPicker
-    FE->>FE: photos.js reduce y pasa a JPEG
+    FE->>FE: photos.ts reduce y pasa a JPEG
     FE->>MC: POST /api/v1/media/tours (multipart, JWT)
     MC->>MC: Semaforo max 4 recodificaciones (timeout 2s)
     MC->>CDR: Verifica magic bytes + <= 12 MP antes de decodificar
@@ -343,9 +346,9 @@ sequenceDiagram
 **Mejoras prioritarias detectadas:**
 - En `TourMediaController`, mover `file.getBytes()` **después** de adquirir el semáforo y limpiar fotos huérfanas que no acaben en ningún tour.
 - En `ManageTourOccurrencesService`, sacar `timeZoneResolver.zoneAt(...)` **fuera** de `@Transactional` para no retener conexiones HikariCP si Timeshape se recarga.
-- En `publicar.js`, ofrecer crear la primera salida en el mismo flujo (hoy el tour nace sin fechas reservables).
+- En `publicar.tsx`, ofrecer crear la primera salida en el mismo flujo (hoy el tour nace sin fechas reservables).
 
-**Dónde mirar:** [`ImageSanitizer.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/tour/infrastructure/adapter/in/web/media/ImageSanitizer.java), [`TourMediaController.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/tour/infrastructure/adapter/in/web/media/TourMediaController.java), [`ManageTourOccurrencesService.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/tour/application/service/ManageTourOccurrencesService.java), [`BookingPostgresAdapter.java`](file:///c:/Users/riset/Personal/Proyectos/Globalest/backend/src/main/java/com/sebas/globalest/booking/infrastructure/adapter/out/persistence/BookingPostgresAdapter.java).
+**Dónde mirar:** [`ImageSanitizer.java`](../backend/src/main/java/com/sebas/globalest/media/application/image/ImageSanitizer.java), [`TourMediaController.java`](../backend/src/main/java/com/sebas/globalest/tour/infrastructure/adapter/in/web/media/TourMediaController.java), [`ManageTourOccurrencesService.java`](../backend/src/main/java/com/sebas/globalest/tour/application/service/ManageTourOccurrencesService.java), [`BookingPostgresAdapter.java`](../backend/src/main/java/com/sebas/globalest/booking/infrastructure/adapter/out/persistence/BookingPostgresAdapter.java).
 
 ---
 

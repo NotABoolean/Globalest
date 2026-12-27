@@ -102,3 +102,17 @@ El repositorio ya incluye:
   REDIS_SSL_ENABLED=true
   ```
   Si usas una segunda instancia para caché, añade también `REDIS_CACHE_HOST`, `REDIS_CACHE_PORT`, `REDIS_CACHE_USERNAME`, `REDIS_CACHE_PASSWORD` y `REDIS_CACHE_SSL_ENABLED=true`. Si `REDIS_CACHE_HOST` queda vacío, se reutiliza el Redis principal.
+
+---
+
+## 7. Publicar Demo interactiva a 0 € en Cloudflare Pages (`EXPO_PUBLIC_DEMO_MODE=true`)
+
+Para enseñar Globalest a startups, empresas o clientes sin pagar servidor ni depender de *cold starts*, activa el modo demo estático:
+
+- **Root directory:** `frontend`
+- **Build command:** `npx expo export --platform web`
+- **Build output directory:** `dist`
+- **Variable de entorno (única necesaria):**
+  - `EXPO_PUBLIC_DEMO_MODE=true`
+
+En este modo no se necesita `EXPO_PUBLIC_API_URL` ni backend activo: se cargan 12 tours repartidos por el mundo con fechas futuras dinámicas, sesión de ejemplo ya iniciada y persistencia en `localStorage` para probar reservas, cancelaciones, reseñas y publicación de tours, más un aviso discreto con botón **Reiniciar**. El backend Java 25 + PostGIS + Redis permanece intacto en `backend/`.
