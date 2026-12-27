@@ -399,6 +399,7 @@ const it: Record<string, string> = {
   PLACE_SEARCH_UNAVAILABLE: 'La ricerca dei luoghi non è disponibile al momento.',
   TOUR_NOT_FOUND: 'Questo tour non esiste.',
   OCCURRENCE_NOT_FOUND: 'Questa data non esiste.',
+  DUPLICATE_OCCURRENCE: 'Questo tour ha già una partenza quel giorno a quell’ora.',
   BOOKING_NOT_FOUND: 'Questa prenotazione non esiste.',
   DEPARTURE_ALREADY_STARTED: 'Questo tour è già partito.',
   INSUFFICIENT_CAPACITY: 'Non ci sono abbastanza posti liberi.',

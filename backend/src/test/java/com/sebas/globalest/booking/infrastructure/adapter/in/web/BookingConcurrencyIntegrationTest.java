@@ -97,7 +97,7 @@ class BookingConcurrencyIntegrationTest {
         // El tour admite 50 personas, pero esta salida solo 5: mandan las plazas de la salida.
         String tourId = createTour(companyJwt, "Tour Capacidad Limitada", 50, "15.00");
         String occurrenceId = createOccurrence(companyJwt, tourId, 5);
-        String otherOccurrenceId = createOccurrence(companyJwt, tourId, 5);
+        String otherOccurrenceId = createOccurrence(companyJwt, tourId, 5, LocalDate.now().plusDays(31));
 
         List<String> travelerJwts = new ArrayList<>();
         for (int i = 1; i <= 5; i++) {
@@ -230,9 +230,13 @@ class BookingConcurrencyIntegrationTest {
     }
 
     private String createOccurrence(String companyJwt, String tourId, int capacity) throws Exception {
+        return createOccurrence(companyJwt, tourId, capacity, LocalDate.now().plusDays(30));
+    }
+
+    private String createOccurrence(String companyJwt, String tourId, int capacity, LocalDate date) throws Exception {
         HttpResponse<String> response = postJson(
                 "/api/v1/tours/" + tourId + "/occurrences",
-                occurrenceJson(LocalDate.now().plusDays(30), capacity),
+                occurrenceJson(date, capacity),
                 companyJwt,
                 null
         );

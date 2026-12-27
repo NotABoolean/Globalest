@@ -1,5 +1,57 @@
 # Changelog
 
+## 2026-12-27 — Las pruebas de carga miden lo que usa la app
+
+- **Archivos:** `infra/load-tests/` (`smoke.js`, `load.js`, `stress.js` y `README.md`)
+- **Qué pasaba:** los scripts medían `/tours/bbox`, `/nearby` y `/search`, que la app no llama. El mapa usa `/tours/map`, y no se medía.
+- **Ahora:** `load.js` reparte el tráfico entre el mapa, la ficha con horarios y reseñas, `/places` y el login. `stress.js` mide `/tours/map`; con `TARGET_PATH` se puede medir otra ruta.
+- **Fallos silenciosos:** sin `TEST_TOUR_ID` la ficha no se probaba; ahora se elige un tour solo. Y un `429` del limitador ya no cuenta como error.
+- **README:** explica cómo arrancar el backend para medir. Con `dev.cmd all` el limitador sigue activo, y `spring-boot:run` recorta el compilador y se reinicia si alguien compila a la vez.
+- **Medido:** el mapa aguanta 1.000 usuarios en un portátil, con unas 2.000 peticiones/s, p95 de 44 ms y ningún error. Son 68 tours: falta probar con miles.
+
+## 2026-12-27 — Sin salidas duplicadas, copias con fotos y README al día
+
+- **Archivos:** `V16__unique_tour_occurrences.sql`, `TourPostgresAdapter.java`, `DuplicateOccurrenceException.java`, `demoApi.ts`, `scripts/backup-db.sh`, `README.md`, `docs/despliegue-web.md`
+- **Salidas:** un tour ya no puede tener dos el mismo día a la misma hora. La segunda responde 409 `DUPLICATE_OCCURRENCE`. Lo impide PostgreSQL, así que vale también para dos clics a la vez.
+- **Si ya había repetidas:** la migración las une en la más antigua y conserva todas las reservas. Si juntas no caben, sube las plazas lo justo.
+- **Lo que se paga:** quien tenga dos guías a la misma hora no puede crear dos salidas. Tiene que poner más plazas en una.
+- **Copia de seguridad:** no llegaba a hacerse. El script abría `.env.prod` como si fuera de shell y fallaba. Ahora funciona, incluye las fotos y no deja archivos a medias.
+- **README:** describe lo que hay. Fuera el módulo `chat/`, el feed y las empresas verificadas, que no existen.
+
+## 2026-12-27 — Deslizar entre tours a pantalla completa ya no se queda sin respuesta
+
+- **Archivos:** `MobileTourSheet.tsx`, `sheetSnap.ts`, `mobileSheet.test.js`
+- **Qué pasaba:** en la web, si el tour tenía una sola foto, deslizar encima de ella no hacía nada. El carrusel de fotos se desactivaba con `scrollEnabled={false}`, y react-native-web añade entonces `touch-action: none`, que bloquea también el gesto vertical. En la demo eran 21 de 22 tours.
+- **Ahora:** el carrusel se queda activo. Con una sola foto no hay nada que mover de lado.
+- **Cabecera:** a pantalla completa, deslizarla hacia arriba pasa al siguiente tour. Hacia abajo sigue cerrando el panel.
+- **Comprobado:** con toques simulados en Edge, en los 22 tours y en los dos sentidos. La rueda del ratón no sirve para probarlo: no le afecta `touch-action`.
+
+## 2026-12-27 — Los tours a pantalla completa se adaptan a cada móvil
+
+- **Archivos:** `MobileTourSheet.tsx`, `DemoBanner.tsx`, `reservas.tsx`, `cuenta.tsx`, `api.ts`
+- **Más foto:** ahora llega hasta arriba y pasa por detrás de la cabecera. El texto se acorta en pantallas bajas y su fondo oscuro mide lo que él, así que se lee también en un móvil pequeño.
+- **En horizontal:** el panel se dibujaba más alto que la pantalla y cortaba los botones y las tarjetas. Ya no.
+- **Un tour por gesto:** en la web, un gesto rápido podía saltarse varios.
+- **En 320 px:** «Cancelar reserva» se salía de su tarjeta y el menú del perfil quedaba cortado.
+- **Fotos de la demo:** los pines y la lista descargaban fotos de 900 px; ahora, de 256.
+- **Aviso de la demo:** en el móvil solo dice «Modo demo». El texto entero ya salía cortado y ocupaba dos líneas.
+- **Página en blanco al publicar:** quien entraba en ese momento podía guardar una respuesta equivocada durante un año. Se quita la caché larga en `_headers`.
+- **Límite conocido:** en horizontal, el panel de tours tapa los filtros del mapa hasta que se esconde.
+
+## 2026-12-27 — La demo se publica con un comando
+
+- **Archivos:** `frontend/scripts/publish-demo.js`, `frontend/package.json`, `docs/despliegue-web.md`
+- **Qué hace:** `npm run demo:publish` compila la demo y la sube a https://globalest.pages.dev.
+- **Por qué:** Cloudflare Pages no sube carpetas llamadas `node_modules`, y Expo deja ahí las fuentes. Siguiendo la guía anterior, la web salía sin tipografía ni iconos.
+- **Lo que se paga:** la web no se actualiza sola. A cambio, no hay que guardar un token de Cloudflare en GitHub.
+
+## 2026-12-27 — Spring Boot 4.1.4 y Bouncy Castle 1.87
+
+- **Archivos:** `backend/pom.xml` y los documentos que citaban la versión
+- **Por qué:** la auditoría señalaba avisos de seguridad en Spring Boot 4.1.2 y Bouncy Castle 1.80. Son versiones de mantenimiento: no ha hecho falta tocar código. Con Spring Boot suben también Spring Security, Tomcat, Hibernate y el driver de PostgreSQL.
+- **Comprobado:** pasan las 412 pruebas. Una contraseña guardada con las versiones anteriores sigue valiendo con las nuevas, y al revés, así que se puede volver atrás.
+- **Fuera de momento:** Spring Boot 4.2. Es un salto mayor que este y pide su propia revisión.
+
 ## 2026-12-27 — La demo, lista para enseñarla
 
 - **Archivos:** `demoData.ts`, `demoApi.ts`, `DemoBanner.tsx`, `SeoHead.tsx`, `MobileTourSheet.tsx`

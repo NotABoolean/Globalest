@@ -385,6 +385,9 @@ export async function addOccurrence(tourId: string, payload: CreateOccurrenceInp
     ? (payload.endTime.length === 5 ? `${payload.endTime}:00` : payload.endTime)
     : addMinutes(startTime, tour.durationMinutes);
   const capacity = Math.max(1, Number(payload.capacity) || tour.capacity);
+  if (s.occurrencesByTour[tourId]?.some((o) => o.date === date && o.startTime === startTime)) {
+    throw apiError(409, 'DUPLICATE_OCCURRENCE', 'Este tour ya tiene una salida ese día a esa hora.');
+  }
   const occ: TourOccurrence = {
     id: `${tourId}-occ-${Date.now()}`,
     tourId,

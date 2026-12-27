@@ -224,6 +224,8 @@ export function imageUrl(url: string | null | undefined, size?: PhotoSize): stri
     const own = url.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/media\/tours\/)/, API_URL);
     return size ? `${own}?size=${size}` : own;
   }
+  // Unsplash (las fotos de la demo) también da copias reducidas: 256 px, como las 'mini' del backend.
+  if (size === 'mini' && url.startsWith('https://images.unsplash.com/')) return url.replace(/([?&]w=)\d+/, '$1256');
   return /^https:\/\//.test(url) ? url : null;
 }
 

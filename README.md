@@ -1,91 +1,103 @@
-#  Globalest
+# Globalest
 
-> **Globalest** es una plataforma orientada a experiencias de viaje y geolocalización, diseñada como red social para compartir vivencias entre usuarios y descubrir tours patrocinados por empresas locales.
->
->
+> Descubrir y reservar tours locales sobre un globo que se convierte en mapa de calles.
 
----
-
-##  Stack Tecnológico
-
-Este proyecto aplica los estándares de la Arquitectura Hexagonal y tecnologías modernas de desarrollo:
-
-* **Backend:** Java 25 + Spring Boot 4.1.2
-
-* **Base de Datos:** PostgreSQL con extensión **PostGIS** para consultas geoespaciales avanzadas
-
-
-* **Caché y Concurrencia:** Servidor Redis
-
-
-* **Frontend (Móvil y Web):** React Native (con soporte para React Native Web)
-
-
-* **Seguridad:** Autenticación y control de accesos mediante **JWT** (JSON Web Tokens)
-
-
-* **Documentación de API:** OpenAPI / Swagger UI
-
-
-* **Despliegue y Entorno:** Docker & Docker Compose junto a Git para control de versiones
-
-
+**Demo:** [globalest.pages.dev](https://globalest.pages.dev). Funciona sin servidor: los tours son inventados y lo que hagas se queda en tu navegador.
 
 ---
 
-##  Arquitectura del Backend
+## Qué hace hoy
 
-El backend sigue estrictamente el patrón de **Arquitectura Hexagonal (Ports & Adapters)** organizado por dominios (*Package by Feature*), aislando la lógica de negocio de los detalles de infraestructura:
+* **Explorar:** tours en el mapa, por zona o por texto, y búsqueda de lugares de todo el mundo.
+* **Publicar:** tours con fotos, hasta 20 paradas y salidas con fecha, hora y plazas. Pueden hacerlo viajeros y empresas; solo las empresas los promocionan.
+* **Reservar:** plazas en una salida concreta, sin vender de más. Se cancela hasta 24 horas antes.
+* **Opinar:** una opinión por persona y tour.
+* **Cuenta:** perfil con foto, cinco idiomas (español, catalán, inglés, italiano y alemán) y borrado de la cuenta.
+
+**Todavía no:** pagos, correos, chat, feed social ni verificación de empresas.
+
+---
+
+## Tecnología
+
+* **Backend:** Java 25 + Spring Boot 4.1.4
+* **Base de datos:** PostgreSQL + PostGIS, con migraciones de Flyway
+* **Caché, sesiones y límites de peticiones:** Redis
+* **Seguridad:** JWT y contraseñas con Argon2id
+* **Web y móvil:** Expo (React Native y React Native Web) en TypeScript, con MapLibre para el mapa
+* **Observabilidad:** Prometheus y Grafana
+* **Documentación de la API:** OpenAPI / Swagger UI
+
+---
+
+## Arquitectura del backend
+
+Hexagonal (*Ports & Adapters*) y organizada por funcionalidad. Cada módulo separa `domain` (Java puro), `application` e `infrastructure`. Un test de ArchUnit comprueba que se respeta.
 
 ```text
 com.sebas.globalest/
-├── shared/                 <-- Configuración transversal (Seguridad JWT, Excepciones, Swagger)
-├── tour/                   <-- Módulo de Tours y Geolocalización (Domain, Application, Infrastructure)
-├── user/                   <-- Módulo de Usuarios y Roles (Viajeros y Empresas)
-├── booking/                <-- Módulo de Reservas
-└── chat/                   <-- Módulo de comunicación en tiempo real (WebSockets / STOMP)
-
+├── booking/   Reservas y plazas
+├── media/     Limpieza y guardado de fotos
+├── place/     Búsqueda de lugares (Nominatim, con caché)
+├── review/    Opiniones
+├── tour/      Tours, paradas, salidas y búsqueda en el mapa
+├── user/      Cuentas, sesiones y perfiles
+└── shared/    Seguridad, errores y configuración común
 ```
+
+Los diagramas y el detalle están en [docs/arquitectura-y-flujos.md](docs/arquitectura-y-flujos.md).
 
 ---
 
-## Puesta en Marcha (Entorno Local)
+## Puesta en marcha en local
 
-### 1. Clonar el repositorio
+Hace falta Docker, Java 25 y Node 22.
+
+### 1. Clonar y configurar
 
 ```bash
-git clone https://github.com/booleanSoX/Globalest.git
+git clone https://github.com/NotABoolean/Globalest.git
 cd Globalest
-
+cp .env.example .env
 ```
 
-### 2. Levantar servicios de infraestructura (PostgreSQL/PostGIS y Redis)
+Los valores de `.env.example` sirven solo para desarrollo.
 
-Asegúrate de tener Docker instalado en tu equipo y ejecuta en la raíz del proyecto:
+### 2. Base de datos y Redis
 
 ```bash
-docker-compose up -d
-
+docker compose up -d
 ```
 
-### 3. Ejecutar el Backend (Spring Boot)
-
-Utiliza Maven para arrancar la aplicación de Spring Boot:
+### 3. Backend
 
 ```bash
 cd backend
 ./mvnw spring-boot:run
-
 ```
 
-*(La API estará disponible por defecto en `http://localhost:8080` y la documentación interactiva en Swagger UI).*
+La API queda en `http://localhost:8080` y Swagger UI en `http://localhost:8080/swagger-ui.html`.
+
+### 4. Web
+
+En otra terminal:
+
+```bash
+cd frontend
+npm ci
+npm run web
+```
+
+### Pruebas
+
+```bash
+cd backend && ./mvnw test     # necesita Docker
+cd frontend && npm test
+```
 
 ---
 
-## ️ MVP (Versión 1.0)
+## Publicar
 
-* **Rol Viajero:** Registro de destinos visitados sobre mapa interactivo, subida de experiencias y consulta del feed de amigos.
-* **Rol Empresa:** Perfiles verificados con publicación de tours y experiencias geolocalizadas.
-
----
-
+* **La demo o un servidor propio:** [docs/despliegue-web.md](docs/despliegue-web.md)
+* **Cambios del proyecto:** [CHANGELOG.md](CHANGELOG.md)

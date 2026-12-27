@@ -23,7 +23,7 @@ Globalest strictly enforces **Hexagonal Architecture (Ports and Adapters)** orga
 ## 🛠️ 2. Technology Stack Constraints
 
 When suggesting code or libraries, strictly adhere to Sebastián's defined stack:
-* **Backend:** Java 25 + Spring Boot 4.1.2
+* **Backend:** Java 25 + Spring Boot 4.1.4
 * **Database & GIS:** PostgreSQL with **PostGIS** extension for spatial data (use JTS Topology Suite / Hibernate Spatial where applicable).
 * **Cache / Concurrency:** Redis.
 * **Security:** JWT (JSON Web Tokens) for authentication.

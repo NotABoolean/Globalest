@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { DEMO_MODE } from '../api';
 import { resetDemoState } from '../demo/demoApi';
 import { tr } from '../i18n';
-import { colors, fonts, isWeb, radius } from '../theme';
+import { colors, fonts, isWeb, radius, useLayout } from '../theme';
 import { useToast } from '../toast';
 import { clearTourCache } from '../tourCache';
 import { Icon, T } from './ui';
@@ -15,6 +15,7 @@ import { Icon, T } from './ui';
  */
 export default function DemoBanner() {
   const [hidden, setHidden] = useState(false);
+  const { width } = useLayout();
   const toast = useToast();
 
   if (!DEMO_MODE || hidden) return null;
@@ -34,9 +35,11 @@ export default function DemoBanner() {
       <View style={styles.dot} />
       <T variant="small" numberOfLines={2} style={styles.text}>
         <T variant="small" style={styles.bold}>{tr('Modo demo')}</T>
-        {` · ${tr('Datos locales en tu navegador')} · ${tr('Backend real: {stack}', { stack: 'Java 25 + PostGIS + Redis' })}`}
+        {/* En el móvil no cabe entero y le quitaría sitio a la pantalla. */}
+        {width >= 480 && ` · ${tr('Datos locales en tu navegador')}`}
+        {width >= 800 && ` · ${tr('Backend real: {stack}', { stack: 'Java 25 + PostGIS + Redis' })}`}
       </T>
-      <Pressable role="button" accessibilityLabel={tr('Reiniciar datos de la demo')} onPress={reset} style={styles.btn}>
+      <Pressable role="button" accessibilityLabel={tr('Reiniciar datos de la demo')} hitSlop={8} onPress={reset} style={styles.btn}>
         <Icon name="rotate-ccw" size={14} color={colors.ink} />
         <T variant="small" style={styles.btnText}>{tr('Reiniciar')}</T>
       </Pressable>

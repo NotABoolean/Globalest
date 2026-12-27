@@ -209,7 +209,8 @@ function RoleCard({
 
 function Profile({ user }: { user: User }) {
   const toast = useToast();
-  const { medium, wide } = useLayout();
+  const { width, medium, wide } = useLayout();
+  const narrow = width < 380;
   const [tours, setTours] = useState<Tour[] | null>(null);
   const [failed, setFailed] = useState(false);
   const columns = wide ? 3 : medium ? 2 : 1;
@@ -235,9 +236,9 @@ function Profile({ user }: { user: User }) {
   return (
     <Page>
       <SeoHead title={tr('Mi cuenta')} noIndex />
-      <View style={styles.profile}>
-        <Avatar name={user.firstName} photo={user.photo} size={76} />
-        <View style={{ flex: 1, minWidth: 140 }}>
+      <View style={[styles.profile, narrow && { gap: 12 }]}>
+        <Avatar name={user.firstName} photo={user.photo} size={narrow ? 56 : 76} />
+        <View style={{ flex: 1, minWidth: 0 }}>
           <T variant="title">{[user.firstName, user.lastName].join(' ')}</T>
           <T color="soft">
             @{user.username} · {user.role === 'COMPANY' ? tr('Empresa: {name}', { name: user.companyName }) : tr('Viajero')}

@@ -12,17 +12,17 @@ Los README cuentan intenciones; el código dice la verdad. Antes de tocar nada, 
 
 | Área | Promesa en `README.md` / `AGENTS.md` | Estado real en código | Dónde mirar |
 | --- | --- | --- | --- |
-| Backend base | Java 25 + Spring Boot 4.1.2 | **Hecho y verificado** | [`backend/pom.xml`](../backend/pom.xml) |
+| Backend base | Java 25 + Spring Boot 4.1.4 | **Hecho y verificado** | [`backend/pom.xml`](../backend/pom.xml) |
 | Arquitectura Hexagonal | Pureza en `domain`, puertos y adaptadores | **Hecho** (`domain` 100 % Java puro; una fuga menor en `application`: `AccessDeniedException`) | [`HexagonalArchitectureTest.java`](../backend/src/test/java/com/sebas/globalest/HexagonalArchitectureTest.java) |
 | Usuarios y autenticación | Roles `TRAVELER`/`COMPANY`, JWT | **Hecho y endurecido** (Argon2id + `dummyHash`, cookie `HttpOnly` web, `SecureStore` móvil, familias anti-robo) | `backend/src/main/java/com/sebas/globalest/user/` |
 | Tours y PostGIS | Experiencias geolocalizadas, consultas espaciales | **Hecho** (radio, bbox, pines ligeros `/map`, hasta 20 paradas, fotos saneadas CDR `mini`/`media`) | `backend/src/main/java/com/sebas/globalest/tour/` |
 | Reservas | Módulo `booking` | **Hecho** (por salida concreta con zona horaria `Timeshape`, `FOR UPDATE OF o`, `Idempotency-Key`, cancelación 24 h antes) | `backend/src/main/java/com/sebas/globalest/booking/` |
-| Reseñas | No aparece en `README.md` | **Hecho** (nota 1–5, única por usuario/tour, auto-reseña bloqueada) | `backend/src/main/java/com/sebas/globalest/review/` |
-| Búsqueda de lugares | No aparece en `README.md` | **Hecho** (proxy backend hacia Nominatim con caché 30 d y turno 1,1 s en Redis) | `backend/src/main/java/com/sebas/globalest/place/` |
-| Frontend móvil y web | React Native + RN Web (sin guía de arranque) | **Hecho** (Expo 58, RN 0.88.2, Expo Router, MapLibre GL JS en `iframe`/`WebView`, modo oscuro inicial) | `frontend/src/` |
-| Observabilidad | No aparece en `README.md` | **Hecho** (Actuator + Prometheus + `redis-exporter` + Grafana en `127.0.0.1`) | [`docker-compose.yml`](../docker-compose.yml) |
-| Chat / WebSockets STOMP | `chat/` en `README.md` y `AGENTS.md` | **No existe todavía** (ni paquete ni dependencia en `pom.xml`) | Pendiente futuro |
-| Red social / feed de amigos | `README.md` (MVP 1.0) | **No existe todavía** (solo historial privado de tours vistos en Redis) | Pendiente futuro |
+| Reseñas | `review/` en `README.md` | **Hecho** (nota 1–5, única por usuario/tour, auto-reseña bloqueada) | `backend/src/main/java/com/sebas/globalest/review/` |
+| Búsqueda de lugares | `place/` en `README.md` | **Hecho** (proxy backend hacia Nominatim con caché 30 d y turno 1,1 s en Redis) | `backend/src/main/java/com/sebas/globalest/place/` |
+| Frontend móvil y web | React Native + RN Web | **Hecho** (Expo 58, RN 0.88.2, Expo Router, MapLibre GL JS en `iframe`/`WebView`, modo oscuro inicial) | `frontend/src/` |
+| Observabilidad | Prometheus y Grafana en `README.md` | **Hecho** (Actuator + Prometheus + `redis-exporter` + Grafana en `127.0.0.1`) | [`docker-compose.yml`](../docker-compose.yml) |
+| Chat / WebSockets STOMP | WebSockets en `AGENTS.md`; `README.md` dice que falta | **No existe todavía** (ni paquete ni dependencia en `pom.xml`) | Pendiente futuro |
+| Red social / feed de amigos | `AGENTS.md`; `README.md` dice que falta | **No existe todavía** (solo historial privado de tours vistos en Redis) | Pendiente futuro |
 
 ---
 
@@ -48,7 +48,7 @@ flowchart TB
         NOM["Nominatim OSM (busqueda de lugares, 1 req/s)"]
     end
 
-    subgraph Backend["Backend Spring Boot 4.1.2 (Java 25 + Virtual Threads)"]
+    subgraph Backend["Backend Spring Boot 4.1.4 (Java 25 + Virtual Threads)"]
         SEC["SecurityConfig + RateLimitFilter"]
         API["Controladores REST (/api/v1/...)"]
         TS["Timeshape (mapa zonas horarias ~200 MB)"]

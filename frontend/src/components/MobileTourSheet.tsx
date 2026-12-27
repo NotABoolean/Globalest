@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   FlatList,
   PanResponder,
@@ -35,6 +35,7 @@ import {
   clampSheetHeight,
   COLLAPSED_HEIGHT,
   FADE,
+  headerSwipeGoesNext,
   PEEK_HEIGHT,
   resolveNextSheetMode,
   SHEET_MODES,
@@ -69,7 +70,7 @@ export default function MobileTourSheet({
   topInset = 0,
   mode,
   onModeChange,
-  peekHeight = PEEK_HEIGHT,
+  peekHeight: wantedPeek = PEEK_HEIGHT,
   onPeekHeight,
   title,
   subtitle,
@@ -98,13 +99,17 @@ export default function MobileTourSheet({
   carouselContent?: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
-  const maxHeight = Math.max(containerHeight || 640, peekHeight + 120);
+  // Nunca más alto que la pantalla: con el móvil en horizontal, los botones quedaban fuera.
+  const maxHeight = containerHeight || 640;
+  const peekHeight = Math.min(wantedPeek, maxHeight - 40);
   const isFull = mode === SHEET_MODES.FULL;
 
   const heightValue = useSharedValue(targetHeightForMode(mode, maxHeight, peekHeight));
   const dragStartHeight = useRef(targetHeightForMode(mode, maxHeight, peekHeight));
   const latestRef = useRef({ mode, maxHeight, peekHeight, onModeChange, reducedMotion });
   const measured = useRef({ header: 0, content: 0 });
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const nextTour = useRef(() => {}); // lo rellena el feed
   const releaseVelocity = useRef(0); // el muelle sigue a la velocidad que llevaba el dedo
   const [panHandlers, setPanHandlers] = useState<GestureResponderHandlers>({});
 
@@ -147,6 +152,7 @@ export default function MobileTourSheet({
         heightValue.set(clampSheetHeight(dragStartHeight.current - g.dy, COLLAPSED_HEIGHT, currentMax));
       },
       onPanResponderRelease: (_, g) => {
+        if (headerSwipeGoesNext(dragStartHeight.current, latestRef.current.maxHeight, g.dy)) nextTour.current();
         const {
           mode: currentMode,
           maxHeight: currentMax,
@@ -222,7 +228,10 @@ export default function MobileTourSheet({
       <Animated.View style={[{ height: maxHeight - topInset }, keepBelowStatusBar]}>
         <View
           {...panHandlers}
-          onLayout={(e) => measure('header', e)}
+          onLayout={(e) => {
+            setHeaderHeight(Math.round(e.nativeEvent.layout.height));
+            measure('header', e);
+          }}
           style={[styles.dragArea, isWeb && styles.webDrag]}
         >
           <Pressable
@@ -292,8 +301,11 @@ export default function MobileTourSheet({
             {showList && <View onLayout={(e) => measure('content', e)}>{carouselContent}</View>}
             {showFeed && (
               // Encima de las tarjetas, que se quedan debajo hasta que la foto las tapa del todo.
-              <Animated.View style={[StyleSheet.absoluteFill, fadeIn]}>
+              // Sube por detrás de la cabecera: la foto llega hasta el borde de arriba.
+              <Animated.View style={[StyleSheet.absoluteFill, { top: -(headerHeight + topInset) }, fadeIn]}>
                 <TikTokTourFeed
+                  nextRef={nextTour}
+                  headerSpace={headerHeight + topInset}
                   tours={tours}
                   selectedId={selectedId}
                   onSelect={onSelect}
@@ -320,11 +332,15 @@ function snapTo(target: number, reducedMotion: boolean, velocity = 0) {
  * y se puede pasar con el dedo hacia arriba o abajo como en TikTok.
  */
 function TikTokTourFeed({
+  nextRef,
+  headerSpace,
   tours,
   selectedId,
   onSelect,
   onShowOnMap,
 }: {
+  nextRef: RefObject<() => void>;
+  headerSpace: number;
   tours: readonly SheetTour[];
   selectedId?: string | null;
   onSelect: (id: string) => void;
@@ -333,18 +349,32 @@ function TikTokTourFeed({
   const [feedHeight, setFeedHeight] = useState(0);
   // Se abre por el tour elegido. Lo coloca la propia lista: moverla a mano fallaba si aún no lo había dibujado.
   const [firstIndex] = useState(() => Math.max(0, tours.findIndex((t) => t.id === selectedId)));
+  const reducedMotion = useReducedMotion();
+  const list = useRef<ComponentRef<typeof FlatList<SheetTour>>>(null);
+  const indexRef = useRef(firstIndex);
   const shownRef = useRef(tours[firstIndex]?.id);
   const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(settleRef.current), []);
 
+  useEffect(() => {
+    nextRef.current = () => {
+      const next = Math.min(tours.length - 1, indexRef.current + 1);
+      list.current?.scrollToOffset({ offset: next * feedHeight, animated: !reducedMotion });
+    };
+    return () => {
+      nextRef.current = () => {};
+    };
+  }, [nextRef, tours.length, feedHeight, reducedMotion]);
+
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     if (feedHeight <= 0) return;
     const { y } = event.nativeEvent.contentOffset;
+    const index = Math.max(0, Math.min(tours.length - 1, Math.round(y / feedHeight)));
+    indexRef.current = index;
     clearTimeout(settleRef.current);
     // La web no emite momentumScrollEnd con fiabilidad; esperamos a que el scroll se detenga.
     settleRef.current = setTimeout(() => {
-      const index = Math.max(0, Math.min(tours.length - 1, Math.round(y / feedHeight)));
       const tour = tours[index];
       if (!tour || shownRef.current === tour.id) return;
       shownRef.current = tour.id;
@@ -362,6 +392,7 @@ function TikTokTourFeed({
     >
       {feedHeight > 0 && (
         <FlatList
+          ref={list}
           data={tours}
           initialScrollIndex={firstIndex}
           keyExtractor={(tour) => tour.id}
@@ -382,6 +413,7 @@ function TikTokTourFeed({
               index={index}
               total={tours.length}
               height={feedHeight}
+              headerSpace={headerSpace}
               onShowOnMap={() => onShowOnMap(item.id)}
             />
           )}
@@ -422,31 +454,61 @@ function useMorePhotos(tour: SheetTour): string[] {
     .filter((u): u is string => Boolean(u));
 }
 
+/** Oscurece la foto detrás de un texto. "stops": la opacidad arriba, a un 30 % y abajo. */
+function Shade({ id, stops }: { id: string; stops: [number, number, number] }) {
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      style={StyleSheet.absoluteFill}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      pointerEvents="none"
+      aria-hidden
+    >
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          {stops.map((opacity, i) => (
+            <Stop key={i} offset={[0, 0.3, 1][i]} stopColor="#000000" stopOpacity={opacity} />
+          ))}
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100" height="100" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
 function TourReelItem({
   tour,
   index,
   total,
   height,
+  headerSpace,
   onShowOnMap,
 }: {
   tour: SheetTour;
   index: number;
   total: number;
   height: number;
+  headerSpace: number; // lo que tapa la cabecera del panel
   onShowOnMap: () => void;
 }) {
   const { width } = useLayout();
+  const room = height - headerSpace;
+  const short = room < 300; // móvil en horizontal: solo lo imprescindible
+  const tight = room < 460; // móvil pequeño
   const more = useMorePhotos(tour);
   const [photo, setPhoto] = useState(0); // la foto que se ve
   const firstCategory = tour.categories?.[0];
   const meta = [tourFacts(tour), tour.authorUsername && `@${tour.authorUsername}`].filter(Boolean).join(' · ');
 
   return (
-    <View style={[styles.reelItem, { height }]}>
+    <View style={[styles.reelItem, isWeb && styles.webSnap, { height }]}>
+      {/* Sin scrollEnabled={false} aunque haya una sola foto: en la web pone touch-action: none y bloquea
+          también el gesto vertical, el de pasar de tour. */}
       <ScrollView
         horizontal
         pagingEnabled
-        scrollEnabled={more.length > 0}
         bounces={false}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
@@ -466,49 +528,33 @@ function TourReelItem({
         ))}
       </ScrollView>
 
-      <Svg
-        width="100%"
-        height="100%"
-        style={StyleSheet.absoluteFill}
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        pointerEvents="none"
-        aria-hidden
-      >
-        <Defs>
-          <LinearGradient id={`reel-top-${tour.id}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#000000" stopOpacity="0.58" />
-            <Stop offset="1" stopColor="#000000" stopOpacity="0" />
-          </LinearGradient>
-          <LinearGradient id={`reel-bottom-${tour.id}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#000000" stopOpacity="0" />
-            <Stop offset="0.45" stopColor="#000000" stopOpacity="0.52" />
-            <Stop offset="1" stopColor="#000000" stopOpacity="0.88" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100" height="24" fill={`url(#reel-top-${tour.id})`} />
-        <Rect x="0" y="42" width="100" height="58" fill={`url(#reel-bottom-${tour.id})`} />
-      </Svg>
-
-      {/* Los textos dejan pasar el dedo: así se puede deslizar la foto también desde encima de ellos. */}
-      <View style={styles.reelTop} pointerEvents="none">
-        <View style={styles.reelTopLeft}>
-          {tour.promoted ? (
-            <View style={styles.badge}>
-              <T variant="small" style={styles.badgeText}>{tr('Promocionado')}</T>
-            </View>
-          ) : firstCategory ? (
-            <View style={styles.badgeDark}>
-              <T variant="small" style={styles.badgeDarkText}>{categoryName(firstCategory)}</T>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.counterPill}>
-          <T variant="small" style={styles.counterText}>{`${index + 1} / ${total}`}</T>
-        </View>
+      <View style={[styles.shadeTop, { height: headerSpace + 56 }]} pointerEvents="none">
+        <Shade id={`reel-top-${tour.id}`} stops={[0.72, 0.56, 0]} />
       </View>
 
-      <View style={styles.reelBottom} pointerEvents="box-none">
+      {/* Los textos dejan pasar el dedo: así se puede deslizar la foto también desde encima de ellos. */}
+      {!short && (
+        <View style={[styles.reelTop, { top: headerSpace + 6 }]} pointerEvents="none">
+          <View style={styles.reelTopLeft}>
+            {tour.promoted ? (
+              <View style={styles.badge}>
+                <T variant="small" style={styles.badgeText}>{tr('Promocionado')}</T>
+              </View>
+            ) : firstCategory ? (
+              <View style={styles.badgeDark}>
+                <T variant="small" style={styles.badgeDarkText}>{categoryName(firstCategory)}</T>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.counterPill}>
+            <T variant="small" style={styles.counterText}>{`${index + 1} / ${total}`}</T>
+          </View>
+        </View>
+      )}
+
+      <View style={[styles.reelBottom, short && styles.reelBottomShort]} pointerEvents="box-none">
+        {/* El oscurecido mide lo que el texto: así se lee igual en una pantalla baja que en una alta. */}
+        <Shade id={`reel-bottom-${tour.id}`} stops={[0, 0.66, 0.9]} />
         <View style={styles.reelInfo} pointerEvents="none">
           {more.length > 0 && (
             <View role="img" accessibilityLabel={tr('Foto {n} de {name}', { n: photo + 1, name: more.length + 1 })} style={styles.dots}>
@@ -517,10 +563,10 @@ function TourReelItem({
               ))}
             </View>
           )}
-          <T variant="title" numberOfLines={3} style={styles.reelTitle}>{tour.name}</T>
+          <T variant="title" numberOfLines={short ? 1 : 3} style={[styles.reelTitle, tight && styles.reelTitleTight]}>{tour.name}</T>
           {!!meta && <T variant="small" numberOfLines={1} style={styles.reelMeta}>{meta}</T>}
           {!!tour.description && (
-            <T variant="body" numberOfLines={3} style={styles.reelDesc}>{tour.description}</T>
+            <T variant="body" numberOfLines={short ? 1 : tight ? 2 : 3} style={styles.reelDesc}>{tour.description}</T>
           )}
         </View>
 
@@ -550,7 +596,7 @@ function TourReelItem({
           </View>
         </View>
 
-        {index === 0 && total > 1 && (
+        {index === 0 && total > 1 && !tight && (
           <View style={styles.swipeHint} pointerEvents="none">
             <Feather name="chevrons-up" size={16} color="rgba(255,255,255,0.78)" aria-hidden />
             <T variant="small" style={styles.swipeHintText}>{tr('Desliza para ver el siguiente tour')}</T>
@@ -573,6 +619,7 @@ const styles = StyleSheet.create({
   },
   night: { backgroundColor: colors.night },
   dragArea: {
+    zIndex: 1, // la foto pasa por detrás
     paddingHorizontal: 16,
     paddingBottom: 6,
   },
@@ -636,14 +683,23 @@ const styles = StyleSheet.create({
     width: '100%',
     overflow: 'hidden',
     backgroundColor: colors.night,
-    justifyContent: 'space-between',
+  },
+  // En la web, un gesto rápido se saltaba varios tours: así se para en cada uno.
+  webSnap: { scrollSnapAlign: 'start', scrollSnapStop: 'always' } as ViewStyle,
+  shadeTop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
   },
   reelTop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 14,
+    paddingHorizontal: 16,
   },
   reelTopLeft: {
     flexDirection: 'row',
@@ -689,11 +745,22 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   reelBottom: {
-    paddingHorizontal: 20,
-    paddingBottom: 22,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 72,
+    paddingBottom: 16,
     gap: 14,
   },
+  reelBottomShort: {
+    paddingTop: 40,
+    paddingBottom: 12,
+    gap: 8,
+  },
   reelInfo: {
+    maxWidth: 560,
     gap: 6,
   },
   dots: {
@@ -715,6 +782,10 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 32,
     color: colors.white,
+  },
+  reelTitleTight: {
+    fontSize: 22,
+    lineHeight: 27,
   },
   reelMeta: {
     fontFamily: fonts.medium,

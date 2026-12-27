@@ -154,6 +154,11 @@ describe('demoApi (modo demo estático)', () => {
     const occs = await getOccurrences(created.id);
     expect(occs.length).toBeGreaterThanOrEqual(2);
 
+    await expect(
+      addOccurrence(created.id, { date: '2027-05-10', startTime: '10:30:00', endTime: '12:15:00', capacity: 8 }),
+    ).rejects.toMatchObject({ status: 409, code: 'DUPLICATE_OCCURRENCE' });
+    expect(await getOccurrences(created.id)).toHaveLength(occs.length);
+
     await createReview(created.id, { rating: 4, comment: 'Muy bien.' });
     await createReview(created.id, { rating: 5, comment: 'Genial.' });
     const summary = await getReviews(created.id);

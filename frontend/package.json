@@ -36,7 +36,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "demo:build": "node scripts/publish-demo.js --build-only",
+    "demo:publish": "node scripts/publish-demo.js"
   },
   "private": true,
   "devDependencies": {

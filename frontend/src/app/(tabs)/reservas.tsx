@@ -11,7 +11,7 @@ import { formatPrice, plural } from '../../format';
 import { tr } from '../../i18n';
 import SeoHead from '../../seo/SeoHead';
 import { useSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { colors, radius, useLayout } from '../../theme';
 import { useToast } from '../../toast';
 import { dayText, hoursText } from '../../tour/departures';
 import { recallTour, rememberTours } from '../../tourCache';
@@ -108,6 +108,7 @@ function BookingRow({
   index: number;
   onChange: () => Promise<void>;
 }) {
+  const { width } = useLayout();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -140,7 +141,7 @@ function BookingRow({
         onPress={() => openTour(booking.tourId)}
         accessibilityLabel={booking.tourRemoved ? name : tr('Abrir {name}', { name })}
       >
-        <TourCover tour={tour ?? {}} photoSize="mini" style={styles.cover} />
+        <TourCover tour={tour ?? {}} photoSize="mini" style={[styles.cover, width < 360 && styles.coverSmall]} />
       </Pressable>
       <View style={styles.info}>
         <T variant="strong" numberOfLines={2}>{name}</T>
@@ -183,6 +184,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   cover: { width: 112, height: 112, borderRadius: radius.md },
+  coverSmall: { width: 80, height: 80 }, // si no, «Cancelar reserva» se sale de la tarjeta
   info: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
 });

@@ -35,6 +35,7 @@ build/
 ### Personal ###
 .env
 .env.prod
+backups/
 .expo/
 *.sql
 Globalest/debug

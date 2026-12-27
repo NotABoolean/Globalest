@@ -1,6 +1,8 @@
 package com.sebas.globalest.tour.infrastructure.adapter.out.persistence;
 
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.shared.infrastructure.persistence.ConstraintViolationTranslator;
+import com.sebas.globalest.tour.domain.exception.DuplicateOccurrenceException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
@@ -21,6 +23,7 @@ import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repositor
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourRepository;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourStopRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +51,8 @@ import java.util.UUID;
  */
 @Repository
 public class TourPostgresAdapter implements TourRepository {
+
+    private static final String UK_OCCURRENCES_TOUR_DATE_START = "uk_tour_occurrences_tour_date_start";
 
     /**
      * Busca tours a menos de X metros. "geography" hace que PostGIS mida metros reales sobre la
@@ -322,10 +327,14 @@ public class TourPostgresAdapter implements TourRepository {
     @Transactional
     public TourOccurrence saveOccurrence(TourOccurrence occurrence) {
         Objects.requireNonNull(occurrence, "El horario del tour no puede ser nulo.");
-        TourOccurrenceJpaEntity saved = occurrenceRepository.saveAndFlush(
-                TourOccurrenceJpaEntity.fromDomain(occurrence)
-        );
-        return saved.toDomain();
+        try {
+            return occurrenceRepository.saveAndFlush(TourOccurrenceJpaEntity.fromDomain(occurrence)).toDomain();
+        } catch (DataIntegrityViolationException ex) {
+            // Lo decide PostgreSQL y no una consulta previa: con dos clics a la vez, las dos verían el hueco libre.
+            throw ConstraintViolationTranslator.translate(
+                    ex, Map.of(UK_OCCURRENCES_TOUR_DATE_START, DuplicateOccurrenceException::new)
+            );
+        }
     }
 
     @Override

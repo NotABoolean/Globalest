@@ -399,6 +399,7 @@ const ca: Record<string, string> = {
   PLACE_SEARCH_UNAVAILABLE: 'La cerca de llocs no està disponible ara mateix.',
   TOUR_NOT_FOUND: 'Aquest tour no existeix.',
   OCCURRENCE_NOT_FOUND: 'Aquesta data no existeix.',
+  DUPLICATE_OCCURRENCE: 'Aquest tour ja té una sortida aquell dia a aquella hora.',
   BOOKING_NOT_FOUND: 'Aquesta reserva no existeix.',
   DEPARTURE_ALREADY_STARTED: 'Aquesta sortida ja ha començat.',
   INSUFFICIENT_CAPACITY: 'No queden prou places.',

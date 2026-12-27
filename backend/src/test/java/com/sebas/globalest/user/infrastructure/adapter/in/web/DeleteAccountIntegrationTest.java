@@ -73,12 +73,12 @@ class DeleteAccountIntegrationTest {
         String booked = createTour(authorToken, "Tour con reservas", tourPhoto, sharedPhoto);
         String empty = createTour(authorToken, "Tour vacio");
         String others = createTour(traveler, "Tour ajeno", sharedPhoto);
-        String upcoming = createDeparture(authorToken, booked);
         String past = createDeparture(authorToken, booked);
-        assertThat(book(traveler, upcoming).statusCode()).isEqualTo(201);
         assertThat(book(traveler, past).statusCode()).isEqualTo(201);
         jdbc.update("UPDATE tour_occurrences SET occurrence_date = ? WHERE id = ?",
                 LocalDate.now().minusDays(5), UUID.fromString(past));
+        String upcoming = createDeparture(authorToken, booked);
+        assertThat(book(traveler, upcoming).statusCode()).isEqualTo(201);
 
         // Con la contraseña mal, o sin sesión, no pasa nada.
         assertThat(deleteAccount(null, PASSWORD).statusCode()).isEqualTo(401);

@@ -2,6 +2,7 @@ import {
   clampSheetHeight,
   COLLAPSED_HEIGHT,
   FADE,
+  headerSwipeGoesNext,
   PEEK_HEIGHT,
   resolveNextSheetMode,
   SHEET_MODES,
@@ -156,6 +157,13 @@ describe('MobileTourSheet snap logic', () => {
     expect(at(max - 5)).toBe('high');
     expect(at(max - 4)).toBe('full');
     expect(at(max + 6)).toBe('full');
+  });
+
+  test('deslizar la cabecera hacia arriba solo pasa de tour a pantalla completa', () => {
+    expect(headerSwipeGoesNext(700, 700, -60)).toBe(true);
+    expect(headerSwipeGoesNext(700, 700, 60)).toBe(false); // hacia abajo cierra el panel
+    expect(headerSwipeGoesNext(700, 700, -10)).toBe(false); // un roce no cuenta
+    expect(headerSwipeGoesNext(208, 700, -60)).toBe(false); // desde la lista, sube el panel
   });
 
   test('targetHeightForMode devuelve la altura de cada modo y respeta peekHeight', () => {
