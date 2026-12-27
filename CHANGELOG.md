@@ -3,7 +3,7 @@
 ## 2026-12-27 — El frontend pasa a TypeScript estricto
 
 - **Archivos:** todo `frontend/src/` (de `.js` a `.ts` y `.tsx`), `tsconfig.json`, `package.json`, `.github/workflows/ci.yml`
-- **Por qué:** Expo lo admite de serie, y el compilador avisa de fallos que antes solo se veían usando la aplicación. `npm run typecheck` se ejecuta también en CI.
+- **Por qué:** Expo lo admite de serie, y el compilador avisa de fallos que antes solo se veían usando la aplicación. `npm run typecheck` se ejecuta también en CI. Un `.js` nuevo en `src/` hace fallar el lint, porque TypeScript no lo revisaría.
 - **Fallos que salieron al migrar:** «Mis reservas» se rompía con una reserva antigua sin salida. Al cerrar sesión en una pestaña, otra podía seguir creyendo que estaba abierta. `Field` ignoraba el `onFocus` y el `onBlur` que recibía.
 - **Lo que se paga:** los tipos de `api.ts` se escriben a mano a partir de los DTO de Java. Si un DTO cambia y nadie toca `api.ts`, el compilador no se entera.
 - **Fuera de momento:** los tests y `functions/_middleware.js` siguen en JavaScript. Pasarlos pide otra dependencia y hoy no arregla nada.

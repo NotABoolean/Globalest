@@ -6,6 +6,14 @@ module.exports = defineConfig([
   expoConfig,
   { ignores: ['dist/*', '.expo/*'] },
   {
+    // TypeScript no revisa los .js, así que uno nuevo se colaría sin tipos y sin que nadie avisara.
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': ['error', { selector: 'Program', message: 'En src/ el código va en .ts o .tsx.' }],
+    },
+  },
+  {
     // Jest pone estas funciones a disposición de las pruebas sin tener que importarlas.
     files: ['**/__tests__/**'],
     languageOptions: {
