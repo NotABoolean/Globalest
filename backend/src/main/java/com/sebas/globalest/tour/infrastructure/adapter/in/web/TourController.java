@@ -11,6 +11,7 @@ import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.in.CancelDepartureUseCase;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.DeleteTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
@@ -18,6 +19,7 @@ import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
 import com.sebas.globalest.tour.domain.port.in.ManageTourOccurrencesUseCase;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.CreateOccurrenceRequestDto;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.ForceMajeureRequestDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.NearbyTourResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.OccurrenceResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourMapResponseDto;
@@ -66,6 +68,7 @@ public class TourController {
     private final GetTourHistoryUseCase getTourHistoryUseCase;
     private final ManageTourOccurrencesUseCase manageTourOccurrencesUseCase;
     private final DeleteTourUseCase deleteTourUseCase;
+    private final CancelDepartureUseCase cancelDepartureUseCase;
 
     public TourController(
             CreateTourUseCase createTourUseCase,
@@ -73,7 +76,8 @@ public class TourController {
             FindToursByRegionUseCase findToursByRegionUseCase,
             GetTourHistoryUseCase getTourHistoryUseCase,
             ManageTourOccurrencesUseCase manageTourOccurrencesUseCase,
-            DeleteTourUseCase deleteTourUseCase
+            DeleteTourUseCase deleteTourUseCase,
+            CancelDepartureUseCase cancelDepartureUseCase
     ) {
         this.createTourUseCase = createTourUseCase;
         this.getTourDetailUseCase = getTourDetailUseCase;
@@ -81,6 +85,7 @@ public class TourController {
         this.getTourHistoryUseCase = getTourHistoryUseCase;
         this.manageTourOccurrencesUseCase = manageTourOccurrencesUseCase;
         this.deleteTourUseCase = deleteTourUseCase;
+        this.cancelDepartureUseCase = cancelDepartureUseCase;
     }
 
     /**
@@ -298,6 +303,21 @@ public class TourController {
         return ResponseEntity
                 .created(URI.create("/api/v1/tours/" + id + "/occurrences"))
                 .body(OccurrenceResponseDto.from(new TourOccurrenceAvailability(created, 0)));
+    }
+
+    /**
+     * Cancela una salida y sus reservas. Con menos de 7 días y plazas reservadas hay que alegar causa mayor.
+     */
+    // cancelOccurrence, se nutre de Jwt, ForceMajeureRequestDto y CancelDepartureUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (POST /api/v1/tours/{id}/occurrences/{occurrenceId}/cancel)
+    @PostMapping("/{id}/occurrences/{occurrenceId}/cancel")
+    public ResponseEntity<Void> cancelOccurrence(
+            @PathVariable UUID id,
+            @PathVariable UUID occurrenceId,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) ForceMajeureRequestDto request
+    ) {
+        cancelDepartureUseCase.cancel(id, occurrenceId, extractUserId(jwt), ForceMajeureRequestDto.toDomain(request));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/occurrences")

@@ -12,7 +12,9 @@ import com.sebas.globalest.place.domain.exception.PlaceNotFoundException;
 import com.sebas.globalest.place.domain.exception.PlaceSearchUnavailableException;
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.review.domain.exception.SelfReviewNotAllowedException;
+import com.sebas.globalest.tour.domain.exception.DepartureInProgressException;
 import com.sebas.globalest.tour.domain.exception.DuplicateOccurrenceException;
+import com.sebas.globalest.tour.domain.exception.ForceMajeureRequiredException;
 import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourOwnershipRequiredException;
@@ -164,6 +166,16 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     @ExceptionHandler(DuplicateOccurrenceException.class)
     public ProblemDetail handleDuplicateOccurrence(DuplicateOccurrenceException ex) {
         return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DUPLICATE_OCCURRENCE");
+    }
+
+    @ExceptionHandler(ForceMajeureRequiredException.class)
+    public ProblemDetail handleForceMajeureRequired(ForceMajeureRequiredException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "FORCE_MAJEURE_REQUIRED");
+    }
+
+    @ExceptionHandler(DepartureInProgressException.class)
+    public ProblemDetail handleDepartureInProgress(DepartureInProgressException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DEPARTURE_IN_PROGRESS");
     }
 
     @ExceptionHandler(DuplicateReviewException.class)

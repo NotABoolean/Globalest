@@ -4,6 +4,8 @@ import com.sebas.globalest.shared.domain.UuidV7;
 import com.sebas.globalest.shared.infrastructure.persistence.ConstraintViolationTranslator;
 import com.sebas.globalest.tour.domain.exception.DuplicateOccurrenceException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
+import com.sebas.globalest.tour.domain.model.ForceMajeure;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
@@ -340,9 +342,28 @@ public class TourPostgresAdapter implements TourRepository {
     @Override
     public List<TourOccurrence> findOccurrencesByTourId(UUID tourId) {
         Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
-        return occurrenceRepository.findByTourIdOrderByDateAscStartTimeAsc(tourId).stream()
+        return occurrenceRepository.findByTourIdAndCancelledAtIsNullOrderByDateAscStartTimeAsc(tourId).stream()
                 .map(TourOccurrenceJpaEntity::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Optional<TourOccurrence> lockOccurrence(UUID tourId, UUID occurrenceId) {
+        return occurrenceRepository.findByIdAndTourIdAndCancelledAtIsNull(occurrenceId, tourId)
+                .map(TourOccurrenceJpaEntity::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public void cancelOccurrences(
+            Collection<UUID> occurrenceIds,
+            CancellationReason reason,
+            ForceMajeure forceMajeure,
+            Instant now
+    ) {
+        List<TourOccurrenceJpaEntity> departures = occurrenceRepository.findAllById(occurrenceIds);
+        departures.forEach(departure -> departure.cancel(reason, forceMajeure, now));
+        occurrenceRepository.saveAllAndFlush(departures);
     }
 
     @Override

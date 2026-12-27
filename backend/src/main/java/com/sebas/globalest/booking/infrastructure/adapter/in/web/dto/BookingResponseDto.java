@@ -3,9 +3,8 @@ package com.sebas.globalest.booking.infrastructure.adapter.in.web.dto;
 import com.sebas.globalest.booking.domain.model.BookedTour;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.BookingStatus;
-import com.sebas.globalest.booking.domain.model.Departure;
-
 import com.sebas.globalest.booking.domain.model.Cancellation;
+import com.sebas.globalest.booking.domain.model.Departure;
 import com.sebas.globalest.tour.domain.model.CancellationCategory;
 
 import java.math.BigDecimal;
