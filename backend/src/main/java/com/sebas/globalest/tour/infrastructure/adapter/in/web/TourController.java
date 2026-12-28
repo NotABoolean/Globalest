@@ -11,13 +11,15 @@ import com.sebas.globalest.tour.domain.model.TourOccurrenceAvailability;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourWithDistance;
 import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.in.CancelDepartureUseCase;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
-import com.sebas.globalest.tour.domain.port.in.DeleteTourUseCase;
+import com.sebas.globalest.tour.domain.port.in.WithdrawTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
 import com.sebas.globalest.tour.domain.port.in.ManageTourOccurrencesUseCase;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.CreateOccurrenceRequestDto;
+import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.ForceMajeureRequestDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.NearbyTourResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.OccurrenceResponseDto;
 import com.sebas.globalest.tour.infrastructure.adapter.in.web.dto.TourMapResponseDto;
@@ -31,7 +33,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -65,7 +66,8 @@ public class TourController {
     private final FindToursByRegionUseCase findToursByRegionUseCase;
     private final GetTourHistoryUseCase getTourHistoryUseCase;
     private final ManageTourOccurrencesUseCase manageTourOccurrencesUseCase;
-    private final DeleteTourUseCase deleteTourUseCase;
+    private final WithdrawTourUseCase withdrawTourUseCase;
+    private final CancelDepartureUseCase cancelDepartureUseCase;
 
     public TourController(
             CreateTourUseCase createTourUseCase,
@@ -73,14 +75,16 @@ public class TourController {
             FindToursByRegionUseCase findToursByRegionUseCase,
             GetTourHistoryUseCase getTourHistoryUseCase,
             ManageTourOccurrencesUseCase manageTourOccurrencesUseCase,
-            DeleteTourUseCase deleteTourUseCase
+            WithdrawTourUseCase withdrawTourUseCase,
+            CancelDepartureUseCase cancelDepartureUseCase
     ) {
         this.createTourUseCase = createTourUseCase;
         this.getTourDetailUseCase = getTourDetailUseCase;
         this.findToursByRegionUseCase = findToursByRegionUseCase;
         this.getTourHistoryUseCase = getTourHistoryUseCase;
         this.manageTourOccurrencesUseCase = manageTourOccurrencesUseCase;
-        this.deleteTourUseCase = deleteTourUseCase;
+        this.withdrawTourUseCase = withdrawTourUseCase;
+        this.cancelDepartureUseCase = cancelDepartureUseCase;
     }
 
     /**
@@ -268,12 +272,17 @@ public class TourController {
     }
 
     /**
-     * Elimina un tour y cancela sus reservas próximas. Solo puede hacerlo su autor.
+     * Retira un tour y cancela sus reservas próximas. Solo puede hacerlo su autor. Si alguien sale en menos de 7
+     * días hay que alegar causa mayor.
      */
-    // delete, se nutre de Jwt y DeleteTourUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (DELETE /api/v1/tours/{id})
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        deleteTourUseCase.delete(id, extractUserId(jwt));
+    // withdraw, se nutre de Jwt, ForceMajeureRequestDto y WithdrawTourUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (POST /api/v1/tours/{id}/withdraw)
+    @PostMapping("/{id}/withdraw")
+    public ResponseEntity<Void> withdraw(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) ForceMajeureRequestDto request
+    ) {
+        withdrawTourUseCase.withdraw(id, extractUserId(jwt), ForceMajeureRequestDto.toDomain(request));
         return ResponseEntity.noContent().build();
     }
 
@@ -298,6 +307,21 @@ public class TourController {
         return ResponseEntity
                 .created(URI.create("/api/v1/tours/" + id + "/occurrences"))
                 .body(OccurrenceResponseDto.from(new TourOccurrenceAvailability(created, 0)));
+    }
+
+    /**
+     * Cancela una salida y sus reservas. Con menos de 7 días y plazas reservadas hay que alegar causa mayor.
+     */
+    // cancelOccurrence, se nutre de Jwt, ForceMajeureRequestDto y CancelDepartureUseCase para enviar (ResponseEntity<Void>) a -> Clientes HTTP / Frontend (POST /api/v1/tours/{id}/occurrences/{occurrenceId}/cancel)
+    @PostMapping("/{id}/occurrences/{occurrenceId}/cancel")
+    public ResponseEntity<Void> cancelOccurrence(
+            @PathVariable UUID id,
+            @PathVariable UUID occurrenceId,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) ForceMajeureRequestDto request
+    ) {
+        cancelDepartureUseCase.cancel(id, occurrenceId, extractUserId(jwt), ForceMajeureRequestDto.toDomain(request));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/occurrences")

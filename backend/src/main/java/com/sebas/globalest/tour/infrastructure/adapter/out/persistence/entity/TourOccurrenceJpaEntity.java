@@ -1,11 +1,17 @@
 package com.sebas.globalest.tour.infrastructure.adapter.out.persistence.entity;
 
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
+import com.sebas.globalest.tour.domain.model.ForceMajeure;
 import com.sebas.globalest.tour.domain.model.TourOccurrence;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -44,6 +50,21 @@ public class TourOccurrenceJpaEntity {
     @Column(name = "time_zone", nullable = false, length = 64)
     private String timeZone;
 
+    // Es null mientras la salida sigue en pie. Los otros tres solo se escriben: nada los lee todavía.
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_reason", length = 32)
+    private CancellationReason cancelReason;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_category", length = 16)
+    private CancellationCategory cancelCategory;
+
+    @Column(name = "cancel_note", length = ForceMajeure.MAX_NOTE_LENGTH)
+    private String cancelNote;
+
     protected TourOccurrenceJpaEntity() {
     }
 
@@ -79,6 +100,13 @@ public class TourOccurrenceJpaEntity {
 
     public TourOccurrence toDomain() {
         return new TourOccurrence(id, tourId, date, startTime, endTime, capacity, ZoneId.of(timeZone));
+    }
+
+    public void cancel(CancellationReason reason, ForceMajeure forceMajeure, Instant now) {
+        this.cancelledAt = now;
+        this.cancelReason = reason;
+        this.cancelCategory = forceMajeure == null ? null : forceMajeure.category();
+        this.cancelNote = forceMajeure == null ? null : forceMajeure.note();
     }
 
     public UUID getId() {

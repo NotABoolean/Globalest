@@ -302,7 +302,7 @@ function TourPage({
                 onChange={setReviews}
               />
             )}
-            {isAuthor && <DeleteTour tour={tour} dates={dates} onAsk={() => scroll.current?.scrollToEnd({ animated: true })} />}
+            {isAuthor && <DeleteTour tour={tour} dates={dates} onStale={retryDates} onAsk={() => scroll.current?.scrollToEnd({ animated: true })} />}
           </Animated.View>
 
           {wide && (

@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { router } from 'expo-router';
 import { createRoot } from 'test-renderer';
-import { deleteTour } from '../api';
+import { withdrawTour } from '../api';
 import { lang, setLanguage } from '../i18n';
 import { toStopsPayload } from '../publish/RouteEditor';
 import DeleteTour from '../tour/DeleteTour';
@@ -22,7 +22,7 @@ jest.mock('react-native-reanimated', () => {
 });
 jest.mock('@expo/vector-icons/Feather', () => () => null);
 jest.mock('../map/MapView', () => ({ __esModule: true, default: () => null }));
-jest.mock('../api', () => ({ deleteTour: jest.fn(async () => null), findPlace: jest.fn() }));
+jest.mock('../api', () => ({ withdrawTour: jest.fn(async () => null), findPlace: jest.fn() }));
 jest.mock('../toast', () => ({ useToast: () => mockToast }));
 jest.mock('../tourCache', () => ({ invalidateTour: jest.fn(), toursChanged: jest.fn() }));
 jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
@@ -120,8 +120,8 @@ describe('DeleteTour', () => {
         tour: { id: 'tour-42' },
         dates: [
           { startsAt: '2027-05-30T08:00:00Z', capacity: 10, availableSeats: 2 }, // pasada: 8 no cuentan
-          { startsAt: '2027-06-02T08:00:00Z', capacity: 10, availableSeats: 7 }, // 3
-          { startsAt: '2027-06-03T08:00:00Z', capacity: 5, availableSeats: 4 },  // 1
+          { startsAt: '2027-06-12T08:00:00Z', capacity: 10, availableSeats: 7 }, // 3
+          { startsAt: '2027-06-13T08:00:00Z', capacity: 5, availableSeats: 4 },  // 1
         ],
       }),
     );
@@ -148,9 +148,38 @@ describe('DeleteTour', () => {
       btn.props.onResponderRelease?.(event);
     });
 
-    expect(deleteTour).toHaveBeenCalledWith('tour-42');
+    expect(withdrawTour).toHaveBeenCalledWith('tour-42', undefined);
     expect(invalidateTour).toHaveBeenCalledWith('tour-42');
     expect(toursChanged).toHaveBeenCalledTimes(1);
     expect(router.dismissTo).toHaveBeenCalledWith('/cuenta');
+  });
+
+  test('si alguien reserva mientras tanto, vuelve a pedir las fechas', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-06-01T08:00:00Z'));
+    withdrawTour.mockRejectedValueOnce(Object.assign(new Error('No'), { status: 409, code: 'FORCE_MAJEURE_REQUIRED' }));
+    const onStale = jest.fn();
+    const screen = render(React.createElement(DeleteTour, { tour: { id: 'tour-42' }, dates: [], onStale }));
+    press(findButton(screen, 'Eliminar tour'));
+    await act(async () => press(findButton(screen, 'Sí, eliminar')));
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(collectText(screen)).toContain('Solo se puede cancelar por causa mayor');
+  });
+
+  test('con reservas esta semana pide causa mayor antes de dejar seguir', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-06-01T08:00:00Z'));
+    const screen = render(
+      React.createElement(DeleteTour, {
+        tour: { id: 'tour-42' },
+        dates: [{ startsAt: '2027-06-03T08:00:00Z', capacity: 10, availableSeats: 7 }],
+      }),
+    );
+    press(findButton(screen, 'Eliminar tour'));
+    expect(collectText(screen)).toContain('Solo se puede cancelar por causa mayor');
+    await act(async () => press(findButton(screen, 'Sí, eliminar')));
+    expect(withdrawTour).not.toHaveBeenCalled();
+
+    press(findButton(screen, 'Mal tiempo'));
+    await act(async () => press(findButton(screen, 'Sí, eliminar')));
+    expect(withdrawTour).toHaveBeenCalledWith('tour-42', { category: 'WEATHER' });
   });
 });

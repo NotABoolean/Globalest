@@ -4,5 +4,5 @@
   X-Frame-Options: SAMEORIGIN
   Permissions-Policy: camera=(), microphone=(), geolocation=(self)
 
-/_expo/static/*
-  Cache-Control: public, max-age=31536000, immutable
+# Sin caché larga en /_expo/static: si falta un archivo, Pages responde con index.html, y el navegador
+# lo guardaría un año como si fuera el código. Pages ya pregunta si ha cambiado antes de reutilizarlo.

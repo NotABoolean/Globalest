@@ -1,47 +1,104 @@
 # Pruebas de carga de Globalest (k6)
 
-Esta carpeta contiene una suite reproducible con [Grafana k6](https://k6.io/) para medir el techo real de una instancia de Globalest (RPS sostenidos, latencia `p50/p95/p99`, errores y saturación del pool HikariCP / JVM).
+Suite reproducible con [Grafana k6](https://k6.io/) para saber cuánto aguanta una instancia de Globalest: peticiones por segundo, latencia (`p95`/`p99`), errores y qué recurso se agota primero.
 
-## Requisitos
+## Preparación
 
-1. Infraestructura y backend en marcha (`.\dev.cmd all`).
-2. `k6` instalado (`winget install GrafanaLabs.k6` en Windows, o `brew install k6` en macOS).
-3. Base de datos poblada con un volumen realista de tours/paradas para que los índices GIST de PostGIS trabajen bajo condiciones cercanas a producción.
+1. **k6:** `winget install GrafanaLabs.k6` en Windows, `brew install k6` en macOS.
+2. **Infraestructura y datos de ejemplo:**
 
-> **Importante sobre Rate Limiting:** por defecto `RateLimitFilter` limita `GET /api/v1/places` a 20 req/min y `POST /api/v1/auth/login` a 10 req/min por IP. Si quieres medir el **throughput puro** del backend en un entorno aislado de staging/local, desactívalo solo durante ese benchmark con `globalest.security.rate-limit.enabled=false` (nunca en producción).
+   ```powershell
+   .\dev.cmd infra
+   .\dev.cmd seed
+   ```
 
-## Scripts disponibles
+   No uses `.\dev.cmd all`: abre un backend con el limitador activo que ocupa el puerto 8080.
+3. **Backend para medir**, sin limitador, con el compilador completo y sin reinicios automáticos:
 
-| Script | Objetivo | Carga por defecto |
+   ```powershell
+   cd backend
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.optimizedLaunch=false" "-Dspring-boot.run.jvmArguments=-Dspring.devtools.restart.enabled=false" "-Dspring-boot.run.arguments=--globalest.security.rate-limit.enabled=false"
+   ```
+
+   - `rate-limit.enabled=false`: por defecto, `RateLimitFilter` deja pasar 20 búsquedas de lugares y 10 inicios de sesión por minuto e IP. **Nunca lo desactives en producción.**
+   - `optimizedLaunch=false`: `spring-boot:run` recorta el compilador JIT para arrancar antes, y así el backend rinde menos de lo que puede.
+   - `devtools.restart.enabled=false`: si alguien compila durante la prueba, `devtools` reinicia el backend, y eso parece un fallo por carga.
+
+## Scripts
+
+| Script | Para qué sirve | Carga por defecto |
 | --- | --- | --- |
-| `smoke.js` | Verificar que los endpoints y thresholds responden bien | 5 VUs durante 30 s |
-| `load.js` | Simular tráfico mixto realista (70% mapa, 20% búsqueda/detalle, 10% opcional login) | Rampa hasta 100 VUs (3 min) |
-| `stress.js` | Encontrar el punto de ruptura de 1 instancia | Escalones 50 → 200 → 500 → 1000 VUs |
+| `smoke.js` | Comprobar que todo responde antes de medir. Incluye `/bbox` y `/nearby`, que la app no usa hoy | 5 usuarios, 30 s |
+| `load.js` | Tráfico parecido al de la app | Rampa hasta 100 usuarios, 3 min |
+| `stress.js` | Encontrar el límite del mapa (`/tours/map`) | 50 → 200 → 500 → 1000 usuarios, 5 min |
+
+`load.js` reparte así las peticiones:
+
+| Llamada | Peso |
+| --- | --- |
+| Mapa (`/tours/map`) | 55 % |
+| Mapa con texto (`/tours/map?q=`) | 10 % |
+| Ficha, horarios y reseñas de un tour | 10 % cada una |
+| Buscar un lugar (`/places`) | 5 % (3 % si se prueba el login) |
+| Login, solo con `TEST_EMAIL` y `TEST_PASSWORD` | 2 % |
+
+Los pesos son una estimación: todavía no hay tráfico real del que sacarlos.
 
 ## Ejecución
 
+Desde la raíz del proyecto. Empieza siempre por `smoke.js`: recién arrancado, Java va más lento y las primeras cifras no valen.
+
 ```powershell
-# Smoke test rápido
 k6 run infra/load-tests/smoke.js
-
-# Prueba de carga contra otro host o con un tour real y login opcional
-$env:BASE_URL = "http://localhost:8080"
-$env:TEST_TOUR_ID = "<uuid-de-un-tour-existente>"
-$env:TEST_EMAIL = "usuario@ejemplo.com"
-$env:TEST_PASSWORD = "tu-password"
 k6 run infra/load-tests/load.js
-
-# Prueba de estrés para encontrar el techo de la instancia
 k6 run infra/load-tests/stress.js
+
+# 10.000 peticiones con 100 usuarios
+k6 run --vus 100 --iterations 10000 infra/load-tests/load.js
 ```
 
-## Qué observar en Grafana
+Variables opcionales:
 
-Abre `http://127.0.0.1:3001` (dashboard `globalest-overview.json`) mientras corre k6 y vigila:
+| Variable | Script | Uso |
+| --- | --- | --- |
+| `BASE_URL` | todos | Otro servidor. Por defecto, `http://localhost:8080` |
+| `TEST_TOUR_ID` | `load.js` | Tour que se abre. Por defecto, el primero del mapa de Madrid |
+| `TEST_EMAIL`, `TEST_PASSWORD` | `load.js` | Activan el login. Usa una cuenta de prueba |
+| `TARGET_PATH` | `stress.js` | Medir otra ruta con la misma carga |
 
-1. **Latencia HTTP `p95` / `p99`** (objetivo base: `p95 < 300 ms`).
-2. **Tasa de errores 5xx** (objetivo: `< 1%` en `load.js`).
-3. **HikariCP `active` / `pending` connections**: con Virtual Threads activos, el primer cuello de botella suele aparecer aquí cuando las consultas PostGIS tardan más de lo previsto.
-4. **CPU y memoria JVM / GC** + uso de memoria en **Redis**.
+```powershell
+$env:TARGET_PATH = "/api/v1/tours/bbox?minLat=40.35&minLon=-3.78&maxLat=40.48&maxLon=-3.62&limit=30"
+k6 run infra/load-tests/stress.js
+Remove-Item Env:TARGET_PATH
+```
 
-> Para simular 10.000+ usuarios concurrentes reales, no lances todo desde un único portátil (los puertos efímeros se agotan alrededor de 30k–40k sockets): ejecuta k6 de forma distribuida contra un entorno staging equivalente a producción.
+## Qué mirar en Grafana
+
+Abre `http://127.0.0.1:3001` (panel `globalest-overview.json`) mientras corre k6:
+
+1. **Latencia `p95` / `p99`:** en qué número de usuarios pasa de 300 ms.
+2. **Errores 5xx:** deben quedarse por debajo del 1 %.
+3. **CPU:** si ronda el 90 %, el límite es la máquina.
+4. **HikariCP `active` / `pending`:** una cola en `pending` no significa por sí sola que falten conexiones. Con la CPU agotada, cada consulta tarda más y la cola aparece igual. Compruébalo repitiendo la prueba con otro `DB_POOL_MAX_SIZE`.
+5. **Memoria JVM y Redis**, para detectar fugas.
+
+## Medición de referencia
+
+2026-12-27, portátil con Intel Core Ultra 7 155H y 32 GB, 68 tours en la base de datos (10 en la zona medida). `stress.js` sobre `/tours/map`, 228.819 peticiones y ningún error:
+
+| Usuarios | Peticiones/s | p95 | CPU del equipo |
+| --- | --- | --- | --- |
+| ~200 | 392 | 5 ms | 35 % |
+| ~500 | 1.009 | 8 ms | 50-70 % |
+| ~1.000 | 1.993 | 44 ms | 85 % |
+
+Con 1.000 usuarios la CPU está cerca del límite y el pool llega a llenarse por momentos (30 de 30). El punto de ruptura queda más arriba y no se ha medido.
+
+`/tours/bbox` es mucho más pesada: devuelve los tours enteros. Se estabilizó en unas 750 peticiones/s, y su p95 pasó de 300 ms con unos 450 usuarios. Subir el pool de 30 a 60 no la mejoró.
+
+## Límites de medir en un portátil
+
+- k6, Docker y Java comparten la CPU. Las cifras sirven para comparar cambios, no para prometer un rendimiento en producción.
+- Con pocos tours, los índices de PostGIS casi no trabajan. El seed deja unas decenas.
+- Sube la carga poco a poco. Con 600 usuarios de golpe (`--vus 600`), Windows rechazó cientos de conexiones en el primer segundo.
+- Para simular 10.000 usuarios simultáneos, reparte k6 entre varias máquinas contra un entorno de pruebas parecido a producción: un solo equipo se queda antes sin puertos.

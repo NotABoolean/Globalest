@@ -1,9 +1,11 @@
 import {
   addOccurrence,
   cancelBooking,
+  cancelOccurrence,
   createBooking,
   createReview,
   createTour,
+  deleteMyAccount,
   findPlace,
   getMapTours,
   getMe,
@@ -11,9 +13,12 @@ import {
   getMyTours,
   getOccurrences,
   getReviews,
+  loginUser,
   resetDemoState,
   updateMe,
+  withdrawTour,
 } from '../demo/demoApi';
+import { zonedInstant } from '../demo/demoData';
 
 describe('demoApi (modo demo estático)', () => {
   beforeEach(() => {
@@ -106,6 +111,74 @@ describe('demoApi (modo demo estático)', () => {
     expect(mine.find((b) => b.id === first.id)?.status).toBe('CANCELLED');
   });
 
+  test('las horas de una salida son las del lugar del tour', async () => {
+    expect(zonedInstant('2027-06-01', '10:00:00', 'Europe/Madrid')).toBe('2027-06-01T08:00:00.000Z');
+    expect(zonedInstant('2027-01-10', '10:00:00', 'Asia/Tokyo')).toBe('2027-01-10T01:00:00.000Z');
+    // Madrid adelanta el reloj el 28 de marzo de 2027 a las 02:00.
+    expect(zonedInstant('2027-03-28', '10:00:00', 'Europe/Madrid')).toBe('2027-03-28T08:00:00.000Z');
+
+    const occ = (await getOccurrences('demo-bcn-gotic'))[0];
+    expect(occ.startsAt).toBe(zonedInstant(occ.date, occ.startTime, occ.timeZone));
+  });
+
+  describe('cancelar', () => {
+    const at = (iso, hoursBefore) =>
+      jest.spyOn(Date, 'now').mockReturnValue(Date.parse(iso) - hoursBefore * 60 * 60 * 1000);
+    afterEach(() => jest.restoreAllMocks());
+    const bookingOf = async (occ) => (await getMyBookings()).find((b) => b.departure.occurrenceId === occ.id);
+
+    test('el viajero, hasta 24 horas antes', async () => {
+      const [occ] = await getOccurrences('demo-bcn-gotic');
+      const booking = await createBooking({ occurrenceId: occ.id, seats: 1 }, 'plazo');
+      at(occ.startsAt, 23);
+      await expect(cancelBooking(booking.id)).rejects.toMatchObject({ status: 409, code: 'BOOKING_CANCELLATION_NOT_ALLOWED' });
+      at(occ.startsAt, 24);
+      expect(await cancelBooking(booking.id)).toMatchObject({ status: 'CANCELLED', cancelReason: 'TRAVELER_CANCELLED' });
+    });
+
+    test('una salida cercana con plazas reservadas pide causa mayor', async () => {
+      const [occ, , empty] = await getOccurrences('demo-bcn-gotic');
+      await createBooking({ occurrenceId: occ.id, seats: 1 }, 'salida');
+
+      await expect(cancelOccurrence('demo-bcn-gotic', occ.id)).rejects.toMatchObject({ status: 409, code: 'FORCE_MAJEURE_REQUIRED' });
+      expect((await bookingOf(occ)).status).toBe('CONFIRMED');
+
+      await cancelOccurrence('demo-bcn-gotic', occ.id, { category: 'WEATHER' });
+      expect(await bookingOf(occ)).toMatchObject({
+        status: 'CANCELLED', cancelReason: 'FORCE_MAJEURE', cancelCategory: 'WEATHER', tourRemoved: false,
+      });
+      await cancelOccurrence('demo-bcn-gotic', empty.id); // nadie apuntado: no hace falta motivo
+      const left = (await getOccurrences('demo-bcn-gotic')).map((o) => o.id);
+      expect(left).not.toContain(occ.id);
+      expect(left).not.toContain(empty.id);
+    });
+
+    test('retirar un tour no toca lo que ya se hizo', async () => {
+      const [first, second] = await getOccurrences('demo-bcn-gotic');
+      await createBooking({ occurrenceId: first.id, seats: 1 }, 'hecha');
+      await createBooking({ occurrenceId: second.id, seats: 1 }, 'próxima');
+      at(first.startsAt, -12); // la primera ya terminó
+
+      await expect(withdrawTour('demo-bcn-gotic')).rejects.toMatchObject({ code: 'FORCE_MAJEURE_REQUIRED' });
+      await withdrawTour('demo-bcn-gotic', { category: 'SAFETY' });
+
+      expect(await bookingOf(first)).toMatchObject({ status: 'CONFIRMED', tourRemoved: true });
+      expect(await bookingOf(second)).toMatchObject({ status: 'CANCELLED', cancelReason: 'FORCE_MAJEURE', tourRemoved: true });
+    });
+
+    test('cerrar la cuenta retira sus tours y borra sus reservas, sin esperar', async () => {
+      const mine = (await getMyTours()).map((tour) => tour.id);
+      expect(mine.length).toBeGreaterThan(0);
+
+      await deleteMyAccount();
+
+      const { tours } = await getMapTours({ box: [-90, -180, 90, 180] });
+      expect(tours.filter((tour) => mine.includes(tour.id))).toEqual([]);
+      await loginUser('alex_globalest', 'gato-negro-2026!');
+      expect(await getMyBookings()).toEqual([]);
+    });
+  });
+
   test('cambiar el nombre de usuario llega a la cuenta, a sus tours y a sus opiniones, y a nadie más', async () => {
     await createReview('demo-bcn-gotic', { rating: 5, comment: 'Mía.' });
     const { username, ...rest } = await getMe();
@@ -153,6 +226,11 @@ describe('demoApi (modo demo estático)', () => {
     expect(added.endTime).toBe('12:15:00');
     const occs = await getOccurrences(created.id);
     expect(occs.length).toBeGreaterThanOrEqual(2);
+
+    await expect(
+      addOccurrence(created.id, { date: '2027-05-10', startTime: '10:30:00', endTime: '12:15:00', capacity: 8 }),
+    ).rejects.toMatchObject({ status: 409, code: 'DUPLICATE_OCCURRENCE' });
+    expect(await getOccurrences(created.id)).toHaveLength(occs.length);
 
     await createReview(created.id, { rating: 4, comment: 'Muy bien.' });
     await createReview(created.id, { rating: 5, comment: 'Genial.' });

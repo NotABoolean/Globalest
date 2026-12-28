@@ -44,13 +44,14 @@ public class BookingPostgresAdapter implements BookingRepository {
     // FOR UPDATE es la llave: otra transacción que quiera bloquear la misma fila tiene que esperar.
     // "OF o" cierra solo la salida: dos personas pueden reservar a la vez salidas distintas del mismo tour.
     // "FOR SHARE OF t" no estorba a otras reservas, pero hace esperar a quien quiera eliminar el tour; y si ya
-    // lo estaban eliminando, PostgreSQL vuelve a mirar deleted_at al terminar la espera.
+    // lo estaban eliminando, PostgreSQL vuelve a mirar deleted_at al terminar la espera. Lo mismo con cancelled_at
+    // si el autor estaba cancelando la salida.
     private static final String LOCK_OCCURRENCE_SQL = """
             SELECT t.id, t.author_id, o.capacity, t.price,
                    o.id AS occurrence_id, o.occurrence_date, o.start_time, o.end_time, o.time_zone
             FROM tour_occurrences o
             JOIN tours t ON t.id = o.tour_id
-            WHERE o.id = :occurrenceId AND t.deleted_at IS NULL
+            WHERE o.id = :occurrenceId AND o.cancelled_at IS NULL AND t.deleted_at IS NULL
             FOR UPDATE OF o
             FOR SHARE OF t
             """;
@@ -154,7 +155,7 @@ public class BookingPostgresAdapter implements BookingRepository {
         Optional<BookingJpaEntity> existingOpt = springDataBookingRepository.findById(booking.getId());
         if (existingOpt.isPresent()) {
             BookingJpaEntity existing = existingOpt.get();
-            existing.updateStatus(booking.getStatus(), booking.getUpdatedAt());
+            existing.updateStatus(booking.getStatus(), booking.getCancellation(), booking.getUpdatedAt());
             return BookingPersistenceMapper.toDomain(
                     springDataBookingRepository.saveAndFlush(existing), booking.getDeparture()
             );
@@ -198,9 +199,9 @@ public class BookingPostgresAdapter implements BookingRepository {
     }
 
     @Override
-    public List<Booking> findConfirmedByTourId(UUID tourId) {
-        Objects.requireNonNull(tourId, "El identificador del tour no puede ser nulo.");
-        return withDepartures(springDataBookingRepository.findByTourIdAndStatus(tourId, BookingStatus.CONFIRMED));
+    public List<Booking> lockConfirmedByOccurrenceIds(Collection<UUID> occurrenceIds) {
+        return withDepartures(springDataBookingRepository
+                .findByOccurrenceIdInAndStatusOrderById(occurrenceIds, BookingStatus.CONFIRMED));
     }
 
     @Override

@@ -16,6 +16,13 @@ export default function () {
   const health = http.get(`${BASE_URL}/actuator/health`);
   check(health, { 'health 200': (r) => r.status === 200 });
 
+  // El mapa de la app
+  const map = http.get(
+    `${BASE_URL}/api/v1/tours/map?minLat=40.35&minLon=-3.78&maxLat=40.48&maxLon=-3.62&limit=300`
+  );
+  check(map, { 'map 200': (r) => r.status === 200 });
+
+  // Rutas de la API que la app no usa hoy, pero que deben seguir respondiendo
   const bbox = http.get(
     `${BASE_URL}/api/v1/tours/bbox?minLat=40.35&minLon=-3.78&maxLat=40.48&maxLon=-3.62&limit=20`
   );

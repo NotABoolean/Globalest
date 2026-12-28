@@ -1,4 +1,4 @@
-import { canStillCancel, dayText, hoursText, isOtherZone, upcoming } from '../tour/departures';
+import { canStillCancel, dayText, hoursText, isOtherZone, needsForceMajeure, upcoming } from '../tour/departures';
 
 const at = (id, startsAt) => ({ id, startsAt });
 
@@ -18,6 +18,14 @@ test('se puede cancelar justo 24 horas antes, pero no después', () => {
   const departure = at('a', '2027-06-02T08:00:00Z');
   expect(canStillCancel(departure, Date.parse('2027-06-01T08:00:00Z'))).toBe(true);
   expect(canStillCancel(departure, Date.parse('2027-06-01T08:00:01Z'))).toBe(false);
+});
+
+test('el autor necesita causa mayor a menos de 7 días, y solo si alguien ha reservado', () => {
+  const booked = { startsAt: '2027-06-08T08:00:00Z', capacity: 10, availableSeats: 7 };
+  const empty = { ...booked, availableSeats: 10 };
+  expect(needsForceMajeure(booked, Date.parse('2027-06-01T08:00:00Z'))).toBe(false); // justo 168 horas
+  expect(needsForceMajeure(booked, Date.parse('2027-06-01T08:00:01Z'))).toBe(true);
+  expect(needsForceMajeure(empty, Date.parse('2027-06-07T08:00:00Z'))).toBe(false);
 });
 
 test('la fecha y las horas se escriben como las puso el autor', () => {

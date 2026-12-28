@@ -100,6 +100,11 @@ class TourExtrasAndReviewsIntegrationTest {
         HttpResponse<String> createOccCompany = postJson("/api/v1/tours/" + tourId + "/occurrences", occBody, companyJwt);
         assertThat(createOccCompany.statusCode()).isEqualTo(201);
 
+        // Un doble clic, o repetir la fecha sin querer, no crea otra salida igual.
+        HttpResponse<String> repeatedOcc = postJson("/api/v1/tours/" + tourId + "/occurrences", occBody, companyJwt);
+        assertThat(repeatedOcc.statusCode()).isEqualTo(409);
+        assertThat(repeatedOcc.body()).contains("DUPLICATE_OCCURRENCE");
+
         HttpResponse<String> createOccTraveler = postJson("/api/v1/tours/" + tourId + "/occurrences", occBody, travelerJwt);
         assertThat(createOccTraveler.statusCode()).isEqualTo(403);
 

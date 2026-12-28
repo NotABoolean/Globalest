@@ -24,7 +24,10 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -73,12 +76,12 @@ class DeleteAccountIntegrationTest {
         String booked = createTour(authorToken, "Tour con reservas", tourPhoto, sharedPhoto);
         String empty = createTour(authorToken, "Tour vacio");
         String others = createTour(traveler, "Tour ajeno", sharedPhoto);
-        String upcoming = createDeparture(authorToken, booked);
         String past = createDeparture(authorToken, booked);
-        assertThat(book(traveler, upcoming).statusCode()).isEqualTo(201);
         assertThat(book(traveler, past).statusCode()).isEqualTo(201);
         jdbc.update("UPDATE tour_occurrences SET occurrence_date = ? WHERE id = ?",
                 LocalDate.now().minusDays(5), UUID.fromString(past));
+        String upcoming = createDeparture(authorToken, booked);
+        assertThat(book(traveler, upcoming).statusCode()).isEqualTo(201);
 
         // Con la contraseña mal, o sin sesión, no pasa nada.
         assertThat(deleteAccount(null, PASSWORD).statusCode()).isEqualTo(401);
@@ -143,6 +146,61 @@ class DeleteAccountIntegrationTest {
         assertThat(count("SELECT count(*) FROM bookings WHERE tour_id = '" + tourId + "'")).isZero();
     }
 
+    @Test
+    @DisplayName("Un autor se va aunque alguien salga mañana: se cancela todo, sin decir que ha cerrado la cuenta")
+    void shouldCancelEverythingWhenAnAuthorLeaves() throws Exception {
+        String author = registerAndLogin("prisa_autor").get("accessToken").asString();
+        String traveler = registerAndLogin("prisa_viajero").get("accessToken").asString();
+        String tourId = createTour(author, "Tour de mañana");
+        String tomorrow = createDeparture(author, tourId, 1);
+        String cancelledBefore = createDeparture(author, tourId, 3);
+        assertThat(book(traveler, tomorrow).statusCode()).isEqualTo(201);
+        assertThat(send("POST", "/api/v1/tours/" + tourId + "/occurrences/" + cancelledBefore + "/cancel",
+                "{\"category\": \"PERSONAL\", \"note\": \"gripe\"}", author).statusCode()).isEqualTo(204);
+
+        assertThat(deleteAccount(author, PASSWORD).statusCode()).isEqualTo(204);
+
+        JsonNode booking = json(send("GET", "/api/v1/bookings/me", null, traveler)).get(0);
+        assertThat(booking.get("status").asString()).isEqualTo("CANCELLED");
+        assertThat(booking.get("cancelReason").asString()).isEqualTo("TOUR_UNAVAILABLE");
+        assertThat(count("SELECT count(*) FROM bookings WHERE tour_id = '" + tourId
+                + "' AND cancel_reason = 'ACCOUNT_CLOSED'")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM tour_occurrences WHERE id = '" + tomorrow
+                + "' AND cancel_reason = 'ACCOUNT_CLOSED'")).isEqualTo(1);
+        // La nota podía contener datos de salud de quien se ha ido.
+        assertThat(count("SELECT count(*) FROM tour_occurrences WHERE id = '" + cancelledBefore
+                + "' AND cancel_note IS NULL")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Dos autores con reservas cruzadas cierran a la vez: los dos se van sin error")
+    void shouldLetTwoAuthorsLeaveAtOnce() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            String one = registerAndLogin("cruce_a" + round).get("accessToken").asString();
+            String two = registerAndLogin("cruce_b" + round).get("accessToken").asString();
+            String tourOfOne = createTour(one, "Tour de uno");
+            String tourOfTwo = createTour(two, "Tour de dos");
+            for (int day = 20; day < 25; day++) {
+                assertThat(book(two, createDeparture(one, tourOfOne, day)).statusCode()).isEqualTo(201);
+                assertThat(book(one, createDeparture(two, tourOfTwo, day)).statusCode()).isEqualTo(201);
+            }
+
+            var barrier = new CyclicBarrier(2);
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                var first = executor.submit(() -> {
+                    barrier.await();
+                    return deleteAccount(one, PASSWORD);
+                });
+                var second = executor.submit(() -> {
+                    barrier.await();
+                    return deleteAccount(two, PASSWORD);
+                });
+                assertThat(List.of(first.get().statusCode(), second.get().statusCode()))
+                        .as("ronda " + round).containsExactly(204, 204);
+            }
+        }
+    }
+
     private HttpResponse<String> deleteAccount(String token, String password) throws Exception {
         return send("POST", "/api/v1/users/me/delete", "{\"currentPassword\": \"" + password + "\"}", token);
     }
@@ -169,9 +227,13 @@ class DeleteAccountIntegrationTest {
     }
 
     private String createDeparture(String token, String tourId) throws Exception {
+        return createDeparture(token, tourId, 30);
+    }
+
+    private String createDeparture(String token, String tourId, int daysAhead) throws Exception {
         HttpResponse<String> response = send("POST", "/api/v1/tours/" + tourId + "/occurrences", """
                 {"date": "%s", "startTime": "10:00:00", "endTime": "12:00:00", "capacity": 10}
-                """.formatted(LocalDate.now().plusDays(30)), token);
+                """.formatted(LocalDate.now().plusDays(daysAhead)), token);
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         return json(response).get("id").asString();
     }

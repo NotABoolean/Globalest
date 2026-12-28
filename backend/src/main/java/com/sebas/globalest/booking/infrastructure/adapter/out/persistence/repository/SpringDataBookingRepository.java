@@ -2,11 +2,14 @@ package com.sebas.globalest.booking.infrastructure.adapter.out.persistence.repos
 
 import com.sebas.globalest.booking.domain.model.BookingStatus;
 import com.sebas.globalest.booking.infrastructure.adapter.out.persistence.entity.BookingJpaEntity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,5 +30,10 @@ public interface SpringDataBookingRepository extends JpaRepository<BookingJpaEnt
 
     List<BookingJpaEntity> findByUserIdOrderByCreatedAtDesc(UUID userId, Limit limit);
 
-    List<BookingJpaEntity> findByTourIdAndStatus(UUID tourId, BookingStatus status);
+    /**
+     * Bloquea las reservas que devuelve. Si un viajero está cancelando la suya, se espera a que termine en vez de
+     * fallar. Van por orden de id para que dos operaciones a la vez no se esperen la una a la otra.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<BookingJpaEntity> findByOccurrenceIdInAndStatusOrderById(Collection<UUID> occurrenceIds, BookingStatus status);
 }

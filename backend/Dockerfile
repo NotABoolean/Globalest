@@ -1,4 +1,4 @@
-# Imagen multi-stage del backend Globalest (Java 25 + Spring Boot 4.1.2)
+# Imagen multi-stage del backend Globalest (Java 25 + Spring Boot 4.1.4)
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 

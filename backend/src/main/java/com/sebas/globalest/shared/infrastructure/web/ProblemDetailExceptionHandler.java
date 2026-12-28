@@ -12,6 +12,9 @@ import com.sebas.globalest.place.domain.exception.PlaceNotFoundException;
 import com.sebas.globalest.place.domain.exception.PlaceSearchUnavailableException;
 import com.sebas.globalest.review.domain.exception.DuplicateReviewException;
 import com.sebas.globalest.review.domain.exception.SelfReviewNotAllowedException;
+import com.sebas.globalest.tour.domain.exception.DepartureInProgressException;
+import com.sebas.globalest.tour.domain.exception.DuplicateOccurrenceException;
+import com.sebas.globalest.tour.domain.exception.ForceMajeureRequiredException;
 import com.sebas.globalest.tour.domain.exception.OccurrenceNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
 import com.sebas.globalest.tour.domain.exception.TourOwnershipRequiredException;
@@ -27,7 +30,7 @@ import com.sebas.globalest.user.domain.exception.WeakPasswordException;
 import com.sebas.globalest.user.domain.exception.WrongPasswordException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -160,6 +163,21 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
+    @ExceptionHandler(DuplicateOccurrenceException.class)
+    public ProblemDetail handleDuplicateOccurrence(DuplicateOccurrenceException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DUPLICATE_OCCURRENCE");
+    }
+
+    @ExceptionHandler(ForceMajeureRequiredException.class)
+    public ProblemDetail handleForceMajeureRequired(ForceMajeureRequiredException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "FORCE_MAJEURE_REQUIRED");
+    }
+
+    @ExceptionHandler(DepartureInProgressException.class)
+    public ProblemDetail handleDepartureInProgress(DepartureInProgressException ex) {
+        return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DEPARTURE_IN_PROGRESS");
+    }
+
     @ExceptionHandler(DuplicateReviewException.class)
     public ProblemDetail handleDuplicateReview(DuplicateReviewException ex) {
         return createProblemDetail(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), "DUPLICATE_REVIEW");
@@ -279,8 +297,12 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         );
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    public ProblemDetail handleOptimisticLocking(OptimisticLockingFailureException ex) {
+    /**
+     * Dos operaciones han chocado: o alguien cambió la fila antes, o PostgreSQL cortó una espera mutua. En los dos
+     * casos no se ha guardado nada y basta con repetir.
+     */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ProblemDetail handleConcurrencyFailure(ConcurrencyFailureException ex) {
         return createProblemDetail(
                 HttpStatus.CONFLICT,
                 "Conflict",

@@ -19,9 +19,10 @@ import com.sebas.globalest.tour.domain.model.TourPins;
 import com.sebas.globalest.tour.domain.model.TourSearchFilter;
 import com.sebas.globalest.tour.domain.model.TourStop;
 import com.sebas.globalest.tour.domain.model.ViewerId;
+import com.sebas.globalest.tour.domain.port.in.CancelDepartureUseCase;
 import com.sebas.globalest.tour.domain.port.in.CreateTourCommand;
 import com.sebas.globalest.tour.domain.port.in.CreateTourUseCase;
-import com.sebas.globalest.tour.domain.port.in.DeleteTourUseCase;
+import com.sebas.globalest.tour.domain.port.in.WithdrawTourUseCase;
 import com.sebas.globalest.tour.domain.port.in.FindToursByRegionUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourDetailUseCase;
 import com.sebas.globalest.tour.domain.port.in.GetTourHistoryUseCase;
@@ -100,7 +101,10 @@ class TourControllerTest {
     private ManageTourOccurrencesUseCase manageTourOccurrencesUseCase;
 
     @MockitoBean
-    private DeleteTourUseCase deleteTourUseCase;
+    private WithdrawTourUseCase withdrawTourUseCase;
+
+    @MockitoBean
+    private CancelDepartureUseCase cancelDepartureUseCase;
 
     @Test
     @DisplayName("POST /api/v1/tours con JWT COMPANY y promoted=true debe devolver 201 Created con cabecera Location")

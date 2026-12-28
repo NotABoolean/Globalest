@@ -62,6 +62,11 @@ export function resolveNextSheetMode({
   return best.mode;
 }
 
+/** A pantalla completa el panel ya no puede subir más: deslizar la cabecera hacia arriba pasa de tour. */
+export function headerSwipeGoesNext(startHeight: number, maxHeight: number, dy: number): boolean {
+  return startHeight >= maxHeight - 4 && dy < -24;
+}
+
 /** Por dónde va el panel, según lo que mide ahora mismo. Decide qué hay que tener dibujado. */
 export type SheetStage = 'collapsed' | 'peek' | 'low' | 'high' | 'full';
 

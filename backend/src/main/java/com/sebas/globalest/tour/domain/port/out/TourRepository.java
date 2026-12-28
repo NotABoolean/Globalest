@@ -1,5 +1,7 @@
 package com.sebas.globalest.tour.domain.port.out;
 
+import com.sebas.globalest.tour.domain.model.CancellationReason;
+import com.sebas.globalest.tour.domain.model.ForceMajeure;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
 import com.sebas.globalest.tour.domain.model.Tour;
@@ -36,7 +38,28 @@ public interface TourRepository {
     List<Tour> findRecentForSearch(int limit);
     Map<UUID, TourAuthor> findAuthorsByIds(Collection<UUID> authorIds);
     TourOccurrence saveOccurrence(TourOccurrence occurrence);
+    /**
+     * Las salidas del tour, sin las canceladas.
+     */
     List<TourOccurrence> findOccurrencesByTourId(UUID tourId);
+    /**
+     * Busca una salida del tour y la bloquea hasta que acabe la transacción: mientras tanto nadie puede
+     * reservarla. No encuentra las canceladas.
+     */
+    Optional<TourOccurrence> lockOccurrence(UUID tourId, UUID occurrenceId);
+    /**
+     * Bloquea todas las salidas del tour hasta que acabe la transacción, siempre en el mismo orden.
+     */
+    void lockOccurrences(UUID tourId);
+    /**
+     * Marca las salidas como canceladas y guarda el motivo. forceMajeure es null si no se alegó.
+     */
+    void cancelOccurrences(
+            Collection<UUID> occurrenceIds,
+            CancellationReason reason,
+            ForceMajeure forceMajeure,
+            Instant now
+    );
     /**
      * Plazas reservadas en cada salida del tour. Las salidas sin reservas no aparecen.
      */

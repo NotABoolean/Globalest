@@ -66,4 +66,11 @@ public record TourOccurrence(
     public Instant startsAt() {
         return ZonedDateTime.of(date, startTime, timeZone).toInstant();
     }
+
+    /**
+     * El momento exacto en que termina.
+     */
+    public Instant endsAt() {
+        return ZonedDateTime.of(date, endTime, timeZone).toInstant();
+    }
 }

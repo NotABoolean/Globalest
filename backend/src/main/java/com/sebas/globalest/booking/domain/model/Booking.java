@@ -5,6 +5,8 @@ import com.sebas.globalest.booking.domain.exception.DepartureAlreadyStartedExcep
 import com.sebas.globalest.booking.domain.exception.InsufficientCapacityException;
 import com.sebas.globalest.booking.domain.exception.SelfBookingNotAllowedException;
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -38,6 +40,8 @@ public class Booking {
     private final String idempotencyKey;
     private final Instant createdAt;
     private Instant updatedAt;
+    // Es null si está activa o si se canceló antes de que se guardara el motivo.
+    private Cancellation cancellation;
 
     public Booking(
             UUID id,
@@ -49,7 +53,8 @@ public class Booking {
             BookingStatus status,
             String idempotencyKey,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            Cancellation cancellation
     ) {
         if (id == null || tourId == null || userId == null || totalPrice == null
                 || status == null || createdAt == null || updatedAt == null) {
@@ -77,6 +82,7 @@ public class Booking {
         this.idempotencyKey = normalizedKey;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.cancellation = cancellation;
     }
 
     public static Booking create(
@@ -135,7 +141,8 @@ public class Booking {
                 BookingStatus.CONFIRMED,
                 normalizedKey,
                 now,
-                now
+                now,
+                null
         );
     }
 
@@ -172,21 +179,22 @@ public class Booking {
                     "Solo se puede cancelar hasta 24 horas antes de la salida."
             );
         }
-        this.status = BookingStatus.CANCELLED;
-        this.updatedAt = now;
+        markCancelled(CancellationReason.TRAVELER_CANCELLED, null, now);
     }
 
     /**
-     * Cancela la reserva porque el autor ha retirado el tour. No hay plazo de 24 horas: ese plazo protege al
-     * autor, y aquí es él quien se va.
+     * Cancela la reserva porque el autor ha cancelado la salida o el tour. No hay plazo de 24 horas: ese plazo
+     * protege al autor. El suyo, de 7 días, lo comprueba antes AuthorCancellationPolicy.
      */
-    public void cancelBecauseTourWasRemoved(Instant now) {
-        if (now == null) {
-            throw new IllegalArgumentException("La fecha de cancelación es obligatoria.");
-        }
+    public void cancelByAuthor(CancellationReason reason, CancellationCategory category, Instant now) {
         if (status == BookingStatus.CANCELLED) {
             throw new BookingCancellationNotAllowedException("La reserva ya se encuentra cancelada.");
         }
+        markCancelled(reason, category, now);
+    }
+
+    private void markCancelled(CancellationReason reason, CancellationCategory category, Instant now) {
+        this.cancellation = new Cancellation(now, reason, category);
         this.status = BookingStatus.CANCELLED;
         this.updatedAt = now;
     }
@@ -236,6 +244,10 @@ public class Booking {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Cancellation getCancellation() {
+        return cancellation;
     }
 
     @Override

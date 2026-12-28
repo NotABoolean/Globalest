@@ -120,9 +120,12 @@ test('las fotos subidas apuntan al backend actual y las de fuera solo se permite
   expect(api.imageUrl(undefined)).toBeUndefined();
 });
 
-test('las copias reducidas solo se piden de las fotos propias', () => {
+test('las copias reducidas solo se piden de las fotos propias y de Unsplash', () => {
   expect(api.imageUrl('http://10.0.2.2:8080/api/v1/media/tours/a.jpg', 'mini')).toBe(`${api.API_URL}/api/v1/media/tours/a.jpg?size=mini`);
   expect(api.imageUrl('https://otra.web/foto.jpg', 'mini')).toBe('https://otra.web/foto.jpg');
+  const demo = 'https://images.unsplash.com/photo-1?auto=format&fit=crop&w=900&q=80';
+  expect(api.imageUrl(demo, 'mini')).toBe('https://images.unsplash.com/photo-1?auto=format&fit=crop&w=256&q=80');
+  expect(api.imageUrl(demo, 'media')).toBe(demo);
 });
 
 test('el mapa pide su recuadro y no envía los filtros vacíos', async () => {
@@ -169,4 +172,22 @@ test('si la petición supera el tiempo de espera, rechaza con código TIMEOUT', 
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('retirar un tour y cancelar una salida son POST, y el motivo solo viaja si lo hay', async () => {
+  const sent = [];
+  global.fetch = jest.fn(async (url, { method, body }) => {
+    sent.push([method, url.replace(/^.*\/api\/v1/, ''), body === undefined ? null : JSON.parse(body)]);
+    return answer(204);
+  });
+
+  await api.withdrawTour('t1');
+  await api.withdrawTour('t1', { category: 'SAFETY' });
+  await api.cancelOccurrence('t1', 'o/1', { category: 'OTHER', note: 'obras' });
+
+  expect(sent).toEqual([
+    ['POST', '/tours/t1/withdraw', null],
+    ['POST', '/tours/t1/withdraw', { category: 'SAFETY' }],
+    ['POST', '/tours/t1/occurrences/o%2F1/cancel', { category: 'OTHER', note: 'obras' }],
+  ]);
 });

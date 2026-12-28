@@ -49,7 +49,7 @@ public class CreateBookingService implements CreateBookingUseCase {
         // Cierra la salida con llave hasta que termine la transacción. Si dos personas quieren la última
         // plaza, la segunda espera aquí y después ve las plazas ya actualizadas.
         TourBookingTarget target = bookingRepository.lockOccurrenceForBooking(command.occurrenceId())
-                .orElseThrow(() -> new OccurrenceNotFoundException(command.occurrenceId()));
+                .orElseThrow(OccurrenceNotFoundException::new);
 
         // La clave de idempotencia identifica el intento. Si llega repetida con los mismos datos,
         // devolvemos la reserva que ya existía; con datos distintos, es un error.

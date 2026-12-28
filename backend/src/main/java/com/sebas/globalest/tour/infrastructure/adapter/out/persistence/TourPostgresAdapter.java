@@ -1,7 +1,11 @@
 package com.sebas.globalest.tour.infrastructure.adapter.out.persistence;
 
 import com.sebas.globalest.shared.domain.UuidV7;
+import com.sebas.globalest.shared.infrastructure.persistence.ConstraintViolationTranslator;
+import com.sebas.globalest.tour.domain.exception.DuplicateOccurrenceException;
 import com.sebas.globalest.tour.domain.exception.TourNotFoundException;
+import com.sebas.globalest.tour.domain.model.CancellationReason;
+import com.sebas.globalest.tour.domain.model.ForceMajeure;
 import com.sebas.globalest.tour.domain.model.GeoBoundingBox;
 import com.sebas.globalest.tour.domain.model.GeoLocation;
 import com.sebas.globalest.tour.domain.model.GeoRadiusQuery;
@@ -21,6 +25,7 @@ import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repositor
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourRepository;
 import com.sebas.globalest.tour.infrastructure.adapter.out.persistence.repository.SpringDataTourStopRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +53,8 @@ import java.util.UUID;
  */
 @Repository
 public class TourPostgresAdapter implements TourRepository {
+
+    private static final String UK_OCCURRENCES_TOUR_DATE_START = "uk_tour_occurrences_tour_date_start";
 
     /**
      * Busca tours a menos de X metros. "geography" hace que PostGIS mida metros reales sobre la
@@ -322,18 +329,48 @@ public class TourPostgresAdapter implements TourRepository {
     @Transactional
     public TourOccurrence saveOccurrence(TourOccurrence occurrence) {
         Objects.requireNonNull(occurrence, "El horario del tour no puede ser nulo.");
-        TourOccurrenceJpaEntity saved = occurrenceRepository.saveAndFlush(
-                TourOccurrenceJpaEntity.fromDomain(occurrence)
-        );
-        return saved.toDomain();
+        try {
+            return occurrenceRepository.saveAndFlush(TourOccurrenceJpaEntity.fromDomain(occurrence)).toDomain();
+        } catch (DataIntegrityViolationException ex) {
+            // Lo decide PostgreSQL y no una consulta previa: con dos clics a la vez, las dos verían el hueco libre.
+            throw ConstraintViolationTranslator.translate(
+                    ex, Map.of(UK_OCCURRENCES_TOUR_DATE_START, DuplicateOccurrenceException::new)
+            );
+        }
     }
 
     @Override
     public List<TourOccurrence> findOccurrencesByTourId(UUID tourId) {
         Objects.requireNonNull(tourId, "El id del tour no puede ser nulo.");
-        return occurrenceRepository.findByTourIdOrderByDateAscStartTimeAsc(tourId).stream()
+        return occurrenceRepository.findByTourIdAndCancelledAtIsNullOrderByDateAscStartTimeAsc(tourId).stream()
                 .map(TourOccurrenceJpaEntity::toDomain)
                 .toList();
+    }
+
+    @Override
+    public Optional<TourOccurrence> lockOccurrence(UUID tourId, UUID occurrenceId) {
+        return occurrenceRepository.findByIdAndTourIdAndCancelledAtIsNull(occurrenceId, tourId)
+                .map(TourOccurrenceJpaEntity::toDomain);
+    }
+
+    @Override
+    public void lockOccurrences(UUID tourId) {
+        entityManager.createNativeQuery("SELECT id FROM tour_occurrences WHERE tour_id = :tourId ORDER BY id FOR UPDATE")
+                .setParameter("tourId", tourId)
+                .getResultList();
+    }
+
+    @Override
+    @Transactional
+    public void cancelOccurrences(
+            Collection<UUID> occurrenceIds,
+            CancellationReason reason,
+            ForceMajeure forceMajeure,
+            Instant now
+    ) {
+        List<TourOccurrenceJpaEntity> departures = occurrenceRepository.findAllById(occurrenceIds);
+        departures.forEach(departure -> departure.cancel(reason, forceMajeure, now));
+        occurrenceRepository.saveAllAndFlush(departures);
     }
 
     @Override
@@ -390,6 +427,8 @@ public class TourPostgresAdapter implements TourRepository {
                 "DELETE FROM tour_images WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
                 "DELETE FROM tour_stops WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
                 "UPDATE tours SET description = '' WHERE author_id = :authorId AND deleted_at IS NOT NULL",
+                // Las notas de causa mayor las escribió quien se va y pueden contener datos de salud.
+                "UPDATE tour_occurrences SET cancel_note = NULL WHERE tour_id IN (SELECT id FROM tours WHERE author_id = :authorId AND deleted_at IS NOT NULL)",
                 """
                 DELETE FROM tours t
                 WHERE t.author_id = :authorId AND t.deleted_at IS NOT NULL

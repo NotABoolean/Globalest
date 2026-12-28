@@ -3,7 +3,9 @@ package com.sebas.globalest.booking.infrastructure.adapter.in.web.dto;
 import com.sebas.globalest.booking.domain.model.BookedTour;
 import com.sebas.globalest.booking.domain.model.Booking;
 import com.sebas.globalest.booking.domain.model.BookingStatus;
+import com.sebas.globalest.booking.domain.model.Cancellation;
 import com.sebas.globalest.booking.domain.model.Departure;
+import com.sebas.globalest.tour.domain.model.CancellationCategory;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,7 +18,8 @@ import java.util.UUID;
  *
  * <p>Para qué sirve: decide qué se enseña. La clave de idempotencia se queda dentro. departure es null
  * en las reservas antiguas, de cuando no se elegía fecha. tourName y tourRemoved solo van en la lista de
- * reservas: hacen falta cuando la ficha del tour ya no se puede abrir.
+ * reservas: hacen falta cuando la ficha del tour ya no se puede abrir. Los tres últimos campos son null si no
+ * está cancelada o si se canceló antes de que se guardara el motivo.
  */
 public record BookingResponseDto(
         UUID id,
@@ -30,8 +33,32 @@ public record BookingResponseDto(
         BookingStatus status,
         Instant createdAt,
         Instant updatedAt,
-        Instant cancellableUntil
+        Instant cancellableUntil,
+        Instant cancelledAt,
+        CancelReason cancelReason,
+        CancellationCategory cancelCategory
 ) {
+    /**
+     * El motivo que ve el viajero. TOUR_UNAVAILABLE no aclara si el autor retiró el tour o cerró su cuenta.
+     */
+    public enum CancelReason {
+        TRAVELER_CANCELLED, DEPARTURE_CANCELLED, FORCE_MAJEURE, TOUR_UNAVAILABLE;
+
+        static CancelReason from(Cancellation cancellation) {
+            if (cancellation == null) {
+                return null;
+            }
+            if (cancellation.category() != null) {
+                return FORCE_MAJEURE;
+            }
+            return switch (cancellation.reason()) {
+                case TRAVELER_CANCELLED -> TRAVELER_CANCELLED;
+                case DEPARTURE_CANCELLED -> DEPARTURE_CANCELLED;
+                case TOUR_WITHDRAWN, ACCOUNT_CLOSED -> TOUR_UNAVAILABLE;
+            };
+        }
+    }
+
     /**
      * La salida reservada, con las horas del lugar del tour.
      */
@@ -60,6 +87,7 @@ public record BookingResponseDto(
     }
 
     public static BookingResponseDto from(Booking booking, BookedTour tour) {
+        Cancellation cancellation = booking.getCancellation();
         return new BookingResponseDto(
                 booking.getId(),
                 booking.getTourId(),
@@ -72,7 +100,10 @@ public record BookingResponseDto(
                 booking.getStatus(),
                 booking.getCreatedAt(),
                 booking.getUpdatedAt(),
-                booking.cancellableUntil()
+                booking.cancellableUntil(),
+                cancellation == null ? null : cancellation.at(),
+                CancelReason.from(cancellation),
+                cancellation == null ? null : cancellation.category()
         );
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -15,7 +16,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -23,17 +26,20 @@ import java.util.concurrent.Executors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Eliminar un tour de principio a fin, con PostgreSQL de verdad.
+ * Retirar un tour de principio a fin, con PostgreSQL de verdad.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class DeleteTourIntegrationTest {
+class WithdrawTourIntegrationTest {
 
     @LocalServerPort
     private int port;
 
     @Autowired
     private JsonMapper jsonMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -47,9 +53,9 @@ class DeleteTourIntegrationTest {
         assertThat(book(traveler, departure).statusCode()).isEqualTo(201);
         assertThat(send("GET", "/api/v1/tours/" + tourId, null, traveler).statusCode()).isEqualTo(200);
 
-        assertThat(send("DELETE", "/api/v1/tours/" + tourId, null, null).statusCode()).isEqualTo(401);
-        assertThat(send("DELETE", "/api/v1/tours/" + tourId, null, traveler).statusCode()).isEqualTo(403);
-        assertThat(send("DELETE", "/api/v1/tours/" + tourId, null, author).statusCode()).isEqualTo(204);
+        assertThat(withdraw(null, tourId, null).statusCode()).isEqualTo(401);
+        assertThat(withdraw(traveler, tourId, null).statusCode()).isEqualTo(403);
+        assertThat(withdraw(author, tourId, null).statusCode()).isEqualTo(204);
 
         String box = "minLat=41&minLon=1&maxLat=42&maxLon=3";
         for (String path : List.of(
@@ -68,9 +74,11 @@ class DeleteTourIntegrationTest {
         assertThat(booking.get("status").asString()).isEqualTo("CANCELLED");
         assertThat(booking.get("tourName").asString()).isEqualTo("Tour que se retira");
         assertThat(booking.get("tourRemoved").asBoolean()).isTrue();
+        assertThat(booking.get("cancelReason").asString()).isEqualTo("TOUR_UNAVAILABLE");
+        assertThat(booking.get("cancelledAt").isNull()).isFalse();
 
         assertThat(book(traveler, departure).statusCode()).isEqualTo(404);
-        assertThat(send("DELETE", "/api/v1/tours/" + tourId, null, author).statusCode()).isEqualTo(404);
+        assertThat(withdraw(author, tourId, null).statusCode()).isEqualTo(404);
     }
 
     @Test
@@ -85,7 +93,7 @@ class DeleteTourIntegrationTest {
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 var booking = CompletableFuture.supplyAsync(() -> together(barrier, () -> book(traveler, departure)), executor);
                 var removal = CompletableFuture.supplyAsync(
-                        () -> together(barrier, () -> send("DELETE", "/api/v1/tours/" + tourId, null, author)), executor);
+                        () -> together(barrier, () -> withdraw(author, tourId, null)), executor);
                 assertThat(removal.join().statusCode()).isEqualTo(204);
                 assertThat(booking.join().statusCode()).isIn(201, 404);
             }
@@ -93,6 +101,77 @@ class DeleteTourIntegrationTest {
         for (JsonNode booking : json(send("GET", "/api/v1/bookings/me?limit=50", null, traveler))) {
             assertThat(booking.get("status").asString()).isEqualTo("CANCELLED");
         }
+    }
+
+    @Test
+    @DisplayName("Con reservas esta semana hace falta causa mayor; sin ella el tour sigue publicado y reservable")
+    void shouldRequireForceMajeureAtShortNotice() throws Exception {
+        String author = registerAndLogin("retira_autor");
+        String traveler = registerAndLogin("retira_viajero");
+        String tourId = createTour(author, "Tour de esta semana");
+        String departure = createDeparture(author, tourId, 3);
+        assertThat(book(traveler, departure).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> refused = withdraw(author, tourId, null);
+        assertThat(refused.statusCode()).isEqualTo(409);
+        assertThat(refused.body()).contains("FORCE_MAJEURE_REQUIRED");
+        assertThat(send("GET", "/api/v1/tours/" + tourId, null, null).statusCode()).isEqualTo(200);
+        assertThat(book(traveler, departure).statusCode()).isEqualTo(201);
+
+        assertThat(withdraw(author, tourId, "{\"category\": \"SAFETY\", \"note\": \"obras\"}").statusCode()).isEqualTo(204);
+        for (JsonNode booking : json(send("GET", "/api/v1/bookings/me", null, traveler))) {
+            assertThat(booking.get("status").asString()).isEqualTo("CANCELLED");
+            assertThat(booking.get("cancelReason").asString()).isEqualTo("FORCE_MAJEURE");
+            assertThat(booking.get("cancelCategory").asString()).isEqualTo("SAFETY");
+        }
+        assertThat(jdbc.queryForObject(
+                "SELECT cancel_reason || ' ' || cancel_category || ' ' || cancel_note FROM tour_occurrences WHERE id = ?",
+                String.class, UUID.fromString(departure)
+        )).isEqualTo("TOUR_WITHDRAWN SAFETY obras");
+    }
+
+    @Test
+    @DisplayName("Mientras alguien está haciendo el tour no se puede retirar, ni con causa mayor")
+    void shouldWaitForADepartureInProgress() throws Exception {
+        String author = registerAndLogin("marcha_autor");
+        String traveler = registerAndLogin("en_marcha");
+        String tourId = createTour(author, "Tour en marcha");
+        String departure = createDeparture(author, tourId, 3);
+        assertThat(book(traveler, departure).statusCode()).isEqualTo(201);
+        jdbc.update("""
+                UPDATE tour_occurrences
+                SET occurrence_date = ?, start_time = '00:00', end_time = '23:59:59', time_zone = 'UTC'
+                WHERE id = ?
+                """, LocalDate.now(ZoneOffset.UTC), UUID.fromString(departure));
+
+        HttpResponse<String> refused = withdraw(author, tourId, "{\"category\": \"WEATHER\"}");
+
+        assertThat(refused.statusCode()).isEqualTo(409);
+        assertThat(refused.body()).contains("DEPARTURE_IN_PROGRESS");
+    }
+
+    @Test
+    @DisplayName("Si un viajero cancela justo a la vez, el tour se retira igualmente")
+    void shouldWithdrawWhileATravelerCancels() throws Exception {
+        String author = registerAndLogin("vez_autor");
+        String traveler = registerAndLogin("vez_viajero");
+        for (int round = 0; round < 15; round++) {
+            String tourId = createTour(author, "Tour a la vez " + round);
+            String booking = json(book(traveler, createDeparture(author, tourId))).get("id").asString();
+            var barrier = new CyclicBarrier(2);
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                var cancel = CompletableFuture.supplyAsync(() -> together(barrier,
+                        () -> send("POST", "/api/v1/bookings/" + booking + "/cancel", null, traveler)), executor);
+                var removal = CompletableFuture.supplyAsync(
+                        () -> together(barrier, () -> withdraw(author, tourId, null)), executor);
+                assertThat(removal.join().statusCode()).as("ronda " + round).isEqualTo(204);
+                assertThat(cancel.join().statusCode()).isIn(200, 409);
+            }
+        }
+    }
+
+    private HttpResponse<String> withdraw(String token, String tourId, String body) throws Exception {
+        return send("POST", "/api/v1/tours/" + tourId + "/withdraw", body, token);
     }
 
     private interface Request {
@@ -126,9 +205,13 @@ class DeleteTourIntegrationTest {
     }
 
     private String createDeparture(String token, String tourId) throws Exception {
+        return createDeparture(token, tourId, 30);
+    }
+
+    private String createDeparture(String token, String tourId, int daysAhead) throws Exception {
         HttpResponse<String> response = send("POST", "/api/v1/tours/" + tourId + "/occurrences", """
                 {"date": "%s", "startTime": "10:00:00", "endTime": "12:00:00", "capacity": 10}
-                """.formatted(LocalDate.now().plusDays(30)), token);
+                """.formatted(LocalDate.now().plusDays(daysAhead)), token);
         assertThat(response.statusCode()).isEqualTo(201);
         return json(response).get("id").asString();
     }

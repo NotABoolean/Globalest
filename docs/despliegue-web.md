@@ -35,8 +35,8 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml ps
 
 Qué levanta:
 - **`caddy`:** compila `frontend/` con `expo export --platform web`, sirve la SPA estática con TLS automático, envía `/api/*`, `/robots.txt`, `/sitemap.xml` y `/share/*` al backend, y reescribe `/tour/*` hacia `/share/tour/*` para bots (WhatsApp, X, Telegram, LinkedIn, Googlebot).
-- **`backend`:** Spring Boot 4.1.2 (Java 25) con `-Xmx1152m`, `FORWARD_HEADERS_STRATEGY=native`, `MEDIA_MAX_CONCURRENT_SANITIZATIONS=2`, URL pública fija de medios y Swagger desactivado.
-- **`postgres`:** PostGIS 15-3.3 con tuning para 4 GB y Flyway aplicando `V1`–`V12` automáticamente.
+- **`backend`:** Spring Boot 4.1.4 (Java 25) con `-Xmx1152m`, `FORWARD_HEADERS_STRATEGY=native`, `MEDIA_MAX_CONCURRENT_SANITIZATIONS=2`, URL pública fija de medios y Swagger desactivado.
+- **`postgres`:** PostGIS 15-3.3 con tuning para 4 GB y Flyway aplicando las migraciones automáticamente.
 - **`redis-auth`:** `noeviction` + AOF (refresh tokens, lápidas anti-robo, *rate limits* y turnos Nominatim).
 - **`redis-cache`:** `allkeys-lru` (caché de lugares e historial de tours).
 - **`prometheus` + `grafana` + `redis-exporter`:** escuchando solo en `127.0.0.1`. Para abrir Grafana desde tu portátil:
@@ -48,14 +48,17 @@ Qué levanta:
 
 ## 4. Copias de seguridad y actualización
 
-- **Backup diario** (cron):
+- **Copia diaria de la base de datos y de las fotos** (cron). Deja dos archivos por día en `backups/` y borra los de más de 14 días:
   ```bash
   0 3 * * * cd /opt/globalest && ENV_FILE=.env.prod sh scripts/backup-db.sh >> /var/log/globalest-backup.log 2>&1
   ```
-- **Probar restauración** al menos una vez:
+- **Guárdala también fuera del servidor.** Si se pierde el VPS, se pierden las copias que estén en él. Con `rclone` configurado, añade `R2_REMOTE=r2:globalest-backups` delante de `sh` y se suben solas. En R2 no se borran las antiguas: ponle una regla de caducidad.
+- **Probar restauración** al menos una vez, con la base y las fotos de la misma fecha:
   ```bash
   docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres pg_restore -U globalest -d globalest --clean --if-exists < backups/globalest-FECHA.dump
+  docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T backend sh -c 'cd "$MEDIA_UPLOAD_DIR" && tar -xf -' < backups/globalest-fotos-FECHA.tar
   ```
+- **Límite conocido:** cada día se copian todas las fotos. Cuando ocupen varios GB, convendrá pasarlas a R2 o copiar solo las nuevas.
 - **Alternativa híbrida:** si prefieres sacar el frontend y las imágenes del VPS, despliega `frontend/dist` en **Cloudflare Pages (\$0)** y crea un adaptador `S3MediaStorageAdapter` sobre `MediaStoragePort` apuntando a **Cloudflare R2 (\$0 hasta 10 GB, \$0 egress)**.
 
 ---
@@ -64,7 +67,6 @@ Qué levanta:
 
 - Sustituir `OSRM FOSSGIS` (`routing.openstreetmap.de`) y `Nominatim` público (p. ej. **Geoapify** free tier 3.000 req/día).
 - Configurar emails transaccionales (verificación de correo, recuperación de contraseña) y política RGPD/cookies.
-- Actualizar `Spring Boot` a `4.1.3+`, `bcprov-jdk18on` a `1.85+` cuando tengas acceso a Maven Central.
 
 ---
 
@@ -76,13 +78,14 @@ Si prefieres publicar la web gratis en **Cloudflare Pages** (permite uso comerci
 - **Root directory:** `frontend`
 - **Build command:** `npx expo export --platform web`
 - **Build output directory:** `dist`
+- **Ojo con las fuentes:** este comando deja las fuentes en `dist/assets/node_modules`, que Pages no sube. Antes de usar esta vía hay que cambiar el nombre de esa carpeta, como hace `frontend/scripts/publish-demo.js` con la demo.
 - **Variables de entorno:**
   - `EXPO_PUBLIC_API_URL=https://api.tu-dominio.com`
   - `API_ORIGIN=https://api.tu-dominio.com`
 
 El repositorio ya incluye:
 - `frontend/functions/_middleware.js`: replica el pre-render `@seo_bots` de Caddy (`/tour/*` → `/share/tour/*` para WhatsApp, X, Telegram, LinkedIn, Googlebot) y reenvía `/robots.txt`, `/sitemap.xml` y `/share/*` al backend. Si el backend falla o devuelve `5xx` en una vista previa, cae automáticamente a la SPA.
-- `frontend/public/_headers`: aplica cabeceras de seguridad en estáticos y caché inmutable de 1 año en `/_expo/static/*`.
+- `frontend/public/_headers`: aplica cabeceras de seguridad en estáticos. No pone caché larga en `/_expo/static/*`: si falta un archivo, Pages responde con `index.html`, y el navegador lo guardaría como si fuera el código.
 
 ### Variables del backend para Neon/Supabase y Upstash
 - **PostgreSQL + PostGIS (Neon o Supabase):**
@@ -109,10 +112,15 @@ El repositorio ya incluye:
 
 Para enseñar Globalest a startups, empresas o clientes sin pagar servidor ni depender de *cold starts*, activa el modo demo estático:
 
-- **Root directory:** `frontend`
-- **Build command:** `npx expo export --platform web`
-- **Build output directory:** `dist`
-- **Variable de entorno (única necesaria):**
-  - `EXPO_PUBLIC_DEMO_MODE=true`
+```bash
+cd frontend
+npm run demo:publish
+```
+
+Compila, corrige las fuentes y sube el resultado a **https://globalest.pages.dev** (proyecto `globalest` de Cloudflare Pages). La primera vez en un equipo hay que iniciar sesión con `npx wrangler login`. Para compilar sin publicar: `npm run demo:build`, que deja la web en `frontend/dist`.
+
+- **Se publica lo que hay en tu carpeta**, también los cambios sin commit. La web no se actualiza sola al subir a GitHub.
+- **Por qué un script y no `expo export` a secas:** Pages no sube carpetas llamadas `node_modules` y Expo deja ahí las fuentes. El script cambia el nombre de esa carpeta; sin eso, la web sale sin tipografía ni iconos.
+- **Volver atrás:** en el panel de Cloudflare, *Workers & Pages → globalest → Deployments*, se puede recuperar una versión anterior.
 
 En este modo no se necesita `EXPO_PUBLIC_API_URL` ni backend activo: se cargan 22 tours repartidos por el mundo, nueve de ellos en Barcelona, con fechas futuras dinámicas, sesión de ejemplo ya iniciada y persistencia en `localStorage` para probar reservas, cancelaciones, reseñas y publicación de tours, más un aviso discreto con botón **Reiniciar**. El backend Java 25 + PostGIS + Redis permanece intacto en `backend/`.
