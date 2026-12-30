@@ -37,8 +37,13 @@ class GeminiTextEmbedderTest {
     /** El vector de cada texto es su longitud: así se ve si se ha cambiado el orden. */
     private static String lengthAsVector(JsonNode body) {
         return "{\"embeddings\":[" + body.path("requests").valueStream()
-                .map(request -> "{\"values\":[" + textOf(request).length() + "]}")
+                .map(request -> vector(textOf(request).length()))
                 .collect(joining(",")) + "],\"usageMetadata\":{\"promptTokenCount\":7}}";
+    }
+
+    /** 768 números: el primero es el dado y los demás, cero. */
+    private static String vector(Object first) {
+        return "{\"values\":[" + first + ",0".repeat(767) + "]}";
     }
 
     private static String textOf(JsonNode request) {
@@ -71,7 +76,7 @@ class GeminiTextEmbedderTest {
     @Test
     @DisplayName("Si Google no dice los tokens, se estiman: uno por cada cuatro caracteres")
     void estimatesTokens() {
-        gemini.answer = _ -> "{\"embeddings\":[{\"values\":[1]}]}";
+        gemini.answer = _ -> "{\"embeddings\":[" + vector(1) + "]}";
 
         assertThat(embedder.embed(List.of(new EmbeddingInput.Document("A", "x"))).inputTokens()).isEqualTo(5);
     }
@@ -95,9 +100,20 @@ class GeminiTextEmbedderTest {
     void failsWhenCountDiffers() {
         List<EmbeddingInput> two = List.of(new EmbeddingInput.Query("mar"), new EmbeddingInput.Query("sol"));
 
-        gemini.answer = _ -> "{\"embeddings\":[{\"values\":[1]}]}";
+        gemini.answer = _ -> "{\"embeddings\":[" + vector(1) + "]}";
         assertThatThrownBy(() -> embedder.embed(two)).isInstanceOf(AssistantUnavailableException.class);
-        gemini.answer = _ -> "{\"embeddings\":[{\"values\":[1]},{\"values\":[]}]}";
+        gemini.answer = _ -> "{\"embeddings\":[" + vector(1) + ",{\"values\":[]}]}";
         assertThatThrownBy(() -> embedder.embed(two)).isInstanceOf(AssistantUnavailableException.class);
+    }
+
+    @Test
+    @DisplayName("Un vector corto o con algo que no es un número es un fallo, y no se queda en memoria")
+    void failsWithBrokenVectors() {
+        List<EmbeddingInput> one = List.of(new EmbeddingInput.Query("mar"));
+
+        for (String broken : List.of("{\"values\":[1,2]}", vector("\"hola\""), vector("null"), vector("1e999"))) {
+            gemini.answer = _ -> "{\"embeddings\":[" + broken + "]}";
+            assertThatThrownBy(() -> embedder.embed(one)).isInstanceOf(AssistantUnavailableException.class);
+        }
     }
 }

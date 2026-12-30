@@ -39,8 +39,7 @@ public record Recommendation(Tour tour, String reason, String quote) {
         candidates.forEach(tour -> pending.put(tour.getId(), tour));
 
         return picks.stream()
-                .filter(pick -> pick.tourId() != null && pending.containsKey(pick.tourId()))
-                .filter(pick -> isRealQuote(pick.quote(), pending.get(pick.tourId())))
+                .filter(pick -> isGenuine(pick, pending))
                 // Al sacarlo del mapa, un tour repetido ya no se encuentra.
                 .map(pick -> new Recommendation(
                         pending.remove(pick.tourId()),
@@ -49,6 +48,22 @@ public record Recommendation(Tour tour, String reason, String quote) {
                 .filter(item -> item.reason() != null || item.quote() != null)
                 .limit(MAX_RESULTS)
                 .toList();
+    }
+
+    /**
+     * Dice si alguna elección se sostiene, aunque luego se oculte por anunciar una oferta. Si la IA elige y
+     * ninguna se sostiene, ha fallado ella: no es que no haya tours.
+     */
+    public static boolean anyGenuine(List<TourPick> picks, List<Tour> candidates) {
+        Map<UUID, Tour> byId = new HashMap<>();
+        candidates.forEach(tour -> byId.put(tour.getId(), tour));
+        return picks.stream().anyMatch(pick -> isGenuine(pick, byId));
+    }
+
+    private static boolean isGenuine(TourPick pick, Map<UUID, Tour> tours) {
+        return pick.tourId() != null
+                && tours.containsKey(pick.tourId())
+                && isRealQuote(pick.quote(), tours.get(pick.tourId()));
     }
 
     private static boolean isRealQuote(String quote, Tour tour) {

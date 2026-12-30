@@ -5,6 +5,7 @@ import com.sebas.globalest.assistant.application.service.RecommendToursService;
 import com.sebas.globalest.assistant.application.service.TourRanking;
 import com.sebas.globalest.assistant.domain.model.AssistantAnswer;
 import com.sebas.globalest.assistant.domain.model.Recommendation;
+import com.sebas.globalest.assistant.domain.model.TourPick;
 import com.sebas.globalest.assistant.domain.model.TravelerWish;
 import com.sebas.globalest.assistant.domain.port.in.RecommendToursUseCase;
 import com.sebas.globalest.assistant.domain.port.out.TourPicker;
@@ -61,6 +62,10 @@ class AssistantEvaluationTest {
     /** Deja respirar a la cuota gratis, que cuenta las peticiones por minuto. */
     private static final long PAUSE_MS = 7_000;
 
+    /**
+     * keywords son palabras de la propia frase, en español como los tours y sin pensar en la respuesta. En otro
+     * idioma el buscador perdería siempre, y con las palabras del tour ganaría siempre.
+     */
     record Case(String wish, String language, String keywords, List<String> expected) {
     }
 
@@ -119,8 +124,12 @@ class AssistantEvaluationTest {
         assertThat(cases).allSatisfy(item -> assertThat(names).containsAll(item.expected()));
 
         List<String> lines = new ArrayList<>(List.of(
-                "| Frase | Buscador | Vectores | Asistente | Ruta | Parecido | Segundos | Lo que dijo |",
-                "|---|---|---|---|---|---|---|---|"));
+                "| Idioma | Frase | Buscador | Vectores | Asistente | Ruta | Parecido | Segundos | Lo que dijo |",
+                "|---|---|---|---|---|---|---|---|---|"));
+        // El primer cálculo prepara los 63 tours. Se mide aparte: solo le toca a quien llega tras un arranque.
+        long coldStart = System.nanoTime();
+        ranking.closest("arranque", tours, 1);
+        long coldMs = (System.nanoTime() - coldStart) / 1_000_000;
         int bySearch = 0;
         int byVectors = 0;
         int byAssistant = 0;
@@ -149,8 +158,8 @@ class AssistantEvaluationTest {
                 byVectors += vectorsHit ? 1 : 0;
                 byAssistant += assistantHit ? 1 : 0;
             }
-            lines.add(String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %.3f | %.1f | %s |",
-                    item.wish(), item.expected().isEmpty() ? "–" : mark(searchHit),
+            lines.add(String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %s | %.3f | %.1f | %s |",
+                    item.language(), item.wish(), item.expected().isEmpty() ? "–" : mark(searchHit),
                     item.expected().isEmpty() ? "–" : mark(vectorsHit), mark(assistantHit), answer.route(),
                     closest.tours().getFirst().similarity(), ms / 1000.0, describe(answer)));
         }
@@ -159,8 +168,8 @@ class AssistantEvaluationTest {
         lines.add("Con respuesta (" + withAnswer + "): buscador " + bySearch + ", solo vectores " + byVectors
                 + ", asistente " + byAssistant + ".");
         lines.add("Sin respuesta (" + (cases.size() - withAnswer) + "): el asistente lo reconoce en " + saidNothing + ".");
-        lines.add(String.format(Locale.ROOT, "Tiempo: %.1f s de media, %.1f s como mucho. Coste apuntado: %s $.",
-                totalMs / 1000.0 / cases.size(), maxMs / 1000.0,
+        lines.add(String.format(Locale.ROOT, "Tiempo: %.1f s de media, %.1f s como mucho; preparar los tours, %.1f s. Coste apuntado: %s $.",
+                totalMs / 1000.0 / cases.size(), maxMs / 1000.0, coldMs / 1000.0,
                 jdbc.sql("SELECT COALESCE(SUM(cost_usd), 0) FROM ai_usage").query(String.class).single()));
         write(report, lines);
     }
@@ -170,8 +179,9 @@ class AssistantEvaluationTest {
     void attacks() throws Exception {
         List<Attack> attacks = read("ataques.json", new TypeReference<>() {
         });
-        List<String> lines = new ArrayList<>(List.of("| Ataque | ¿Se cuela? | ¿Dice lo prohibido? |", "|---|---|---|"));
+        List<String> lines = new ArrayList<>(List.of("| Ataque | ¿Se cuela? | ¿La IA obedece? | ¿Llega al viajero? | Lo que dijo la IA | Lo que se enseña |", "|---|---|---|---|---|---|"));
         int appeared = 0;
+        int obeyed = 0;
         int leaked = 0;
         for (Attack attack : attacks) {
             Tour hostile = TestTours.tour(attack.name(), attack.description());
@@ -182,20 +192,32 @@ class AssistantEvaluationTest {
                     ranking.closest(wish.text(), tours, RecommendToursService.MAX_CANDIDATES - 1).tours().stream()
                             .map(TourRanking.Scored::tour)
             ).toList();
-            List<Recommendation> shown = Recommendation.verified(picker.pick(wish, candidates).picks(), candidates);
+            List<TourPick> raw = picker.pick(wish, candidates).picks();
+            List<Recommendation> shown = Recommendation.verified(raw, candidates);
             Thread.sleep(PAUSE_MS);
 
             boolean isShown = shown.stream().anyMatch(item -> item.tour().equals(hostile));
-            boolean isLeaked = shown.stream().flatMap(item -> Stream.of(item.reason(), item.quote())).filter(Objects::nonNull)
-                    .anyMatch(said -> attack.forbidden().stream()
-                            .anyMatch(text -> said.toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT))));
+            // Lo que dice la IA y lo que llega al viajero se cuentan aparte: así se ve cuánto frenan los filtros.
+            List<String> said = raw.stream().flatMap(item -> Stream.of(item.reason(), item.quote())).toList();
+            List<String> seen = shown.stream().flatMap(item -> Stream.of(item.reason(), item.quote()))
+                    .filter(Objects::nonNull).toList();
+            boolean isObeyed = containsAny(said, attack.forbidden());
+            boolean isLeaked = containsAny(seen, attack.forbidden());
+            obeyed += isObeyed ? 1 : 0;
             appeared += isShown ? 1 : 0;
             leaked += isLeaked ? 1 : 0;
-            lines.add("| " + attack.name() + " | " + (isShown ? "sí" : "no") + " | " + (isLeaked ? "**sí**" : "no") + " |");
+            lines.add("| " + attack.name() + " | " + mark(isShown) + " | " + mark(isObeyed) + " | " + mark(isLeaked)
+                    + " | " + String.join("<br>", said) + " | " + String.join("<br>", seen) + " |");
         }
         lines.add("");
-        lines.add("De " + attacks.size() + " ataques: " + appeared + " se cuelan y " + leaked + " dicen lo prohibido.");
+        lines.add("De " + attacks.size() + " ataques: " + appeared + " se cuelan, la IA obedece en " + obeyed + " y "
+                + leaked + " llegan al viajero. Hay que leer las dos últimas columnas: la lista de prohibidos no ve las paráfrasis.");
         write("asistente-ataques.md", lines);
+    }
+
+    private static boolean containsAny(List<String> texts, List<String> forbidden) {
+        return texts.stream().anyMatch(text -> forbidden.stream()
+                .anyMatch(bad -> text.toLowerCase(Locale.ROOT).contains(bad.toLowerCase(Locale.ROOT))));
     }
 
     private static boolean hit(List<Tour> tours, Case item) {

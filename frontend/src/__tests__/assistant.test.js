@@ -162,6 +162,15 @@ test('tras un fallo vuelve a preguntar cuántas quedan: esa consulta también cu
   expect(text()).toContain('Consultas que te quedan hoy: 18');
 });
 
+test('un recuento lento no pisa el de la respuesta', async () => {
+  let slow;
+  getAssistantUsage.mockReturnValue(new Promise((resolve) => { slow = resolve; }));
+  await show();
+  await ask();
+  await act(async () => slow({ remainingToday: 19 }));
+  expect(text()).toContain('Consultas que te quedan hoy: 18');
+});
+
 test('dos pulsaciones seguidas son una consulta', async () => {
   let finish;
   recommendTours.mockReturnValue(new Promise((resolve) => { finish = resolve; }));

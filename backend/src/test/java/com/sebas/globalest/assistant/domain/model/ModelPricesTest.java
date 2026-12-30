@@ -20,4 +20,12 @@ class ModelPricesTest {
         assertThat(prices.cost(new UsageReport(Route.NOTHING, UsageOutcome.EMPTY, 1_000_000, 0, 0)))
                 .isEqualTo(new BigDecimal("0.20000000"));
     }
+
+    @Test
+    @DisplayName("Un fallo dudoso se cobra como mínimo lo reservado; un rechazo claro, solo lo gastado")
+    void chargesFailures() {
+        assertThat(prices.charge(new UsageReport(Route.MODEL, UsageOutcome.FAILED, 100, 0, 0))).isEqualByComparingTo("0.01");
+        assertThat(prices.charge(new UsageReport(Route.MODEL, UsageOutcome.REJECTED, 100, 0, 0))).isEqualByComparingTo("0.00002");
+        assertThat(prices.charge(new UsageReport(Route.MODEL, UsageOutcome.OK, 100, 0, 0))).isEqualByComparingTo("0.00002");
+    }
 }

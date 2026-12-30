@@ -113,7 +113,10 @@ class GeminiTourPickerTest {
         gemini.status = status;
 
         assertThatThrownBy(() -> picker.pick(WISH, List.of(sea)))
-                .isInstanceOf(AssistantUnavailableException.class).hasMessageContaining(String.valueOf(status));
+                .isInstanceOfSatisfying(AssistantUnavailableException.class, ex -> {
+                    assertThat(ex).hasMessageContaining(String.valueOf(status));
+                    assertThat(ex.mayHaveCost()).as("Google no cobra lo que rechaza").isFalse();
+                });
     }
 
     @ParameterizedTest
@@ -126,7 +129,7 @@ class GeminiTourPickerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Claro, te recomiendo el kayak", "{\"picks\":[{\"tourId\"", "{\"otra\":1}", ""})
+    @ValueSource(strings = {"Claro, te recomiendo el kayak", "{\"picks\":[{\"tourId\"", "{\"otra\":1}", "", "{\"picks\":[{\"tourId\":\"el primero\",\"reason\":\"a\",\"quote\":\"b\"}]}"})
     @DisplayName("Y un texto que no sigue el formato")
     void translatesUnexpectedText(String text) {
         modelSays(text);
@@ -151,5 +154,16 @@ class GeminiTourPickerTest {
         gemini.close();
 
         assertThatThrownBy(() -> picker.pick(WISH, List.of(sea))).isInstanceOf(AssistantUnavailableException.class);
+    }
+
+    @Test
+    @DisplayName("Una clave con un carácter raro no aparece en el error")
+    void hidesBrokenKey() {
+        var broken = new GeminiTourPicker(
+                new GeminiClient("http://127.0.0.1:1", "clave\u200Bsecreta", gemini.json), gemini.json, "m");
+
+        assertThatThrownBy(() -> broken.pick(WISH, List.of(sea)))
+                .isInstanceOf(AssistantUnavailableException.class)
+                .satisfies(ex -> assertThat(ex.toString()).doesNotContain("secreta"));
     }
 }

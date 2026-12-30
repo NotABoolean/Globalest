@@ -1,5 +1,6 @@
 package com.sebas.globalest.assistant.application.service;
 
+import com.sebas.globalest.assistant.domain.exception.AssistantUnavailableException;
 import com.sebas.globalest.assistant.domain.model.AssistantAnswer;
 import com.sebas.globalest.assistant.domain.model.Picks;
 import com.sebas.globalest.assistant.domain.model.Recommendation;
@@ -29,7 +30,8 @@ import java.util.UUID;
  */
 public class RecommendToursService implements RecommendToursUseCase {
 
-    public static final int MAX_TOURS = 100;
+    // Con la frase suman 100 textos, lo que cabe en una sola llamada para crear vectores.
+    public static final int MAX_TOURS = 99;
     public static final int MAX_CANDIDATES = 8;
 
     private final FindToursByRegionUseCase search;
@@ -95,10 +97,20 @@ public class RecommendToursService implements RecommendToursUseCase {
 
             List<Tour> candidates = closest.tours().stream().map(TourRanking.Scored::tour).toList();
             Picks picks = picker.pick(wish, candidates);
+            report = new UsageReport(Route.MODEL, UsageOutcome.FAILED,
+                    closest.inputTokens(), picks.inputTokens(), picks.outputTokens());
+            if (!picks.picks().isEmpty() && !Recommendation.anyGenuine(picks.picks(), candidates)) {
+                throw new AssistantUnavailableException("La IA eligió tours, pero ninguno se pudo comprobar", true);
+            }
             List<Recommendation> verified = Recommendation.verified(picks.picks(), candidates);
             report = new UsageReport(Route.MODEL, verified.isEmpty() ? UsageOutcome.EMPTY : UsageOutcome.OK,
                     closest.inputTokens(), picks.inputTokens(), picks.outputTokens());
             return answer(userId, Route.MODEL, verified);
+        } catch (AssistantUnavailableException ex) {
+            if (!ex.mayHaveCost()) {
+                report = new UsageReport(Route.MODEL, UsageOutcome.REJECTED, report.embeddingTokens(), 0, 0);
+            }
+            throw ex;
         } finally {
             usage.close(usageId, report);
         }

@@ -39,7 +39,7 @@ public class MeteredUsageLedger implements UsageLedger {
         registry.counter("assistant.tokens", "type", "embedding").increment(report.embeddingTokens());
         registry.counter("assistant.tokens", "type", "input").increment(report.inputTokens());
         registry.counter("assistant.tokens", "type", "output").increment(report.outputTokens());
-        registry.counter("assistant.cost.usd").increment(prices.cost(report).doubleValue());
+        registry.counter("assistant.cost.usd").increment(prices.charge(report).doubleValue());
     }
 
     @Override

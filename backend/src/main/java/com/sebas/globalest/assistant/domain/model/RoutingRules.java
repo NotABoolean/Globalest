@@ -26,15 +26,15 @@ public final class RoutingRules {
     private static final int MAX_WORDS = 3;
     private static final Pattern NOT_A_LETTER = Pattern.compile("[^\\p{L}]+");
     private static final Pattern DIGIT = Pattern.compile("\\p{Nd}");
-    private static final Pattern ENGLISH_NOT = Pattern.compile("n['’]t\\b");
+    private static final Pattern ENGLISH_NOT = Pattern.compile("(?:n['’]t|\\b(?:dont|doesnt|didnt|isnt|wont|cant))\\b");
 
     // Todas las palabras van sin tildes y en minúsculas, como las deja SearchTextNormalizer.
     private static final Set<String> NEGATIONS = words("""
-            sin no nada ni nunca evitar menos excepto
-            sense res mai menys
-            without not never avoid except
-            senza non niente mai evitare meno
-            ohne nicht kein keine keinen nie""");
+            sin no nada ni nunca evitar evitando evita menos excepto salvo apenas tampoco ningun ninguna poco poca pocos pocas
+            sense res mai menys evitant cap tampoc gaire pocs poques
+            without not never avoid avoiding except hardly few less neither nor
+            senza non niente mai evitare evitando meno nessun nessuna nessuno poco poca pochi poche tranne
+            ohne nicht kein keine keinen keiner keinem nie wenig wenige weniger kaum""");
 
     private static final Set<String> EMPTY_WORDS = words("""
             tour tours ruta rutas paseo paseos visita visitas excursion excursiones plan planes busco quiero

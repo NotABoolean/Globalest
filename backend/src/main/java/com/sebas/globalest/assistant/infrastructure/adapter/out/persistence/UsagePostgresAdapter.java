@@ -5,7 +5,6 @@ import com.sebas.globalest.assistant.domain.exception.AssistantLimitException.Sc
 import com.sebas.globalest.assistant.domain.exception.AssistantUnavailableException;
 import com.sebas.globalest.assistant.domain.model.ModelPrices;
 import com.sebas.globalest.assistant.domain.model.UsageLimits;
-import com.sebas.globalest.assistant.domain.model.UsageOutcome;
 import com.sebas.globalest.assistant.domain.model.UsageReport;
 import com.sebas.globalest.assistant.domain.port.out.UsageLedger;
 import com.sebas.globalest.shared.domain.UuidV7;
@@ -32,8 +31,6 @@ public class UsagePostgresAdapter implements UsageLedger {
 
     // Distinto del que usa el cierre de cuentas en UserPostgresAdapter.
     private static final long USAGE_LOCK = 7_301_202_618L;
-    /** Lo que se aparta por consulta hasta saber su precio. Una normal cuesta unas ocho veces menos. */
-    private static final BigDecimal RESERVED_USD = new BigDecimal("0.01");
 
     private record Totals(int user, int day, BigDecimal monthUsd) {
     }
@@ -66,7 +63,7 @@ public class UsagePostgresAdapter implements UsageLedger {
                         .query(String.class).optional();
                 OffsetDateTime now = now();
                 Totals totals = totals(userId, now);
-                if (totals.monthUsd().add(RESERVED_USD).compareTo(limits.usdPerMonth()) > 0) {
+                if (totals.monthUsd().add(ModelPrices.RESERVED_USD).compareTo(limits.usdPerMonth()) > 0) {
                     throw new AssistantLimitException(Scope.MONTHLY_BUDGET);
                 }
                 if (totals.day() >= limits.perDay()) {
@@ -77,22 +74,18 @@ public class UsagePostgresAdapter implements UsageLedger {
                 }
                 UUID id = UuidV7.generate();
                 jdbc.sql("INSERT INTO ai_usage (id, user_id, created_at, cost_usd) VALUES (:id, :user, :now, :cost)")
-                        .param("id", id).param("user", userId).param("now", now).param("cost", RESERVED_USD)
+                        .param("id", id).param("user", userId).param("now", now).param("cost", ModelPrices.RESERVED_USD)
                         .update();
                 return id;
             });
         } catch (DataIntegrityViolationException _) {
             // Cuenta recién borrada con un token que aún no ha caducado.
-            throw new AssistantUnavailableException("La cuenta que pregunta ya no existe");
+            throw new AssistantUnavailableException("La cuenta que pregunta ya no existe", false);
         }
     }
 
     @Override
     public void close(UUID usageId, UsageReport report) {
-        BigDecimal cost = prices.cost(report);
-        if (report.outcome() == UsageOutcome.FAILED) {
-            cost = cost.max(RESERVED_USD);
-        }
         jdbc.sql("""
                         UPDATE ai_usage
                         SET route = :route, outcome = :outcome, embedding_tokens = :embedding,
@@ -101,14 +94,14 @@ public class UsagePostgresAdapter implements UsageLedger {
                         """)
                 .param("route", report.route().name()).param("outcome", report.outcome().name())
                 .param("embedding", report.embeddingTokens()).param("input", report.inputTokens())
-                .param("output", report.outputTokens()).param("cost", cost).param("id", usageId)
+                .param("output", report.outputTokens()).param("cost", prices.charge(report)).param("id", usageId)
                 .update();
     }
 
     @Override
     public int remainingToday(UUID userId) {
         Totals totals = totals(userId, now());
-        if (totals.monthUsd().add(RESERVED_USD).compareTo(limits.usdPerMonth()) > 0) {
+        if (totals.monthUsd().add(ModelPrices.RESERVED_USD).compareTo(limits.usdPerMonth()) > 0) {
             return 0;
         }
         return Math.max(0, Math.min(limits.perUserPerDay() - totals.user(), limits.perDay() - totals.day()));

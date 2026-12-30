@@ -41,4 +41,16 @@ class MeteredUsageLedgerTest {
         assertThat(registry.getMeters()).noneMatch(meter ->
                 meter.getId().toString().contains(user.toString()) || meter.getId().toString().contains(usage.toString()));
     }
+
+    @Test
+    @DisplayName("Grafana cuenta el mismo dinero que frena el asistente")
+    void publishesReservedCostOfFailures() {
+        var registry = new SimpleMeterRegistry();
+        var ledger = new MeteredUsageLedger(mock(UsageLedger.class), registry,
+                new ModelPrices(new BigDecimal("0.20"), new BigDecimal("0.30"), new BigDecimal("2.50")));
+
+        ledger.close(UUID.randomUUID(), new UsageReport(Route.MODEL, UsageOutcome.FAILED, 0, 0, 0));
+
+        assertThat(registry.get("assistant.cost.usd").counter().count()).isCloseTo(0.01, within(1e-9));
+    }
 }

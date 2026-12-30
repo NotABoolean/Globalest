@@ -69,20 +69,35 @@ public class GeminiTextEmbedder implements TextEmbedder {
     private static List<float[]> readVectors(JsonNode answer, int expected) {
         List<float[]> vectors = answer.path("embeddings").valueStream()
                 .map(embedding -> toArray(embedding.path("values")))
-                .filter(vector -> vector.length > 0)
                 .toList();
         if (vectors.size() != expected) {
             throw new AssistantUnavailableException(
-                    "Gemini devolvió " + vectors.size() + " vectores y se esperaban " + expected);
+                    "Gemini devolvió " + vectors.size() + " vectores y se esperaban " + expected, true);
         }
         return vectors;
     }
 
+    /**
+     * Exige el tamaño pedido y números de verdad. Un vector roto que llegara a la memoria estropearía todas las
+     * consultas siguientes.
+     */
     private static float[] toArray(JsonNode values) {
         float[] vector = new float[values.size()];
         for (int i = 0; i < vector.length; i++) {
-            vector[i] = (float) values.path(i).asDouble();
+            vector[i] = values.path(i).isNumber() ? (float) values.path(i).asDouble() : Float.NaN;
+        }
+        if (vector.length != DIMENSIONS || !allFinite(vector)) {
+            throw new AssistantUnavailableException("Gemini devolvió un vector que no se puede usar", true);
         }
         return vector;
+    }
+
+    private static boolean allFinite(float[] vector) {
+        for (float value : vector) {
+            if (!Float.isFinite(value)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

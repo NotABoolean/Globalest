@@ -172,6 +172,8 @@ class UsagePostgresAdapterIntegrationTest {
         assertThat(totalCost()).isEqualByComparingTo("0.01");
         ledger.close(ledger.open(ana), new UsageReport(Route.MODEL, UsageOutcome.FAILED, 1_000_000, 0, 0));
         assertThat(totalCost()).isEqualByComparingTo("0.21");
+        ledger.close(ledger.open(ana), new UsageReport(Route.MODEL, UsageOutcome.REJECTED, 0, 0, 0));
+        assertThat(totalCost()).as("un rechazo no gasta presupuesto").isEqualByComparingTo("0.21");
     }
 
     @Test

@@ -25,7 +25,7 @@ flowchart LR
 
 ## Global Constraints
 
-- De 0 a 3 tours. 8 candidatos por consulta. Como mucho 100 tours en total.
+- De 0 a 3 tours. 8 candidatos por consulta. Como mucho 99 tours en total.
 - La frase tiene de 3 a 300 caracteres, sin contar los espacios de los extremos.
 - Idiomas: `es`, `ca`, `en`, `it`, `de`.
 - La cita aparece letra por letra en la descripción y mide al menos 10 caracteres. Si no, se descarta el tour.

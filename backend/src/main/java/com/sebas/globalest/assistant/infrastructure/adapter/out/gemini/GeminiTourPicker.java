@@ -115,16 +115,20 @@ public class GeminiTourPicker implements TourPicker {
         try {
             picks = jsonMapper.readTree(text).path("picks");
         } catch (JacksonException _) {
-            throw new AssistantUnavailableException("Gemini devolvió un texto que no es JSON");
+            throw new AssistantUnavailableException("Gemini devolvió un texto que no es JSON", true);
         }
         if (!picks.isArray()) {
-            throw new AssistantUnavailableException("Gemini devolvió un JSON sin elecciones");
+            throw new AssistantUnavailableException("Gemini devolvió un JSON sin elecciones", true);
         }
-        return picks.valueStream()
+        List<TourPick> valid = picks.valueStream()
                 .flatMap(pick -> parseId(pick.path("tourId").asString(""))
                         .map(id -> new TourPick(id, pick.path("reason").asString(""), pick.path("quote").asString("")))
                         .stream())
                 .toList();
+        if (valid.isEmpty() && !picks.isEmpty()) {
+            throw new AssistantUnavailableException("Gemini eligió tours con identificadores que no existen", true);
+        }
+        return valid;
     }
 
     private static Optional<UUID> parseId(String raw) {

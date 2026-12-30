@@ -18,14 +18,20 @@ public final class ReasonGuard {
 
     public static final int MAX_LENGTH = 300;
 
-    // Sobre texto ya en minúsculas y sin tildes.
+    // Sobre texto ya en minúsculas y sin tildes. No es una lista perfecta: frena lo habitual en cinco idiomas.
     private static final Pattern OFFER = Pattern.compile(
-            "[\\p{Sc}%]|https?:|www\\."
-                    + "|\\b(?:gratis|gratuit\\w*|descuent\\w*|ofert\\w*|descompt\\w*|discount\\w*|free of charge|for free"
-                    + "|scont\\w*|rabatt\\w*|kostenlos\\w*|euros?|dolar\\w*|dollars?"
+            "[\\p{Sc}%]|" + SafeText.LINK
+                    + "|\\b(?:gratis|gratuit\\w*|descuent\\w*|ofert\\w*|rebaj\\w*|barat[oa]s?|economic[oa]s?|precios?"
+                    + "|ahorr\\w*|sin (?:coste|costo|cargo)|promocion\\w*"
+                    + "|descompt\\w*|rebaix\\w*|preus?|estalvi\\w*|sense cost"
+                    + "|discount\\w*|cheap\\w*|prices?|bargain\\w*|savings?|no cost"
+                    + "|scont\\w*|offert[ae]|prezz[oi]|risparmi\\w*|economic(?:i|he)|promozion\\w*"
+                    + "|rabatt\\w*|kostenlos\\w*|angebote?|umsonst|erma(?:ß|ss)ig\\w*|(?:preis)?gunstig\\w*|billig\\w*|preise?"
+                    + "|euros?|eur|usd|gbp|dolar\\w*|dollars?"
                     + "|por ciento|per cent|percent|per cento|prozent)\\b"
+                    // «Crowd-free» y «free of crowds» no hablan de dinero.
+                    + "|(?<![\\w-])free\\b(?! (?:of|from) (?!charge))"
     );
-
     private static final Pattern DIGIT = Pattern.compile("\\p{Nd}");
 
     private ReasonGuard() {
@@ -44,6 +50,6 @@ public final class ReasonGuard {
      * Dice si un texto habla de dinero, de rebajas o manda a otra web.
      */
     public static boolean isOffer(String text) {
-        return OFFER.matcher(SearchTextNormalizer.normalize(text)).find();
+        return OFFER.matcher(SearchTextNormalizer.normalize(SafeText.flatten(text))).find();
     }
 }

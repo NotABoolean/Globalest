@@ -37,7 +37,7 @@ public record AssistantProperties(
             @DefaultValue("0.20") BigDecimal usdPerMillion
     ) {
         public Embedding {
-            check(provider, apiKey);
+            apiKey = cleanKey(provider, apiKey);
         }
     }
 
@@ -50,16 +50,22 @@ public record AssistantProperties(
             @DefaultValue("2.50") BigDecimal usdPerMillionOutput
     ) {
         public Picker {
-            check(provider, apiKey);
+            apiKey = cleanKey(provider, apiKey);
         }
     }
 
-    private static void check(String provider, String apiKey) {
+    private static String cleanKey(String provider, String apiKey) {
         if (!"gemini".equals(provider)) {
             throw new IllegalArgumentException("El asistente no conoce el proveedor «" + provider + "». Solo existe gemini.");
         }
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalArgumentException("El asistente está encendido y falta GEMINI_API_KEY.");
         }
+        String key = apiKey.strip();
+        // Sin enseñarla: este mensaje acaba en el log.
+        if (!key.chars().allMatch(c -> c > 0x20 && c < 0x7F)) {
+            throw new IllegalArgumentException("GEMINI_API_KEY tiene caracteres raros. Vuelve a copiarla.");
+        }
+        return key;
     }
 }

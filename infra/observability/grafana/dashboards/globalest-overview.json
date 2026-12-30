@@ -396,12 +396,12 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(assistant_cost_usd_total{application=\"globalest\"}[30d]))",
+          "expr": "sum(increase(assistant_cost_usd_total{application=\"globalest\"}[15d]))",
           "legendFormat": "USD",
           "refId": "A"
         }
       ],
-      "title": "Asistente — Coste Estimado (30 días)",
+      "title": "Asistente — Coste Estimado (15 días)",
       "type": "timeseries"
     }
   ],

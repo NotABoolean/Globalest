@@ -62,4 +62,12 @@ class AssistantConfigTest {
         runner.withPropertyValues(ON, KEYS, "globalest.assistant.picker.api-key=b", "globalest.assistant.picker.provider=ollama")
                 .run(context -> assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("ollama"));
     }
+
+    @Test
+    @DisplayName("Una clave mal pegada no arranca, y el aviso no la enseña")
+    void failsWithBrokenKey() {
+        runner.withPropertyValues(ON, "globalest.assistant.embedding.api-key=AIza\u200BSECRETO", "globalest.assistant.picker.api-key=b")
+                .run(context -> assertThat(context.getStartupFailure()).rootCause()
+                        .hasMessageContaining("GEMINI_API_KEY").hasMessageNotContaining("SECRETO"));
+    }
 }

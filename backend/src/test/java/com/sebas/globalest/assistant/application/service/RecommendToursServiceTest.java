@@ -146,9 +146,39 @@ class RecommendToursServiceTest {
     @Test
     @DisplayName("Si la IA falla, queda apuntado y el fallo llega fuera")
     void closesUsageOnFailure() {
-        when(picker.pick(any(), any())).thenThrow(new AssistantUnavailableException("sin respuesta"));
+        when(picker.pick(any(), any())).thenThrow(new AssistantUnavailableException("sin respuesta", true));
 
         assertThatThrownBy(() -> service(0).recommend(USER, LONG_WISH)).isInstanceOf(AssistantUnavailableException.class);
         verify(usage).close(USAGE, new UsageReport(Route.MODEL, UsageOutcome.FAILED, 3, 0, 0));
+    }
+
+    @Test
+    @DisplayName("Si Google rechaza la petición no ha cobrado: no se queda la reserva")
+    void marksRejections() {
+        when(picker.pick(any(), any())).thenThrow(new AssistantUnavailableException("429", false));
+
+        assertThatThrownBy(() -> service(0).recommend(USER, LONG_WISH)).isInstanceOf(AssistantUnavailableException.class);
+        verify(usage).close(USAGE, new UsageReport(Route.MODEL, UsageOutcome.REJECTED, 3, 0, 0));
+    }
+
+    @Test
+    @DisplayName("Si la IA elige y nada se puede comprobar, es un fallo: no es «no hay nada»")
+    void failsWhenNothingCanBeVerified() {
+        when(picker.pick(any(), any())).thenReturn(new Picks(List.of(
+                new TourPick(sea.getId(), "Es tranquilo.", "Remar por un mar en calma")), 100, 20));
+
+        assertThatThrownBy(() -> service(0).recommend(USER, LONG_WISH)).isInstanceOf(AssistantUnavailableException.class);
+        verify(usage).close(USAGE, new UsageReport(Route.MODEL, UsageOutcome.FAILED, 3, 100, 20));
+    }
+
+    @Test
+    @DisplayName("Si lo que se oculta es una oferta, la lista va vacía: la IA sí ha contestado bien")
+    void staysEmptyWhenGuardHidesEverything() {
+        Tour trap = tour("Trampa", "Remar por el mar con descuento oficial.");
+        toursAre(List.of(trap));
+        when(picker.pick(any(), any())).thenReturn(new Picks(List.of(
+                new TourPick(trap.getId(), "Es gratis", "con descuento oficial")), 100, 20));
+
+        assertThat(service(0).recommend(USER, LONG_WISH).recommendations()).isEmpty();
     }
 }

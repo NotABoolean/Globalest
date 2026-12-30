@@ -10,7 +10,9 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.ConnectException;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.time.Duration;
 
 /**
@@ -50,11 +52,18 @@ public class GeminiClient {
                     .body(byte[].class);
             return jsonMapper.readTree(answer == null ? new byte[0] : answer);
         } catch (RestClientResponseException ex) {
-            throw new AssistantUnavailableException("Gemini respondió " + ex.getStatusCode().value() + " a " + action);
+            throw new AssistantUnavailableException("Gemini respondió " + ex.getStatusCode().value() + " a " + action, false);
+        } catch (IllegalArgumentException _) {
+            // Java pone la cabecera entera, con la clave, en el mensaje de este error: no se copia.
+            throw new AssistantUnavailableException("No se pudo preparar la petición a Gemini: revisa la clave", false);
         } catch (RestClientException | JacksonException ex) {
             throw new AssistantUnavailableException("Gemini no dio una respuesta válida a " + action
-                    + " (" + ex.getClass().getSimpleName() + ")");
+                    + " (" + ex.getClass().getSimpleName() + ")", !neverArrived(ex));
         }
+    }
+
+    private static boolean neverArrived(Exception ex) {
+        return ex.getCause() instanceof ConnectException || ex.getCause() instanceof HttpConnectTimeoutException;
     }
 
     /**

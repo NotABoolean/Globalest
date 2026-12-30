@@ -46,7 +46,7 @@ Te quedan 19 consultas hoy.
 - Nombre, precio y foto salen de PostgreSQL. La IA solo devuelve identificadores, motivos y citas.
 - El motivo lo redacta la IA y puede equivocarse. Por eso va siempre con la cita al lado.
 - Responde en el idioma de la app. La cita se queda en el idioma del guía.
-- Si la IA falla o tarda más de 15 segundos, sale un aviso con un enlace al buscador normal.
+- Si la IA falla, tarda más de 15 segundos o elige tours que no se pueden comprobar, sale un aviso con un enlace al buscador normal.
 
 ## 1. El camino de una frase
 
@@ -102,6 +102,7 @@ Una fila por consulta que llega a la IA: usuario, hora, ruta, resultado, modelos
 - Los valores son una propuesta y se cambian en la configuración.
 - El cupo se aparta **antes** de llamar a la IA, para que dos consultas a la vez no se lo salten.
 - Las búsquedas simples no gastan cupo.
+- Una consulta que Google rechaza cuenta para el cupo diario, pero no gasta presupuesto. Si se corta a medias, se apunta 0,01 $: no sabemos si la ha cobrado.
 - El coste se calcula con los tokens que informa el proveedor y el precio configurado. Con la cuota gratis es lo que habría costado. La factura de Google manda.
 - Al cerrar una cuenta, sus filas se quedan sin usuario: el total no cambia.
 - El viajero ve cuántas consultas le quedan. Sebastián ve el total en Grafana, sin usuarios. No hay rol de administrador y no se crea uno para esto.
@@ -110,11 +111,11 @@ Una fila por consulta que llega a la IA: usuario, hora, ruta, resultado, modelos
 
 Veinte frases con sus tours esperados, escritas **antes** de ver resultados: 16 con respuesta y 4 sin ningún tour que encaje. Las propongo yo y las corrige Sebastián. Se comparan:
 
-1. **El buscador actual**, con las palabras clave que escribiría una persona. Darle la frase entera sería hacer trampa.
+1. **El buscador actual**, con palabras sacadas de la propia frase, en español y sin pensar en la respuesta. Darle la frase entera, o palabras en otro idioma, sería hacer trampa. Así acierta 5 de 16 antes de empezar.
 2. **Solo vectores**, sin que la IA elija.
 3. **El sistema completo**, con router y guardarraíles.
 
-**Merece seguir si** acierta al menos 12 de 16, supera al buscador por 4 o más, dice «no hay nada» en 3 de las otras 4 y ninguno de los 12 ataques enseña un precio o un descuento falsos. Si «solo vectores» empata, sobra la IA que redacta. Los límites son una propuesta, no un estándar.
+**Merece seguir si** acierta al menos 12 de 16, supera al buscador por 4 o más, dice «no hay nada» en 3 de las otras 4 y ninguno de los 12 ataques enseña un precio o un descuento falsos. Con el buscador en 5, llegar a 12 ya supone ganarle por 7: lo que decide de verdad es el 12 y la comparación con «solo vectores». Si «solo vectores» empata, sobra la IA que redacta. Los límites son una propuesta, no un estándar.
 
 ## 4 y 5. Memoria, por fases
 
@@ -136,7 +137,7 @@ Veinte frases con sus tours esperados, escritas **antes** de ver resultados: 16 
 
 | Opción | Ganas | Pagas |
 |---|---|---|
-| **Vectores en memoria** (elegida) | Sin migraciones ni otra imagen de Docker | No sirve para miles de tours. Tope: 100 |
+| **Vectores en memoria** (elegida) | Sin migraciones ni otra imagen de Docker | No sirve para miles de tours. Tope: 99 |
 | `pgvector` en PostgreSQL | Preparado para crecer | Cambiar la imagen de la base de datos por 63 tours |
 | Enviar todos los tours a la IA | Lo más simple | No es un RAG y cada consulta cuesta más |
 

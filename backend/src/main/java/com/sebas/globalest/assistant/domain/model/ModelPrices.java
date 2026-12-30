@@ -12,6 +12,16 @@ import java.math.RoundingMode;
 public record ModelPrices(BigDecimal embedding, BigDecimal input, BigDecimal output) {
 
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+    /** Lo que se aparta por consulta hasta saber su precio. Una normal cuesta unas ocho veces menos. */
+    public static final BigDecimal RESERVED_USD = new BigDecimal("0.01");
+
+    /**
+     * Lo que se apunta. Tras un fallo dudoso se queda, como mínimo, la reserva: mejor contar de más.
+     */
+    public BigDecimal charge(UsageReport report) {
+        BigDecimal cost = cost(report);
+        return report.outcome() == UsageOutcome.FAILED ? cost.max(RESERVED_USD) : cost;
+    }
 
     public BigDecimal cost(UsageReport report) {
         return embedding.multiply(BigDecimal.valueOf(report.embeddingTokens()))

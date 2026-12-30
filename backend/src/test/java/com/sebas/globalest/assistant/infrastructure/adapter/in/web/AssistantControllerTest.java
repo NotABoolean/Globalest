@@ -129,7 +129,7 @@ class AssistantControllerTest {
 
     static Stream<Arguments> errors() {
         return Stream.of(
-                Arguments.of(new AssistantUnavailableException("Gemini respondió 500"), 503, "ASSISTANT_UNAVAILABLE"),
+                Arguments.of(new AssistantUnavailableException("Gemini respondió 500", false), 503, "ASSISTANT_UNAVAILABLE"),
                 Arguments.of(new AssistantLimitException(Scope.PERSONAL), 429, "ASSISTANT_PERSONAL_LIMIT"),
                 Arguments.of(new AssistantLimitException(Scope.DAILY), 429, "ASSISTANT_DAILY_LIMIT"),
                 Arguments.of(new AssistantLimitException(Scope.MONTHLY_BUDGET), 503, "ASSISTANT_PAUSED")

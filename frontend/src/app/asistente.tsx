@@ -44,7 +44,11 @@ function Ask() {
   const sending = useRef(false); // "busy" tarda un instante en llegar al botón; esto no
 
   // Si no se puede saber cuántas quedan, no se enseña el número. Lo demás funciona igual.
-  const refreshRemaining = () => getAssistantUsage().then((usage) => setRemaining(usage.remainingToday), () => {});
+  const latest = useRef(0); // cuál es el dato más nuevo: una respuesta lenta no debe pisar otra posterior
+  const refreshRemaining = () => {
+    const turn = ++latest.current;
+    getAssistantUsage().then((usage) => { if (turn === latest.current) setRemaining(usage.remainingToday); }, () => {});
+  };
   useEffect(() => {
     refreshRemaining();
   }, []);
@@ -58,6 +62,7 @@ function Ask() {
     setBusy(true);
     try {
       const answer = await recommendTours(wish, lang);
+      latest.current += 1;
       setRemaining(answer.remainingToday);
       setResult({ wish, answer });
     } catch (err) {

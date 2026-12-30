@@ -30,7 +30,8 @@ class RoutingRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"sin multitudes", "nada de museos", "sense soroll", "without crowds", "senza folla", "ohne Touristen", "I don't like museums"})
+    @ValueSource(strings = {"sin multitudes", "nada de museos", "sense soroll", "without crowds", "senza folla", "ohne Touristen", "I don't like museums", "dont like museums",
+            "evitando multitudes", "apenas gente", "tampoco playa", "nessun museo", "keiner Museen"})
     @DisplayName("Una negación nunca es simple: el buscador daría justo lo contrario")
     void rejectsNegations(String text) {
         assertThat(RoutingRules.searchTerms(wish(text))).isEmpty();
