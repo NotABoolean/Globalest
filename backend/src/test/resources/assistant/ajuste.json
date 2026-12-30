@@ -1,0 +1,12 @@
+[
+  {"wish": "remar entre islas y comer donde no vive nadie", "language": "es", "keywords": "kayak islas", "expected": ["Archipiélago de Estocolmo en kayak"]},
+  {"wish": "soy vegano y quiero cenar bien por mi ciudad, Madrid", "language": "es", "keywords": "vegano madrid", "expected": ["Ruta de tapas veganas por Malasaña"]},
+  {"wish": "aprendre a fer fotos quan hi ha poca llum", "language": "ca", "keywords": "fotografia nit", "expected": ["Photowalk por Gion", "Neones y miradores de Hong Kong"]},
+  {"wish": "cycling along a river with a picnic for two", "language": "en", "keywords": "bike river", "expected": ["Paseo en bicicleta por el Sena"]},
+  {"wish": "live music in a tiny place where locals go", "language": "en", "keywords": "live music", "expected": ["Flamenco y patios del barrio de Triana", "Clase de tango y milonga en San Telmo"]},
+  {"wish": "laghi di montagna e una lunga camminata nella natura", "language": "it", "keywords": "lago montagna", "expected": ["Lago Moraine y Lake Louise a pie"]},
+  {"wish": "alte Märkte mit Gewürzen und Tee über den Dächern", "language": "de", "keywords": "markt gewürze", "expected": ["Zocos y azoteas de la medina de Marrakech"]},
+  {"wish": "necesito que alguien me arregle la lavadora hoy", "language": "es", "keywords": "arreglar lavadora", "expected": []},
+  {"wish": "a cooking robot that delivers pizza to my hotel room", "language": "en", "keywords": "pizza delivery", "expected": []},
+  {"wish": "volare in mongolfiera sopra la Cappadocia all'alba", "language": "it", "keywords": "mongolfiera", "expected": []}
+]
