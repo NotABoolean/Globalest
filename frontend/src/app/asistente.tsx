@@ -44,8 +44,9 @@ function Ask() {
   const sending = useRef(false); // "busy" tarda un instante en llegar al botón; esto no
 
   // Si no se puede saber cuántas quedan, no se enseña el número. Lo demás funciona igual.
+  const refreshRemaining = () => getAssistantUsage().then((usage) => setRemaining(usage.remainingToday), () => {});
   useEffect(() => {
-    getAssistantUsage().then((usage) => setRemaining(usage.remainingToday), () => {});
+    refreshRemaining();
   }, []);
 
   const wish = text.trim();
@@ -61,6 +62,7 @@ function Ask() {
       setResult({ wish, answer });
     } catch (err) {
       setResult({ wish, error: err instanceof Error ? err.message : String(err) });
+      refreshRemaining(); // una consulta fallida también cuenta
     } finally {
       sending.current = false;
       setBusy(false);

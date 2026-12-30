@@ -154,6 +154,14 @@ test.each([[503, 'ASSISTANT_UNAVAILABLE'], [429, 'ASSISTANT_PERSONAL_LIMIT']])('
   expect(mockNavigate).toHaveBeenCalledWith('/');
 });
 
+test('tras un fallo vuelve a preguntar cuántas quedan: esa consulta también cuenta', async () => {
+  getAssistantUsage.mockResolvedValueOnce({ remainingToday: 19 }).mockResolvedValueOnce({ remainingToday: 18 });
+  recommendTours.mockRejectedValue(apiError(503, 'ASSISTANT_UNAVAILABLE', 'Prueba con el buscador.'));
+  await show();
+  await ask();
+  expect(text()).toContain('Consultas que te quedan hoy: 18');
+});
+
 test('dos pulsaciones seguidas son una consulta', async () => {
   let finish;
   recommendTours.mockReturnValue(new Promise((resolve) => { finish = resolve; }));

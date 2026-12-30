@@ -439,7 +439,7 @@ const en: Record<string, string> = {
   'Consultas que te quedan hoy: {n}': 'Questions you have left today: {n}',
   'Resultados del buscador, sin IA': 'Search results, no AI used',
   'No he encontrado ningún tour que encaje. Prueba a contarlo de otra forma.': 'I couldn’t find a tour that fits. Try putting it another way.',
-  'Entra en tu cuenta para probar el asistente.': 'Sign in to try the assistant.',
+  'Entra en tu cuenta para probar el asistente.': 'Log in to try the assistant.',
   'Ir al buscador': 'Go to search',
   'Buscar': 'Search',
   ASSISTANT_UNAVAILABLE: 'The assistant is not available right now. Try the search.',
