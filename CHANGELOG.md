@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-28 — El aviso de la demo habla para todo el mundo
+
+- **Archivos:** `DemoBanner.tsx` e `i18n/`
+- **Antes:** decía «Backend real: Java 25 + PostGIS + Redis», lo primero que leía quien entraba.
+- **Ahora:** «Es una demo: prueba lo que quieras, no se cobra nada», en los cinco idiomas. En el móvil sigue siendo «Modo demo».
+
 ## 2026-12-28 — Cancelar una salida, y 7 días de margen para quien ha reservado
 
 - **Archivos:** `AuthorCancellationPolicy.java`, `CancelDepartureService.java`, `WithdrawTourService.java`, `V17__record_cancellations.sql`, `CancelDate.tsx`, `ForceMajeureForm.tsx`, `cancelText.ts`, `demoApi.ts`

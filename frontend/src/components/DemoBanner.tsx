@@ -10,8 +10,8 @@ import { Icon, T } from './ui';
 
 /**
  * Aviso discreto que solo aparece cuando EXPO_PUBLIC_DEMO_MODE=true.
- * Deja claro a startups o compradores que la demo corre en local en el navegador
- * y que existe un backend real detrás. Se puede reiniciar o cerrar en cualquier momento.
+ * Le dice a quien entra que puede probar sin miedo. Nada técnico: lo lee gente que viene de redes.
+ * Se puede reiniciar o cerrar en cualquier momento.
  */
 export default function DemoBanner() {
   const [hidden, setHidden] = useState(false);
@@ -34,10 +34,9 @@ export default function DemoBanner() {
     <View style={styles.bar} accessibilityRole="region" accessibilityLabel={tr('Modo demo')}>
       <View style={styles.dot} />
       <T variant="small" numberOfLines={2} style={styles.text}>
-        <T variant="small" style={styles.bold}>{tr('Modo demo')}</T>
-        {/* En el móvil no cabe entero y le quitaría sitio a la pantalla. */}
-        {width >= 480 && ` · ${tr('Datos locales en tu navegador')}`}
-        {width >= 800 && ` · ${tr('Backend real: {stack}', { stack: 'Java 25 + PostGIS + Redis' })}`}
+        {/* En el móvil la frase no cabe entera y le quitaría sitio a la pantalla. */}
+        <T variant="small" style={styles.bold}>{width >= 480 ? tr('Es una demo:') : tr('Modo demo')}</T>
+        {width >= 480 && ` ${tr('prueba lo que quieras, no se cobra nada.')}`}
       </T>
       <Pressable role="button" accessibilityLabel={tr('Reiniciar datos de la demo')} hitSlop={8} onPress={reset} style={styles.btn}>
         <Icon name="rotate-ccw" size={14} color={colors.ink} />

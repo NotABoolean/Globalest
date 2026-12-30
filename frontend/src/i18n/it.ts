@@ -383,8 +383,8 @@ const it: Record<string, string> = {
   mercados: 'mercati',
   // Demo sin backend
   'Modo demo': 'Modalità demo',
-  'Datos locales en tu navegador': 'Dati locali nel tuo browser',
-  'Backend real: {stack}': 'Backend reale: {stack}',
+  'Es una demo:': 'È una demo:',
+  'prueba lo que quieras, no se cobra nada.': 'prova quello che vuoi, non si paga nulla.',
   Reiniciar: 'Ripristina',
   'Reiniciar datos de la demo': 'Ripristina i dati della demo',
   'Ocultar aviso de demo': 'Nascondi l’avviso della demo',
