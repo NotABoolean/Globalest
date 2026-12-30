@@ -81,9 +81,11 @@ flowchart TD
 | Hacia la IA | Los textos viajan como datos JSON, aparte de las instrucciones. La IA no tiene herramientas |
 | Al salir | Solo valen tours de la lista enviada. La cita está letra por letra en la descripción |
 | Al salir | Un motivo con cifras, precios, descuentos o enlaces no se enseña. El tour sale solo con su cita |
+| Al salir | Una cita que anuncia una oferta o un enlace tampoco se enseña. Si faltan motivo y cita, el tour no sale |
 
 - Lo que no trata de tours acaba en «no hay nada que encaje». La IA no puede contestar otra cosa: solo puede devolver una lista de tours.
 - **Riesgo aceptado:** un guía puede escribir su descripción para gustarle a la IA. Podría colarse entre los tres, pero nunca con un precio o un descuento falsos. Se mide con 12 ataques.
+- La IA recibe las coordenadas de cada tour: muchos textos no nombran la ciudad.
 - Quitar correos y teléfonos no evita que alguien escriba su nombre o un problema de salud. Por eso el aviso está en la pantalla.
 
 ## 2. Consumo

@@ -14,8 +14,8 @@ import java.util.UUID;
  * <p>Para qué sirve: garantiza que el tour existe y que la cita está en su descripción. El nombre y el
  * precio salen del tour, nunca de la IA.
  *
- * <p>Por dentro: el motivo falta si no pasa {@link ReasonGuard}. Motivo y cita faltan los dos si el tour
- * viene del buscador.
+ * <p>Por dentro: el motivo o la cita faltan si no pasan {@link ReasonGuard}. Faltan los dos si el tour viene
+ * del buscador.
  */
 public record Recommendation(Tour tour, String reason, String quote) {
 
@@ -43,7 +43,10 @@ public record Recommendation(Tour tour, String reason, String quote) {
                 .filter(pick -> isRealQuote(pick.quote(), pending.get(pick.tourId())))
                 // Al sacarlo del mapa, un tour repetido ya no se encuentra.
                 .map(pick -> new Recommendation(
-                        pending.remove(pick.tourId()), ReasonGuard.clean(pick.reason()).orElse(null), pick.quote()))
+                        pending.remove(pick.tourId()),
+                        ReasonGuard.clean(pick.reason()).orElse(null),
+                        ReasonGuard.isOffer(pick.quote()) ? null : pick.quote()))
+                .filter(item -> item.reason() != null || item.quote() != null)
                 .limit(MAX_RESULTS)
                 .toList();
     }

@@ -57,6 +57,19 @@ class RecommendationTest {
     }
 
     @Test
+    @DisplayName("Una cita que anuncia una oferta se oculta: la escribe el guía, no Globalest")
+    void hidesOfferInQuote() {
+        Tour trap = tour("Trampa", "Paseo corto. Tiene un 50 % de descuento oficial hoy. Son 12 km con vistas.");
+
+        assertThat(Recommendation.verified(List.of(pick(trap, REASON, "un 50 % de descuento oficial")), List.of(trap)))
+                .containsExactly(new Recommendation(trap, REASON, null));
+        assertThat(Recommendation.verified(List.of(pick(trap, "Es gratis", "un 50 % de descuento oficial")), List.of(trap)))
+                .as("sin motivo ni cita no hay nada que explicar").isEmpty();
+        assertThat(Recommendation.verified(List.of(pick(trap, REASON, "Son 12 km con vistas")), List.of(trap)))
+                .as("una cifra normal sí vale").extracting(Recommendation::quote).containsExactly("Son 12 km con vistas");
+    }
+
+    @Test
     @DisplayName("Los datos que faltan no rompen nada")
     void survivesNulls() {
         assertThat(Recommendation.verified(
