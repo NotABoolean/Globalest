@@ -130,4 +130,25 @@ class RateLimitFilterTest {
         verify(chain).doFilter(request, response);
         verify(provider, never()).getIfAvailable();
     }
+
+    @Test
+    @DisplayName("El asistente admite cinco consultas por minuto y rechaza la sexta")
+    void shouldLimitAssistant() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<StringRedisTemplate> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(redis);
+        when(redis.execute(any(RedisScript.class), anyList(), anyString()))
+                .thenReturn(List.of(5L, 45_000L), List.of(6L, 45_000L));
+        RateLimitFilter filter = new RateLimitFilter(provider, jsonMapper, true);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/assistant/recommendations");
+        MockHttpServletResponse fifth = new MockHttpServletResponse();
+        MockHttpServletResponse sixth = new MockHttpServletResponse();
+
+        filter.doFilter(request, fifth, mock(FilterChain.class));
+        filter.doFilter(new MockHttpServletRequest("POST", "/api/v1/assistant/recommendations"), sixth, mock(FilterChain.class));
+
+        assertThat(fifth.getStatus()).isEqualTo(HttpStatus.OK.value());
+        assertThat(sixth.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
 }

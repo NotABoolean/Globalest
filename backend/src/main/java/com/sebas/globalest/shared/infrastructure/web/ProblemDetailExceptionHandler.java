@@ -1,5 +1,7 @@
 package com.sebas.globalest.shared.infrastructure.web;
 
+import com.sebas.globalest.assistant.domain.exception.AssistantLimitException;
+import com.sebas.globalest.assistant.domain.exception.AssistantUnavailableException;
 import com.sebas.globalest.booking.domain.exception.BookingCancellationNotAllowedException;
 import com.sebas.globalest.booking.domain.exception.BookingNotFoundException;
 import com.sebas.globalest.booking.domain.exception.DepartureAlreadyStartedException;
@@ -126,6 +128,32 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
                 ex.getMessage(),
                 "PLACE_SEARCH_UNAVAILABLE"
         );
+    }
+
+    /**
+     * La IA no responde. El detalle técnico va al log; ese mensaje nunca lleva la frase del viajero.
+     */
+    @ExceptionHandler(AssistantUnavailableException.class)
+    public ProblemDetail handleAssistantUnavailable(AssistantUnavailableException ex) {
+        log.warn("Assistant unavailable: {}", ex.getMessage());
+        return createProblemDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                AssistantUnavailableException.PUBLIC_MESSAGE,
+                "ASSISTANT_UNAVAILABLE"
+        );
+    }
+
+    @ExceptionHandler(AssistantLimitException.class)
+    public ProblemDetail handleAssistantLimit(AssistantLimitException ex) {
+        return switch (ex.scope()) {
+            case PERSONAL -> createProblemDetail(
+                    HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", ex.getMessage(), "ASSISTANT_PERSONAL_LIMIT");
+            case DAILY -> createProblemDetail(
+                    HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", ex.getMessage(), "ASSISTANT_DAILY_LIMIT");
+            case MONTHLY_BUDGET -> createProblemDetail(
+                    HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", ex.getMessage(), "ASSISTANT_PAUSED");
+        };
     }
 
     @ExceptionHandler(BookingNotFoundException.class)
