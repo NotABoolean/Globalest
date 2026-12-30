@@ -431,6 +431,21 @@ const it: Record<string, string> = {
   DUPLICATE_REVIEW: 'Hai già recensito questo tour.',
   SELF_REVIEW_NOT_ALLOWED: 'Non puoi recensire il tuo stesso tour.',
   TOUR_PROMOTION_NOT_ALLOWED: 'Solo le aziende possono mettere in evidenza i tour.',
+  // El asistente
+  '¿Qué te apetece?': 'Che cosa ti va di fare?',
+  'Cuéntalo con tus palabras': 'Dillo con parole tue',
+  'Algo tranquilo, con historia y sin multitudes': 'Qualcosa di tranquillo, con storia e senza folla',
+  'Tu frase se envía a un servicio de IA. No escribas datos personales.': 'La tua frase viene inviata a un servizio di IA. Non scrivere dati personali.',
+  'Consultas que te quedan hoy: {n}': 'Domande che ti restano oggi: {n}',
+  'Resultados del buscador, sin IA': 'Risultati della ricerca, senza IA',
+  'No he encontrado ningún tour que encaje. Prueba a contarlo de otra forma.': 'Non ho trovato nessun tour adatto. Prova a dirlo in un altro modo.',
+  'Entra en tu cuenta para probar el asistente.': 'Accedi per provare l’assistente.',
+  'Ir al buscador': 'Vai alla ricerca',
+  'Buscar': 'Cerca',
+  ASSISTANT_UNAVAILABLE: 'L’assistente non è disponibile al momento. Prova con la ricerca.',
+  ASSISTANT_PERSONAL_LIMIT: 'Hai usato tutte le domande di oggi. Prova con la ricerca.',
+  ASSISTANT_DAILY_LIMIT: 'L’assistente ha raggiunto il limite di oggi. Prova con la ricerca.',
+  ASSISTANT_PAUSED: 'L’assistente è in pausa questo mese. Prova con la ricerca.',
 };
 
 export default it;

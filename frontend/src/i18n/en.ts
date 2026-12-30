@@ -431,6 +431,21 @@ const en: Record<string, string> = {
   DUPLICATE_REVIEW: 'You have already reviewed this tour.',
   SELF_REVIEW_NOT_ALLOWED: 'You cannot review your own tour.',
   TOUR_PROMOTION_NOT_ALLOWED: 'Only companies can promote tours.',
+  // El asistente
+  '¿Qué te apetece?': 'What do you feel like doing?',
+  'Cuéntalo con tus palabras': 'Say it in your own words',
+  'Algo tranquilo, con historia y sin multitudes': 'Something quiet, with history and no crowds',
+  'Tu frase se envía a un servicio de IA. No escribas datos personales.': 'Your text is sent to an AI service. Don’t include personal details.',
+  'Consultas que te quedan hoy: {n}': 'Questions you have left today: {n}',
+  'Resultados del buscador, sin IA': 'Search results, no AI used',
+  'No he encontrado ningún tour que encaje. Prueba a contarlo de otra forma.': 'I couldn’t find a tour that fits. Try putting it another way.',
+  'Entra en tu cuenta para probar el asistente.': 'Sign in to try the assistant.',
+  'Ir al buscador': 'Go to search',
+  'Buscar': 'Search',
+  ASSISTANT_UNAVAILABLE: 'The assistant is not available right now. Try the search.',
+  ASSISTANT_PERSONAL_LIMIT: 'You have used all your questions for today. Try the search.',
+  ASSISTANT_DAILY_LIMIT: 'The assistant has reached its limit for today. Try the search.',
+  ASSISTANT_PAUSED: 'The assistant is paused this month. Try the search.',
 };
 
 export default en;

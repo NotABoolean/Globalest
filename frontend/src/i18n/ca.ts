@@ -431,6 +431,21 @@ const ca: Record<string, string> = {
   DUPLICATE_REVIEW: 'Ja has opinat sobre aquest tour.',
   SELF_REVIEW_NOT_ALLOWED: 'No pots opinar sobre el teu propi tour.',
   TOUR_PROMOTION_NOT_ALLOWED: 'Només les empreses poden promocionar tours.',
+  // El asistente
+  '¿Qué te apetece?': 'Què et ve de gust?',
+  'Cuéntalo con tus palabras': 'Explica-ho amb les teves paraules',
+  'Algo tranquilo, con historia y sin multitudes': 'Alguna cosa tranquil·la, amb història i sense multituds',
+  'Tu frase se envía a un servicio de IA. No escribas datos personales.': 'La teva frase s’envia a un servei d’IA. No hi escriguis dades personals.',
+  'Consultas que te quedan hoy: {n}': 'Consultes que et queden avui: {n}',
+  'Resultados del buscador, sin IA': 'Resultats del cercador, sense IA',
+  'No he encontrado ningún tour que encaje. Prueba a contarlo de otra forma.': 'No he trobat cap tour que hi encaixi. Prova d’explicar-ho d’una altra manera.',
+  'Entra en tu cuenta para probar el asistente.': 'Entra al teu compte per provar l’assistent.',
+  'Ir al buscador': 'Anar al cercador',
+  'Buscar': 'Cercar',
+  ASSISTANT_UNAVAILABLE: 'L’assistent no està disponible ara mateix. Prova amb el cercador.',
+  ASSISTANT_PERSONAL_LIMIT: 'Has fet servir totes les teves consultes d’avui. Prova amb el cercador.',
+  ASSISTANT_DAILY_LIMIT: 'L’assistent ha arribat al seu límit d’avui. Prova amb el cercador.',
+  ASSISTANT_PAUSED: 'L’assistent està en pausa aquest mes. Prova amb el cercador.',
 };
 
 export default ca;

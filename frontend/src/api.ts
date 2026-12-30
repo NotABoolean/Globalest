@@ -521,3 +521,25 @@ export const cancelBooking = (id: string): Promise<Booking> =>
 // --- Fotos ---
 export const uploadImage = (formData: FormData): Promise<UploadedMedia> =>
   DEMO_MODE ? demoApi.uploadImage() : request<UploadedMedia>('/api/v1/media/tours', { method: 'POST', body: formData });
+
+// --- Asistente (en pruebas) ---
+export type TourRecommendation = {
+  tour: Pick<Tour, 'id' | 'name' | 'price' | 'durationMinutes' | 'imageUrls'>;
+  reason: string | null;
+  quote: string | null;
+};
+export type AssistantAnswer = {
+  route: 'SEARCH' | 'MODEL' | 'NOTHING';
+  remainingToday: number;
+  recommendations: TourRecommendation[];
+};
+/** Solo en la web, y solo si se enciende a propósito. La demo no tiene servidor que pregunte a la IA. */
+export const ASSISTANT_ENABLED = IS_WEB && !DEMO_MODE && process.env.EXPO_PUBLIC_ASSISTANT === 'true';
+// El backend espera a la IA hasta 15 segundos: aquí se le deja algo más, para recibir su explicación.
+export const recommendTours = (query: string, language: string): Promise<AssistantAnswer> =>
+  request<AssistantAnswer>('/api/v1/assistant/recommendations', {
+    method: 'POST',
+    body: { query, language },
+    timeoutMs: 20000,
+  });
+export const getAssistantUsage = (): Promise<{ remainingToday: number }> => request('/api/v1/assistant/usage');
