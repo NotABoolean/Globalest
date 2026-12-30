@@ -84,6 +84,20 @@ class GeminiTourPickerTest {
     }
 
     @Test
+    @DisplayName("Dice dónde está cada tour: el texto no siempre nombra la ciudad")
+    void sendsLocation() {
+        modelSays("{\"picks\":[]}");
+
+        picker.pick(WISH, List.of(sea));
+
+        JsonNode body = gemini.requests.getFirst().body();
+        JsonNode data = gemini.json.readTree(body.path("contents").path(0).path("parts").path(0).path("text").asString());
+        assertThat(data.path("tours").path(0).path("latitude").asDouble()).isEqualTo(41.38);
+        assertThat(data.path("tours").path(0).path("longitude").asDouble()).isEqualTo(2.17);
+        assertThat(body.path("systemInstruction").toString()).contains("latitude");
+    }
+
+    @Test
     @DisplayName("Un id que no es un id se descarta y los demás siguen")
     void ignoresBrokenId() {
         modelSays("{\"picks\":[{\"tourId\":\"el primero\",\"reason\":\"a\",\"quote\":\"b\"},{\"tourId\":\"" + sea.getId()
